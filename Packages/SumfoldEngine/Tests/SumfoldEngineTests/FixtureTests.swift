@@ -2,14 +2,12 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// Fixtures/*.json 里的一个用例，格式见 Fixtures/README.md。
 struct FixtureCase: Decodable, Sendable, CustomTestStringConvertible {
     var name: String
     var input: String
     var expected: [String?]?
     var issues: [String?]?
     var expectedTotal: String?
-    /// 账单没有值是因为算不出（合计栏显示「无法计算」），缺省为 false。
     var totalCannotCalculate: Bool?
     var precision: Int?
     var rates: String?
@@ -67,7 +65,6 @@ private func fixtureData(_ name: String) throws -> Data {
     return try Data(contentsOf: url)
 }
 
-/// README 里 `issues` 字段的写法。
 func describe(_ issue: LineIssue?) -> String? {
     switch issue {
     case nil: nil
@@ -95,7 +92,6 @@ struct FixtureTests {
     func lineResults(_ fixture: FixtureCase) throws {
         let evaluation = try fixture.evaluate()
         #expect(evaluation.lines.map(\.result) == fixture.expected)
-        // 没写 `issues` 的用例，每一行都不该有提示。
         #expect(
             evaluation.lines.map { describe($0.issue) }
                 == fixture.issues ?? Array(repeating: nil, count: evaluation.lines.count))

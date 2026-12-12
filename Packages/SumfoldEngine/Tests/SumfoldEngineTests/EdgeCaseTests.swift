@@ -2,9 +2,7 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 用例表之外仍要给出合理结果的输入：币种和变量按位置解析、数值极限，以及没人会故意输入的粘贴文本。
 struct EdgeCaseTests {
-    /// 币种名开头、但比币种名长的词是变量名；紧贴数字的币种和数量级照常。
     @Test(
         arguments: [
             ("元旦 = 3\n元旦 * 2", ["3", "6"]),
@@ -18,8 +16,7 @@ struct EdgeCaseTests {
         #expect(lines.allSatisfy { $0.issue == nil })
     }
 
-    /// 以币种名开头、比它长的变量名，在任何位置引用都和直接写它的值一样，不会被读成金额。和币种写法完全相同的名字是保留字，
-    /// 只配非空的后缀。
+    /// 和币种写法完全相同的名字是保留字，所以只给它们配非空后缀。
     @Test func variableStartingWithCurrencyNameIsTheVariable() {
         let currencies = ["元", "美元", "人民币", "港币", "日元", "比特币", "usd", "USD"]
         let others = ["k", "M", "万", "亿", "中文", "_", "x"]
@@ -58,7 +55,7 @@ struct EdgeCaseTests {
         #expect(results == ["1", nil, nil])
     }
 
-    /// 运算符的右边也占一层：`1 + ` 后面只能再套 63 层括号。每层 `1+1*(` 占三层，debug 构建下不计这些层会在 50 层左右爆栈。
+    /// 运算符的右边也占一层，`1 + ` 后面只能再套 63 层括号。每层 `1+1*(` 占三层，debug 构建下不计这些层会在 50 层左右爆栈。
     @Test func operandsOnTheRightCountAsLevels() async {
         func nested(_ unit: String, _ count: Int) -> String {
             String(repeating: unit, count: count) + "1" + String(repeating: ")", count: count)
@@ -109,7 +106,7 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == [expected])
     }
 
-    /// 上溢、除以 0、超出 Int64 的整数指数和负数的非整数次方报 无法计算：`0.5^-1000` 是 2^1000，超过约 3.4e165 的上限。
+    /// 上溢、除以 0、超出 Int64 的整数指数和负数的非整数次方报 无法计算。例如 `0.5^-1000` 是 2^1000，超过约 3.4e165 的上限。
     /// 大整数指数转成 Double 会丢掉奇偶，指数离整数很近时转成 Double 就成了整数，所以都不交给 Double。
     @Test(arguments: [
         "0^-1", "0.5^-1000", "10^200 * 10^200", "4 * 10^165", "10^166", "(-1)^9223372036854775809", "(-1)^(10^20 + 1)",
@@ -174,7 +171,6 @@ struct EdgeCaseTests {
         #expect(evaluation.total == nil)
     }
 
-    /// 分数次幂经 Double 计算，舍到 15 位有效数字后没有二进制误差。
     @Test func fractionalPowerHasNoFloatingPointNoise() {
         let lines = Calculator.evaluate("27^(1/3)\n(¥15000 / ¥10000)^(1/5) - 1", precision: 10).lines
 
@@ -187,7 +183,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate("$10^100 in JPY", rates: rates).lines[0].result == nil)
     }
 
-    /// 没有汇率时人民币加不进美元的段落，空行之后的新段照常。
     @Test func blockThatCannotBeAddedHasNoSumUntilNextBlock() {
         let lines = Calculator.evaluate("$10\n100 CNY\nsum\n\n$3\nsum").lines
 
@@ -195,7 +190,6 @@ struct EdgeCaseTests {
         #expect(lines[2].issue == .cannotCalculate)
     }
 
-    /// 只有注释的行等于这一行不存在，不结束 `sum` 的范围；前面有空白的注释行也一样。真正的空行仍然结束范围。
     @Test(
         arguments: [
             ("$1\n// 注释\n$2\nsum", ["$1.00", nil, "$2.00", "$3.00"]),
@@ -206,7 +200,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
     }
 
-    /// `-` 不是词字符，夹在两个词中间也是减号，和 `收入 - 支出` 一样。
     @Test(
         arguments: [
             ("收入 = ¥8000\n支出 = ¥3000\n收入-支出", "¥5,000.00"),
@@ -239,7 +232,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
     }
 
-    /// 名字两端的制表符会被去掉；名字中间有空白就不是单个词，不定义任何东西。
     @Test(
         arguments: [
             ("x\t= 5\nx * 2", ["5", "10"]),
@@ -249,7 +241,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
     }
 
-    /// 变量名必须是整个词：`饭`、`房租` 不会在 `早饭`、`这个月的房租涨了` 里被引用。中文后面的数字属于这个词，`房租1` 是一个名字。
     @Test(
         arguments: [
             ("饭 = ¥30\n早饭", ["¥30.00", nil], [nil, .unknownWord("早饭")]),
@@ -265,7 +256,6 @@ struct EdgeCaseTests {
         #expect(lines.map(\.issue) == issues)
     }
 
-    /// 组合符接在词字符后面是词的一部分：NFD 写法的名字能定义，和 NFC 写法是同一个变量。
     @Test(
         arguments: [
             ("cafe\u{301} = 5\ncafé * 2", ["5", "10"]),
@@ -277,7 +267,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
     }
 
-    /// 回显不切开用户看到的一个字符：词带着组合符，不是词字符时是一个字素（ZWJ 连起来的 emoji、国旗、变体选择符、肤色）。
     @Test(
         arguments: [
             ("cafe\u{301} $5", "cafe\u{301}"),

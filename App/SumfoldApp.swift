@@ -7,20 +7,18 @@ struct SumfoldApp: App {
 
     var body: some Scene {
         let library = appDelegate.library
-        // 一个资料库对应一个窗口，和备忘录一样。
         Window("Sumfold", id: "main") {
             ContentView()
                 .environment(library)
                 .modifier(SceneActionsBridge(delegate: appDelegate))
         }
         .defaultSize(width: 1280, height: 800)
-        // 每次启动都显示主窗口：状态栏图标要靠主窗口根视图交出的 openWindow / openSettings 才能打开窗口。
+        // 每次启动都显示主窗口。状态栏图标要靠主窗口根视图交出的 openWindow 和 openSettings 才能打开窗口。
         .defaultLaunchBehavior(.presented)
         .onChange(of: showsStatusItem, initial: true) { appDelegate.setStatusItemVisible(showsStatusItem) }
         .commands {
             LibraryCommands(library: library, showMainWindow: appDelegate.showMainWindow)
             CommandGroup(after: .pasteboard) {
-                // 沿响应链发送，作用于当前有插入点的编辑区。
                 Button("Copy Line Result") {
                     NSApp.sendAction(#selector(EditorTextView.copyLineResult(_:)), to: nil, from: nil)
                 }
@@ -38,7 +36,8 @@ struct SumfoldApp: App {
     }
 }
 
-/// 「文件」菜单。新建、导入和选择资料库先打开主窗口：结果和错误弹窗都只在主窗口里显示，窗口关着时命令会在后台悄悄执行。
+/// 「文件」菜单。新建、导入和选择资料库会先打开主窗口。结果和错误弹窗都只在主窗口里显示，窗口关着时
+/// 命令会在后台执行，用户看不到反馈。
 private struct LibraryCommands: Commands {
     let library: LibraryModel
     let showMainWindow: () -> Void
@@ -86,7 +85,7 @@ private struct LibraryCommands: Commands {
             .disabled(item == nil)
             Divider()
             Button("Move to Trash") {
-                // 只在侧栏或列表有焦点时可用；万一焦点值没跟上，也不能在打字时把账单扔进废纸篓。
+                // 只在侧栏或列表有焦点时可用；万一焦点值没跟上，也不能在打字时把账单移到废纸篓。
                 guard let item, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
                 library.trash(item.url)
             }
@@ -101,7 +100,6 @@ private struct LibraryCommands: Commands {
     }
 }
 
-/// 把 SwiftUI 只在视图里提供的 openWindow / openSettings 交给 AppKit 侧的状态栏图标。
 private struct SceneActionsBridge: ViewModifier {
     let delegate: AppDelegate
     @Environment(\.openWindow) private var openWindow

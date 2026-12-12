@@ -2,8 +2,8 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 不变式：对任意一份文本，删掉所有注释之后（行尾注释去掉注释部分，只有注释的行整行删掉），其余每一行的结果、提示和账单的值
-/// 都不变。语料是全部回归用例的输入，再给每份加上行尾注释和整行注释。
+/// 对任意一份文本，删掉所有注释后，其余每一行的结果、提示和账单的值都不变。行尾注释去掉注释部分，只有注释的行整行删掉。
+/// 语料是全部回归用例的输入，再给每份加上行尾注释和整行注释。
 struct CommentInvariantTests {
     static let corpus: [String] = {
         let fixtures = (try? FixtureCase.load(FixtureCase.lineFiles + ["totals"])) ?? []
@@ -21,8 +21,7 @@ struct CommentInvariantTests {
         return fixtures.map(\.input) + extra
     }()
 
-    /// 每个非空行末尾加一段注释，每行后面再插一行只有注释的行。空行（包括只有空白的行）保持原样：加上注释它就成了只有注释的行，
-    /// 不再结束 `sum` 的范围。注释里写数字、金额、运算符、`sum` 和 `Σ`。
+    /// 空行和只有空白的行不加行尾注释，因为加上注释就会变成只有注释的行，不再结束 `sum` 的范围。
     static func commented(_ text: String, _ comment: String) -> String {
         text.split(separator: "\n", omittingEmptySubsequences: false)
             .flatMap { line -> [String] in
@@ -36,7 +35,7 @@ struct CommentInvariantTests {
         character == " " || character == "\t" || character == "\u{00A0}" || character == "\u{3000}"
     }
 
-    /// 和引擎分开写的删注释：`//` 在行首或空白后面时删到行尾，删完只剩空白的行整行删掉。`kept` 是留下的行在原文里的下标。
+    /// 和引擎分开写的删注释实现。`//` 在行首或空白后面时删到行尾，删完只剩空白的行整行删掉。`kept` 是留下的行在原文里的下标。
     static func strippingComments(_ text: String) -> (text: String, kept: [Int]) {
         var lines: [Substring] = []
         var kept: [Int] = []
@@ -61,11 +60,9 @@ struct CommentInvariantTests {
 
     struct Outcome: Equatable {
         var lines: [String]
-        /// 账单的值；算不出时是 `cannotCalculate`。
         var total: String?
     }
 
-    /// 只取 `kept` 里的行，`sumMixesNumbers` 的行号换成在 `kept` 里的位置，从 1 开始。
     static func outcome(_ text: String, keeping kept: [Int]? = nil) -> Outcome {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 6.678, "EUR": 0.92, "JPY": 161])
         let evaluation = Calculator.evaluate(text, rates: rates)
@@ -114,7 +111,6 @@ struct CommentInvariantTests {
         }
     }
 
-    /// 测试自己的删注释：整行注释被删掉，行尾注释只去掉注释部分，空行留下。
     @Test func strippingRemovesCommentLines() {
         let stripped = Self.strippingComments("$1 // a\n// b\n\n  // c\nx//y")
 

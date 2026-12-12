@@ -7,8 +7,6 @@ struct BillEditor: View {
     @Environment(LibraryModel.self) private var model
     @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultValue
     let document: BillDocument
-    /// 编辑区正压着提示，合计栏的「无法计算」跟着延迟（`HintDelay.holdsTotalIssue`）。调用方按账单给本视图换 identity，
-    /// 它不会带到别的账单。
     @State private var totalIssueHeld = false
 
     var body: some View {
@@ -22,7 +20,6 @@ struct BillEditor: View {
                 document: document, fontSize: fontSize, takesFocus: model.newBillDocument == ObjectIdentifier(document),
                 onError: model.reportSaveError, onTotalIssueHeldChange: { totalIssueHeld = $0 })
             Divider()
-            // 底部栏显示账单的值，即全部金额行之和（docs/rules.md 第 9 节）。
             HStack {
                 Text("Total")
                     .foregroundStyle(.secondary)
@@ -43,7 +40,6 @@ struct BillEditor: View {
     }
 }
 
-/// 没有实时汇率时编辑区顶部的提示（docs/prd.md 3.4，没填 App ID 时用内置汇率，见 5.7）。
 struct BuiltInRatesBanner: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.openSettings) private var openSettings
@@ -68,14 +64,12 @@ struct BuiltInRatesBanner: View {
     }
 }
 
-/// 编辑区字号档位（docs/prd.md 3.1）。
 enum EditorFontSize: String, CaseIterable {
     case small, medium, large, dynamic
 
     static let storageKey = "EditorFontSize"
     static let defaultValue = EditorFontSize.small
 
-    /// - Parameter width: 编辑区宽度，只有动态档用到。
     func pointSize(forWidth width: CGFloat) -> CGFloat {
         switch self {
         case .small: 13
@@ -95,7 +89,6 @@ enum EditorFontSize: String, CaseIterable {
 struct EditorView: NSViewRepresentable {
     let document: BillDocument
     let fontSize: EditorFontSize
-    /// 新建的账单直接能打字，不用先点编辑区。
     let takesFocus: Bool
     let onError: (any Error) -> Void
     let onTotalIssueHeldChange: (Bool) -> Void
@@ -130,7 +123,7 @@ struct EditorView: NSViewRepresentable {
             coordinator.reloadCount = document.reloadCount
             textView.load(document.text, evaluation: document.evaluation)
         } else if document.evaluation != coordinator.shown {
-            // 文本不变、结果变了（换精度或汇率）；用 show 而不是 load，保留 load 会清掉的撤销历史。
+            // 文本不变、结果变了，例如换精度或汇率。这里用 show 而不是 load，以保留撤销历史。
             textView.show(document.evaluation)
         }
         coordinator.shown = document.evaluation
@@ -140,10 +133,9 @@ struct EditorView: NSViewRepresentable {
         let document: BillDocument
         let onError: (any Error) -> Void
         var reloadCount = 0
-        /// 最近一次交给 text view 的结果，结果变了才重画。
         var shown: Evaluation?
         weak var textView: EditorTextView?
-        /// 每个账单一个，重新载入时只清它，不影响窗口里其他撤销动作。
+        // 每个账单一个，重新载入时只清它，不影响窗口里其他撤销动作。
         private let undoManager = UndoManager()
 
         init(document: BillDocument, onError: @escaping (any Error) -> Void) {
@@ -168,7 +160,7 @@ struct EditorView: NSViewRepresentable {
 
         private func sync() {
             guard let textView else { return }
-            // 输入法（如拼音）组字期间，marked text 还不算用户的文本，此时改 storage 属性会打断组字。
+            // 输入法组字期间，例如拼音输入，marked text 还不算用户的文本，此时改 storage 属性会打断组字。
             // 提交后会再发一次变化。
             guard !textView.hasMarkedText() else {
                 textView.compositionDidChange()
@@ -185,9 +177,7 @@ struct EditorView: NSViewRepresentable {
     }
 }
 
-/// 纯文本 TextKit 2 编辑器，右侧是结果列（docs/prd.md 3）。
 final class EditorTextView: NSTextView {
-    /// 表达式末尾与结果列、提示之间的间距。
     private static let gutter: CGFloat = 16
 
     private static let defaultFont = menlo(size: 13)
@@ -195,7 +185,6 @@ final class EditorTextView: NSTextView {
     var fontSize = EditorFontSize.defaultValue {
         didSet { applyFontSize() }
     }
-    /// 第一次进入窗口时成为 first responder，只生效一次。
     var takesFocusWhenShown = false
     private var regularFont = defaultFont
     private var boldFont = bold(defaultFont)
@@ -206,15 +195,11 @@ final class EditorTextView: NSTextView {
     private let contentStorage: NSTextContentStorage
     private let resultsView = ResultsView(font: defaultFont, boldFont: bold(defaultFont))
     private var lines: [LineEvaluation] = []
-    /// 当前文本每行起始的 UTF-16 偏移，用来找出 layout fragment 属于哪一行。
     private var lineStarts = [0]
-    /// `lines` 所依据文本的同样偏移，span 的偏移相对于它。只在输入法组字期间与 `lineStarts` 不同。
+    // `lines` 所依据文本的行起始 UTF-16 偏移，span 的偏移相对于它。只在输入法组字期间与 `lineStarts` 不同。
     private var evaluatedLineStarts = [0]
-    /// 提示暂时不显示的行，规则见 `HintDelay`。
     private var heldHintLine: Int?
-    /// `totalIssueHeld` 变了时调用。
     var onTotalIssueHeldChange: ((Bool) -> Void)?
-    /// 合计栏的「无法计算」跟着 `heldHintLine` 暂时不显示，规则见 `HintDelay.holdsTotalIssue`。
     private var totalIssueHeld = false {
         didSet {
             guard totalIssueHeld != oldValue else { return }
@@ -231,7 +216,6 @@ final class EditorTextView: NSTextView {
             }
         }
     }
-    /// 最近一次显示的结果算不出账单的值，下一次编辑据此判断合计栏原先是否显示着「无法计算」。
     private var totalCannotCalculate = false
     private var releaseHintTask: Task<Void, Never>?
 
@@ -252,7 +236,6 @@ final class EditorTextView: NSTextView {
         allowsUndo = true
         usesFindBar = true
         isIncrementalSearchingEnabled = true
-        // 表达式不是散文：任何自动替换或补全都会改变计算内容。
         smartInsertDeleteEnabled = false
         isAutomaticQuoteSubstitutionEnabled = false
         isAutomaticDashSubstitutionEnabled = false
@@ -286,7 +269,6 @@ final class EditorTextView: NSTextView {
         fatalError("not used from a nib")
     }
 
-    /// 替换全部文本，用于刚打开或从磁盘重新载入的账单。同时清空撤销历史，旧动作指向的文本已不存在。
     func load(_ text: String, evaluation: Evaluation) {
         let selection = selectedRange()
         textStorage?.setAttributedString(NSAttributedString(string: text, attributes: plainAttributes))
@@ -324,12 +306,11 @@ final class EditorTextView: NSTextView {
         totalIssueHeld = HintDelay.holdsTotalIssue(
             heldLine: heldHintLine, cannotCalculate: totalCannotCalculate, wasShown: totalIssueWasShown)
         boldHeaders()
-        // 离编辑处很远的结果（例如下方的 `sum`）会变化，而它所在行不会重新布局。
+        // 离编辑处很远的结果也会变化，例如下方的 `sum`，而它所在行不会重新布局。
         decorateViewport()
         announceCursorLineResult(ifChangedFrom: spokenBefore)
     }
 
-    /// 压住 `line` 的提示，停止输入 `HintDelay.interval` 后显示；每次编辑重新计时。
     private func holdHint(_ line: Int?) {
         releaseHintTask?.cancel()
         heldHintLine = line
@@ -376,15 +357,14 @@ final class EditorTextView: NSTextView {
         (super.accessibilityChildren() ?? []) + resultsView.resultElements
     }
 
-    /// 插入点所在行显示的结果或提示。被压住的提示还没显示，不念。
     private var cursorLineSpokenResult: String? {
         let line = lineIndex(at: selectedRange().location)
         guard line < lines.count else { return nil }
         return lines[line].result ?? (line == heldHintLine ? nil : lines[line].issue?.hint)
     }
 
-    /// 结果列是画出来的，VoiceOver 不会自己发现它变了。只播报插入点所在行，其他行的变化（例如下方的 `sum`）
-    /// 每次按键都念会盖住打字回显。
+    /// 结果列是画出来的，VoiceOver 不会自己发现它变了。这里只播报插入点所在行。如果每次按键都念
+    /// 其他行的变化，例如下方的 `sum`，会盖住打字回显。
     private func announceCursorLineResult(ifChangedFrom before: String?) {
         guard window?.firstResponder === self, let after = cursorLineSpokenResult, after != before else { return }
         // AppKit 头文件要求这条通知发给 application 元素。
@@ -409,14 +389,12 @@ final class EditorTextView: NSTextView {
 
     // MARK: Width
 
-    /// 随编辑区宽度调整：窗口窄时给表达式留足空间，窗口宽时给结果更多空间。
     private var resultsWidth: CGFloat {
         min(max(bounds.width * 0.35, 120), 320)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        // 动态档跟着编辑区宽度换字号。
         applyFontSize()
         let width = max(newSize.width - 2 * textContainerInset.width - resultsWidth - Self.gutter, 40)
         if let textContainer, textContainer.size.width != width {
@@ -472,7 +450,7 @@ final class EditorTextView: NSTextView {
     /// 给已布局的行上色，并把每行的结果放在其段落首个 line fragment 的 baseline 上，
     /// 折行的表达式因此结果在第一行。
     ///
-    /// 在每次 viewport 布局后运行，而不是放进 `renderingAttributesValidator`：计算结果还是旧文本时布局的
+    /// 在每次 viewport 布局后运行，而不是放进 `renderingAttributesValidator`。计算结果还是旧文本时布局的
     /// fragment 不会再被校验，会一直没有颜色。
     private func decorateViewport() {
         defer { updateHintToolTips() }
@@ -502,7 +480,7 @@ final class EditorTextView: NSTextView {
                         text: result, isBold: lines[line].isAggregate, isHint: false, width: resultsWidth,
                         baseline: baseline))
             } else if let issue = lines[line].issue, line != heldHintLine {
-                // typographicBounds 相对 layout fragment，宽度是字形宽度（含行尾空格），不是容器宽度。
+                // typographicBounds 相对 layout fragment，宽度是含行尾空格的字形宽度，不是容器宽度。
                 let lineEnd = origin.x + frame.minX + first.typographicBounds.maxX
                 let width = ResultColumn.hintWidth(
                     right: right, lineEnd: lineEnd, gap: Self.gutter, minimum: resultsWidth)
@@ -525,7 +503,7 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    /// 截断的提示悬停时显示全文。挂在 text view 上而不是结果列上：结果列不接收鼠标，点击要穿透到这里。
+    /// 截断的提示悬停时显示全文。tooltip 挂在 text view 上而不是结果列上，因为结果列不接收鼠标，点击要穿透到这里。
     private func updateHintToolTips() {
         removeAllToolTips()
         for hint in resultsView.truncatedHints {
@@ -557,7 +535,6 @@ final class EditorTextView: NSTextView {
         if hasMarkedText(), NSLocationInRange(markedRange().location, NSRange(location: start, length: length + 1)) {
             return
         }
-        // 清掉已不再是数字、币种或变量的词的颜色。
         layoutManager.setRenderingAttributes([:], for: paragraph)
         guard line < lines.count, line < evaluatedLineStarts.count else { return }
         let evaluatedStart = evaluatedLineStarts[line]
@@ -572,7 +549,7 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    /// 标题加粗（docs/prd.md 3.1）。字体属于布局而非 rendering，所以写进 text storage，且只改字重有变化的范围。
+    // 字体属于布局而非 rendering，所以写进 text storage，且只改字重有变化的范围。
     private func boldHeaders() {
         guard let storage = textStorage else { return }
         var headers = IndexSet()
@@ -621,7 +598,6 @@ final class EditorTextView: NSTextView {
         return false
     }
 
-    /// 复制插入点所在行的结果（⇧⌘C）。提示不是结果，不复制。
     @objc func copyLineResult(_ sender: Any?) {
         let line = lineIndex(at: selectedRange().location)
         guard line < lines.count, let result = lines[line].result else {
@@ -633,14 +609,13 @@ final class EditorTextView: NSTextView {
     }
 }
 
-/// 右对齐绘制可见行的结果（强调色）和提示（次要文字色，docs/prd.md 3.2、3.4）。它是 text view 的子视图，两次布局之间随文本
-/// 滚动；横向覆盖整个正文宽度，纵向只覆盖已布局的行，不是整个文档高度。
+/// 它是 text view 的子视图，两次布局之间随文本滚动，横向覆盖整个正文宽度，纵向只覆盖已布局的行，不是整个文档高度。
 final class ResultsView: NSView {
     struct Item {
         var text: String
         var isBold: Bool
         var isHint: Bool
-        /// 从右边缘向左最多能占的宽度：结果是结果列宽度，提示见 `ResultColumn.hintWidth`。
+        /// 从右边缘向左最多能占的宽度。结果取结果列宽度，提示见 `ResultColumn.hintWidth`。
         var width: CGFloat
         /// 相对本视图顶部。
         var baseline: CGFloat
@@ -649,7 +624,7 @@ final class ResultsView: NSView {
     private static let resultLabel = String(localized: "Result")
     private static let hintLabel = String(localized: "Hint")
 
-    /// 赋值前先设好 frame：tooltip 和无障碍元素的位置都按当时的右边缘算。
+    /// 赋值前先设好 frame，因为 tooltip 和无障碍元素的位置都按当时的右边缘计算。
     var items: [Item] = [] {
         didSet {
             needsDisplay = true
@@ -661,9 +636,8 @@ final class ResultsView: NSView {
     // 换字号会重新布局，之后的 items 赋值触发重绘，这里不用再标记。
     var font: NSFont
     var boldFont: NSFont
-    /// 显示不全的提示和它们在本视图里的位置，text view 据此挂 tooltip。
     private(set) var truncatedHints: [(rect: NSRect, text: String)] = []
-    /// 跨布局复用：每次查询都新建元素，VoiceOver 会当成新元素，焦点和朗读位置跟着跳。
+    /// 跨布局复用。如果每次查询都新建元素，VoiceOver 会当成新元素，焦点和朗读位置会跟着跳。
     private(set) var resultElements: [ResultElement] = []
 
     init(font: NSFont, boldFont: NSFont) {
@@ -680,7 +654,6 @@ final class ResultsView: NSView {
 
     override var isFlipped: Bool { true }
 
-    /// 点击穿透给下面的 text view，由它把插入点放到对应行。
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -727,7 +700,6 @@ final class ResultsView: NSView {
             height: font.ascender - font.descender)
     }
 
-    // VoiceOver 逐项读出结果和提示，读的是完整文字，不受截断影响；标签区分「结果」和「提示」。
     // NSTextView 不把子视图列进无障碍树，所以元素挂在 text view 下，由它的 accessibilityChildren 交出去。
     override func isAccessibilityElement() -> Bool { false }
 
@@ -748,12 +720,11 @@ final class ResultsView: NSView {
     }
 }
 
-/// 结果列的一项。位置在被查询时才换算成屏幕坐标：窗口移动、文本滚动后不会过期，进窗口之前也不用算。
+/// 结果列的一项。位置在被查询时才换算成屏幕坐标，窗口移动和文本滚动后不会过期，进窗口之前也不用算。
 /// 用 `convert(_:to: nil)` 换到窗口坐标再换到屏幕坐标，flipped 视图的 y 轴由 AppKit 处理；按父视图空间设置的位置
 /// 在 flipped 的 text view 里会上下颠倒。AppKit 的无障碍方法不带 actor 隔离，但只在主线程上调用。
 nonisolated final class ResultElement: NSAccessibilityElement {
     private weak var view: NSView?
-    /// 在 `view` 里的位置。
     var rect = NSRect.zero
 
     init(view: NSView) {
@@ -780,7 +751,6 @@ extension ResultsView: NSViewToolTipOwner {
 }
 
 extension LineIssue {
-    /// 结果栏里代替结果显示的提示文字，跟随界面语言。
     var hint: String {
         switch self {
         case .cannotCalculate: String(localized: "Can't calculate")
@@ -793,7 +763,7 @@ extension LineIssue {
 }
 
 /// 语法颜色只用系统动态色，深浅色和「增强对比度」由系统处理。变量和币种在浅色、深色下对 `textBackgroundColor`
-/// 都不低于 4.5:1（`systemBlue`、`systemTeal` 在浅色下不够）；注释是次要信息，3:1 即可；数字和标题用
+/// 都不低于 4.5:1，`systemBlue` 和 `systemTeal` 在浅色下不够。注释是次要信息，3:1 即可。数字和标题用
 /// 正文色，标题靠粗体区分。
 enum SyntaxColor {
     static func color(for category: SyntaxCategory) -> NSColor {

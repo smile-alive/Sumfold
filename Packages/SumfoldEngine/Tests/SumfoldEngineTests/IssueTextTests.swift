@@ -35,7 +35,6 @@ struct IssueTextTests {
         .unknownWord("x"), .cannotCalculate, .nameIsReserved("x"), .nameStartsWithDigit("x"), .sumMixesNumbers(line: 1),
     ]
 
-    /// 文档里的示例参数换回格式说明符，得到 xcstrings 里的写法。
     private static func format(_ text: String) -> String {
         text.replacing("xxx", with: "%@").replacing("「sum」", with: "「%@」").replacing("\"sum\"", with: "\"%@\"")
             .replacing(" N ", with: " %lld ")

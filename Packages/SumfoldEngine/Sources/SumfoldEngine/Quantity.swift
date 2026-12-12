@@ -1,6 +1,5 @@
 import Foundation
 
-/// 带可选单位的数；单位为 nil 是纯数字。
 struct Quantity: Sendable, Hashable {
     var value: Decimal
     var unit: Unit?
@@ -12,12 +11,12 @@ enum Unit: Sendable, Hashable {
     case percent
 }
 
-/// 这一行算不出结果。
 struct EvaluationError: Error {}
 
 extension Decimal {
-    /// `self * other`。Foundation 的乘法按两个操作数的指数之和判断范围：低于 -128 时 Int8 指数回绕，极小的积变成极大的
-    /// 有限数，而且不报错；高于 127 时直接得 NaN，哪怕积表示得了（`10^64 * 10^64`）。这两种情况改用尾数相乘再按指数重建。
+    /// 计算 `self * other`。Foundation 的乘法按两个操作数的指数之和判断范围。指数之和低于 -128 时 Int8 指数回绕，
+    /// 极小的积会变成极大的有限数且不报错；高于 127 时即使结果如 `10^64 * 10^64` 可以表示，也会直接得到 NaN。
+    /// 这两种情况改用尾数相乘再按指数重建。
     func multiplied(by other: Decimal) -> Decimal {
         let exponentSum = exponent + other.exponent
         guard exponentSum < -128 || exponentSum > 127, isFinite, other.isFinite, !isZero, !other.isZero else {
@@ -28,7 +27,7 @@ extension Decimal {
             negative: sign != other.sign, high: product.high, low: product.low, exponent: exponentSum, roundUp: false)
     }
 
-    /// `self / other`，保留 38 位有效数字，中点远离 0。Foundation 的除法（`/`、`NSDecimalDivide` 都一样）只把被除数
+    /// 计算 `self / other`，保留 38 位有效数字，中点远离 0。Foundation 的 `/` 和 `NSDecimalDivide` 都只把被除数
     /// 放大到 38 位再做整数除法，除数的有效位越多，商剩的有效位越少：`1 / 12345678901234567890123456789012345678` 只剩
     /// 1 位，`1 / 2^128 * 2^128` 得 0.68。商太小时舍成 0；除数为 0、商太大时是 NaN。
     func divided(by other: Decimal) -> Decimal {
@@ -36,7 +35,7 @@ extension Decimal {
         guard !isZero else { return 0 }
         let divisor = other.integerSignificand
         var dividend = integerSignificand
-        // 被除数补到至少 38 位，再乘 10^shift，商落在 1e36 到 2^128 之间：至少 37 位有效数字，又放得进 UInt128。
+        // 被除数补到至少 38 位，再乘 10^shift，商落在 1e36 到 2^128 之间，既有至少 37 位有效数字，又能放进 UInt128。
         let padding = max(0, 38 - Self.digitCount(dividend))
         dividend *= Self.powersOfTen[padding]
         let shift = max(0, 37 + Self.digitCount(divisor) - Self.digitCount(dividend))
@@ -85,7 +84,7 @@ extension Decimal {
         NSDecimalCompact(&self)
     }
 
-    /// 整数尾数：`self` 的绝对值是它乘以 10^exponent。
+    /// 整数尾数，`self` 的绝对值等于它乘以 10^exponent。
     private var integerSignificand: UInt128 {
         withUnsafeBytes(of: _mantissa) { raw in
             raw.bindMemory(to: UInt16.self).prefix(Int(_length)).reversed().reduce(0) { $0 << 16 | UInt128($1) }
@@ -105,7 +104,6 @@ public enum CurrencySymbolPosition: String, Sendable, Hashable {
     case before, after
 }
 
-/// 货币的显示格式。符号和小数位的数据在 `Currencies`。
 enum CurrencyFormat {
     /// `number` 是不带符号的数字。负号总在最前面：`-$8.00`、`-8.00 $`。
     static func format(_ number: String, negative: Bool, code: String, position: CurrencySymbolPosition) -> String {
@@ -118,7 +116,6 @@ enum CurrencyFormat {
 }
 
 extension Quantity {
-    /// 纯数字和百分比按 `precision` 显示；货币按自己的小数位，不受 `precision` 影响。
     func formatted(precision: Int, symbolPosition: CurrencySymbolPosition) -> String {
         switch unit {
         case nil: Self.format(value, digits: precision, minimumDigits: nil)
@@ -202,7 +199,6 @@ struct Arithmetic {
         }
     }
 
-    /// 两个值换到同一单位：有单位的那个的单位，两边都是货币时用左边的。
     private func aligned(_ lhs: Quantity, _ rhs: Quantity) throws -> (Decimal, Decimal, Unit?) {
         guard let leftUnit = lhs.unit else { return (lhs.value, rhs.value, rhs.unit) }
         guard let rightUnit = rhs.unit else { return (lhs.value, rhs.value, leftUnit) }
@@ -211,7 +207,7 @@ struct Arithmetic {
         return (lhs.value, try convert(rhs, to: code).value, leftUnit)
     }
 
-    /// `X ± N%` 是 X 乘以 (1 ± N/100)；百分比在左、右边不是百分比时算不出（`10% + $10`）。
+    /// `X ± N%` 是 X 乘以 (1 ± N/100)；百分比在左且右边不是百分比时算不出，如 `10% + $10`。
     private func add(_ lhs: Quantity, _ rhs: Quantity, negating: Bool) throws -> Quantity {
         switch (lhs.unit, rhs.unit) {
         case (.percent, .percent):
@@ -267,7 +263,7 @@ struct Arithmetic {
         }
         if Self.isInteger(rhs.value) {
             // shortcut: 超出 Int64 的整数指数一律算不出，`1^(10^20)` 也是。底数绝对值不是 1 时结果必然溢出或得 0，是 1 时
-            // 要看奇偶，转成 Double 会丢掉奇偶（`(-1)^(10^20 + 1)` 得 1）。真有人需要这么大的指数时，按奇偶直接给出 ±1、0
+            // 要看奇偶，转成 Double 会丢掉奇偶，导致 `(-1)^(10^20 + 1)` 得 1。真有人需要这么大的指数时，按奇偶直接给出 ±1、0
             // 或溢出。
             guard rhs.value.magnitude <= Decimal(Int64.max) else { throw EvaluationError() }
             let exponent = NSDecimalNumber(decimal: rhs.value).int64Value
@@ -278,8 +274,8 @@ struct Arithmetic {
         // 负数的非整数次方。不能交给 Double 判断：`0.99999999999999999999` 转成 Double 是 1，`(-8)^0.99999999999999999999`
         // 会得 -8。
         guard lhs.value >= 0 else { throw EvaluationError() }
-        // shortcut: 分数指数经 Double 计算，再舍到 15 位有效数字去掉二进制误差（`27^(1/3)` 是 3 而不是
-        // 3.0000000000000004）；需要超过 15 位有效数字或精确的分数次幂时，改用 Decimal 算法。
+        // shortcut: 分数指数经 Double 计算，再舍到 15 位有效数字去掉二进制误差，使 `27^(1/3)` 得到 3 而不是
+        // 3.0000000000000004；需要超过 15 位有效数字或精确的分数次幂时，改用 Decimal 算法。
         let result = Foundation.pow(Self.double(lhs.value), Self.double(rhs.value))
         guard result.isFinite else { throw EvaluationError() }
         // 比 Decimal 的最小指数还小的结果和下溢的积一样是 0：`10^-200.5` 和 `10^-200` 一致。
@@ -296,8 +292,8 @@ struct Arithmetic {
         return rounded == value
     }
 
-    /// 基于 `Decimal.multiplied(by:)` 的平方乘，Foundation 的 `pow` 内部也做乘法，有同样的指数越界 bug（`0.1^129` 得到约
-    /// 1e127）。下溢得 0，溢出得到 NaN，由 `apply` 拒绝。
+    /// 基于 `Decimal.multiplied(by:)` 的平方乘。Foundation 的 `pow` 内部也做乘法，有同样的指数越界问题，例如 `0.1^129`
+    /// 会得到约 1e127。下溢得 0，溢出得到 NaN，由 `apply` 拒绝。
     private static func power(_ base: Decimal, _ exponent: UInt64) -> Decimal {
         var result: Decimal = 1
         var square = base

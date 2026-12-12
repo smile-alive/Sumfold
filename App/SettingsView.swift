@@ -4,7 +4,6 @@ import SumfoldLibrary
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// 浅色、深色或跟随系统（docs/prd.md 3.2）。作用于整个应用，设置窗口也跟着变。
 enum Theme: String, CaseIterable {
     case system, light, dark
 
@@ -47,8 +46,7 @@ struct SettingsView: View {
 }
 
 /// 高度随内容的分组 Form。它的理想高度略小于内容，会冒出滚动条，所以窗口取到这个高度后关掉滚动。
-/// 内容仍比可见区域高约 1 pt，滚动位置一重排就在顶端和底端之间跳，整页上下抖一下（点「立即更新」时录屏可见），
-/// 所以固定贴着顶端。
+/// 内容仍比可见区域高约 1 pt，重排时滚动位置会在顶端和底端之间跳动，例如点「立即更新」时，所以固定贴着顶端。
 private struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -122,7 +120,6 @@ private struct CalculationSettings: View {
         @Bindable var model = model
         // 当前选择不在汇率里时也列出来，否则 Picker 没有对应的项。
         let all = Set(model.rates.rates.keys).union([model.currency])
-        // 全部币种有一百多项，常用的放在最上面，不用在长菜单里翻找。
         let common = Self.commonCurrencies.filter(all.contains)
         let others = all.subtracting(common).sorted()
         SettingsForm {
@@ -219,7 +216,7 @@ private struct RatesSettings: View {
             Section {
                 LabeledContent("App ID") {
                     HStack {
-                        // 只在提交时保存：每敲一个字符就存一次会拿半截 key 去请求接口。
+                        // 只在提交时保存，避免每输入一个字符就用未完整的 App ID 请求接口。
                         SecureField("App ID", text: $apiKey, prompt: Text("Paste your App ID"))
                             .labelsHidden()
                             .onSubmit(save)
@@ -280,15 +277,15 @@ private struct RatesSettings: View {
 
     private static func message(for error: RatesError) -> String {
         switch error {
-        case .invalidKey: String(localized: "The last update failed: the App ID isn't valid.")
+        case .invalidKey: String(localized: "The last update failed. The App ID isn't valid.")
         case .quotaOrPlan:
             String(
                 localized:
-                    "The last update failed: your Open Exchange Rates plan doesn't allow it, or this month's quota is used up."
+                    "The last update failed. Your Open Exchange Rates plan doesn't allow it, or this month's quota is used up."
             )
-        case .network: String(localized: "The last update failed: Open Exchange Rates couldn't be reached.")
+        case .network: String(localized: "The last update failed. Open Exchange Rates couldn't be reached.")
         case .badResponse:
-            String(localized: "The last update failed: Open Exchange Rates sent a response that couldn't be read.")
+            String(localized: "The last update failed. Open Exchange Rates sent a response that couldn't be read.")
         case .cacheNotSaved:
             String(
                 localized: "The rates were updated but couldn't be saved, so the next launch starts with older rates.")

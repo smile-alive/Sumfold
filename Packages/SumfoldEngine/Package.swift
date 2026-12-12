@@ -10,7 +10,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "SumfoldEngine"),
-        // 磁盘上的账单库：扫描、文件夹汇总、文件操作和监听，不含 UI。
         .target(
             name: "SumfoldLibrary",
             dependencies: ["SumfoldEngine"],

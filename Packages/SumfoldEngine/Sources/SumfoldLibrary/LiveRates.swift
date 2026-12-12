@@ -1,11 +1,11 @@
 import Foundation
 import SumfoldEngine
 
-/// 设置页能展示的汇率刷新失败原因（docs/prd.md 6）。不带关联值：`URLError` 里的 URL 含有 App ID。
+/// 设置页能展示的汇率刷新失败原因，见 docs/prd.md 6。不带关联值，因为 `URLError` 里的 URL 含有 App ID。
 public enum RatesError: Error, Sendable, Hashable {
-    /// 401：key 缺失或无效。
+    /// HTTP 401，key 缺失或无效。
     case invalidKey
-    /// 403 或 429：套餐不支持该接口、额度用完或因超量被限制。
+    /// HTTP 403 或 429，套餐不支持该接口、额度用完或因超量被限制。
     case quotaOrPlan
     case network
     /// 其他状态码，或响应体解不出汇率。
@@ -14,7 +14,6 @@ public enum RatesError: Error, Sendable, Hashable {
     case cacheNotSaved
 }
 
-/// 一次成功取到的汇率，连同供应商的原始 JSON，缓存时原样写盘。
 public struct RatesSnapshot: Sendable, Hashable {
     public let rates: ExchangeRates
     /// 本机取到的时间，不是供应商 JSON 里的 `timestamp`，刷新间隔按它算。
@@ -36,16 +35,15 @@ public struct RatesSnapshot: Sendable, Hashable {
     }
 }
 
-/// Open Exchange Rates 的 `latest.json`（https://docs.openexchangerates.org/reference/latest-json ）。
+/// Open Exchange Rates 的 `latest.json` 接口，文档见 https://docs.openexchangerates.org/reference/latest-json 。
 public enum OpenExchangeRates {
     private static let latestURL: URL = {
         guard let url = URL(string: "https://openexchangerates.org/api/latest.json") else {
-            preconditionFailure("the latest.json URL literal is invalid")
+            preconditionFailure("The latest.json URL literal is invalid.")
         }
         return url
     }()
 
-    /// - Parameter session: 测试传入只装了 stub `URLProtocol` 的 session。
     public static func latest(
         apiKey: String, session: URLSession, now: Date = Date()
     ) async throws(RatesError)
@@ -71,7 +69,6 @@ public enum OpenExchangeRates {
     }
 }
 
-/// `<缓存目录>/rates.json`：供应商原始 JSON 加取到的时间。
 public enum RatesCache {
     public static let fileName = "rates.json"
 
@@ -90,7 +87,6 @@ public enum RatesCache {
         return try? RatesSnapshot(response: Data(file.response.utf8), fetchedAt: file.fetchedAt)
     }
 
-    /// 目录不存在时创建；原子写入，崩溃不会留下半个文件。
     public static func save(_ snapshot: RatesSnapshot, to directory: URL) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
@@ -101,12 +97,10 @@ public enum RatesCache {
 }
 
 public enum RatesSource: Sendable, Hashable {
-    /// 随 app 打包的离线汇率。
     case builtIn
     case cached(fetchedAt: Date)
 }
 
-/// 设置页和编辑区横幅要的汇率状态。值类型，由 app 的界面模型持有并在每次刷新后整体替换。
 public struct RatesStatus: Sendable, Hashable {
     public static let refreshInterval: TimeInterval = 60 * 60
 
@@ -117,7 +111,6 @@ public struct RatesStatus: Sendable, Hashable {
     /// 最近一次发起刷新的时间，不论成败。
     public private(set) var lastAttemptAt: Date?
 
-    /// - Parameter snapshot: 启动时传 `RatesCache.load(from:)` 的结果。
     public init(snapshot: RatesSnapshot?) {
         self.snapshot = snapshot
     }
@@ -126,15 +119,15 @@ public struct RatesStatus: Sendable, Hashable {
         snapshot.map { .cached(fetchedAt: $0.fetchedAt) } ?? .builtIn
     }
 
-    /// 启动时刷新一次，之后汇率超过一小时就刷新（docs/prd.md 5.7）。同时看上次尝试的时间，失败后也隔一小时才重试，
-    /// 不会每次检查都打一次接口、耗尽免费额度。
+    /// 启动时刷新一次，之后汇率超过一小时就刷新，见 docs/prd.md 5.7。同时看上次尝试的时间，失败后也隔一小时才重试，
+    /// 不会每次检查都请求一次接口而耗尽免费额度。
     public func shouldRefresh(atLaunch: Bool, now: Date) -> Bool {
         if atLaunch { return true }
         guard let latest = [snapshot?.fetchedAt, lastAttemptAt].compactMap({ $0 }).max() else { return true }
         return now.timeIntervalSince(latest) >= Self.refreshInterval
     }
 
-    /// 记下一次刷新的结果：成功换上新汇率，失败保留原来的汇率，只更新错误。
+    /// 记下一次刷新的结果。成功时换上新汇率，失败时保留原来的汇率并只更新错误。
     public func applying(_ result: Result<RatesSnapshot, RatesError>, attemptedAt: Date) -> RatesStatus {
         var status = self
         status.lastAttemptAt = attemptedAt
@@ -148,7 +141,6 @@ public struct RatesStatus: Sendable, Hashable {
         return status
     }
 
-    /// 取最新汇率、写缓存，返回新状态。
     public func refreshed(
         apiKey: String, session: URLSession, cacheDirectory: URL, now: Date = Date()
     ) async

@@ -181,7 +181,6 @@ struct BillDocumentTests {
             #expect(try String(contentsOf: renamed, encoding: .utf8) == "# 房租\n¥4800")
             #expect(!fileManager.fileExists(atPath: url.path))
 
-            // 清空标题不改名；文件名不动，所以不通知。
             document.edit("\n¥4800") { _ in }
             try document.save()
 
@@ -227,7 +226,6 @@ struct BillDocumentTests {
             #expect(exported.lastPathComponent == "年度汇总.sumfold")
             #expect(try String(contentsOf: exported, encoding: .utf8) == "年度汇总\n¥1")
 
-            // 旧名字上又有了别的账单，旧 URL 就是那张账单。
             try write("年度\n¥2", to: old)
             #expect(document.currentURL(of: old) == nil)
         }
@@ -275,7 +273,6 @@ struct BillDocumentTests {
             document.edit("a\n4") { _ in errors += 1 }
             try await waitUntil { try String(contentsOf: url, encoding: .utf8) == "a\n4" }
 
-            // 成功保存过，之后再失败要重新报告。
             try lock(true)
             document.edit("a\n5") { _ in errors += 1 }
             try await Task.sleep(for: .seconds(1))
@@ -283,7 +280,6 @@ struct BillDocumentTests {
         }
     }
 
-    /// 最多等三秒。
     private func waitUntil(_ condition: () throws -> Bool) async throws {
         for _ in 0..<60 {
             if try condition() { return }

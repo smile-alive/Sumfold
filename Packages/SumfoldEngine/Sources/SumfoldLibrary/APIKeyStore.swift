@@ -1,11 +1,11 @@
 import Foundation
 import Security
 
-/// Open Exchange Rates 的 App ID 在钥匙串里的通用密码项（docs/prd.md 5.7、6：存进钥匙串，不写进偏好文件）。
+/// Open Exchange Rates 的 App ID 在钥匙串里的通用密码项，按 docs/prd.md 5.7 与第 6 节存进钥匙串，不写进偏好文件。
 ///
-/// 用登录钥匙串而不是 data protection keychain：后者要求带 keychain-access-groups 权限的签名，未签名的
-/// `swift test` 进程拿不到。登录钥匙串项的访问控制信任创建它的 app 签名，所以 app 需要稳定的 Apple Development
-/// 签名（Config/Signing.xcconfig），否则每次重编译后读取都会弹出钥匙串授权框。
+/// 使用登录钥匙串而不是 data protection keychain，因为后者要求带 keychain-access-groups 权限的签名，未签名的
+/// `swift test` 进程拿不到。登录钥匙串项的访问控制信任创建它的 app 签名，所以 app 需要 Config/Signing.xcconfig 里稳定的
+/// Apple Development 签名，否则每次重编译后读取都会弹出钥匙串授权框。
 public struct APIKeyStore: Sendable {
     public static let account = "openexchangerates-api-key"
 
@@ -66,7 +66,6 @@ public struct KeychainError: Error, Sendable, Hashable {
         self.status = status
     }
 
-    /// 系统按当前语言给出的说明；系统不认识这个状态码时为 nil。
     public var systemMessage: String? {
         SecCopyErrorMessageString(status, nil) as String?
     }

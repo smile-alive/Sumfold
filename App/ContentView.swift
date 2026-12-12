@@ -104,7 +104,6 @@ struct Sidebar: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            // 和备忘录一样放在侧栏底部，和菜单栏的「新建文件夹」是同一个命令。
             Button("New Folder", systemImage: "plus.circle") { model.newFolder() }
                 .buttonStyle(.borderless)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,11 +121,10 @@ struct Sidebar: View {
     }
 }
 
-/// 按子文件夹分组、组内排序的规则见 docs/prd.md 3.3。
 struct BillList: View {
     @Environment(LibraryModel.self) private var model
-    /// 列表自己的选中。点列表空白处时 List 会把它清成 nil：这时立刻改回当前账单，高亮和编辑区都保留，和备忘录一样。
-    /// 直接绑定 model 时只能拦住写入，List 内部仍是未选中，行的高亮会消失。
+    /// 列表自己的选中。点列表空白处时 List 会把它清成 nil，这时立刻改回当前账单，高亮和编辑区都保留，
+    /// 和备忘录一样。直接绑定 model 时只能拦住写入，List 内部仍是未选中，行的高亮会消失。
     @State private var selection: URL?
 
     var body: some View {
@@ -175,7 +173,6 @@ struct BillList: View {
             }
         }
         .onAppear { selection = model.selectedBill }
-        // 删除、移走、切换失败退回原账单都由 model 改 selectedBill，这里跟上。
         .onChange(of: model.selectedBill) { _, bill in selection = bill }
         .onChange(of: selection) { _, url in
             if let url {
@@ -221,7 +218,6 @@ struct BillList: View {
 
 struct BillRow: View {
     let bill: Bill
-    /// 重名时是文件名，见 `Bill.listTitles`。
     let title: String
     let sort: BillSort
 
@@ -249,7 +245,6 @@ struct BillRow: View {
         .padding(.vertical, 3)
     }
 
-    /// 只有两种时间排序在副标题里显示对应的时间（docs/prd.md 3.3）。今天的显示时刻，更早的显示日期，和备忘录一样。
     private var date: String? {
         let date: Date
         switch sort {
@@ -278,7 +273,6 @@ struct BillMenu: View {
     }
 }
 
-/// 侧栏文件夹和账单列表分组标题共用的右键菜单。
 struct FolderMenu: View {
     @Environment(LibraryModel.self) private var model
     let folder: URL
@@ -291,7 +285,7 @@ struct FolderMenu: View {
     }
 }
 
-/// 右键菜单里账单和文件夹共有的操作。账单没有重命名：文件名跟着首行标题走。
+/// 账单没有重命名，因为文件名跟着首行标题走。
 struct ItemActions: View {
     let model: LibraryModel
     let item: LibraryItem
@@ -308,7 +302,6 @@ struct ItemActions: View {
     }
 }
 
-/// 列出资料库根目录和全部文件夹，去掉 `item` 自己和它的子孙；它当前所在的文件夹置灰。
 /// 右键菜单和菜单栏共用，菜单栏里拿不到环境里的模型，所以直接传进来。
 struct MoveToMenu: View {
     let model: LibraryModel
@@ -331,8 +324,8 @@ extension FocusedValues {
     @Entry var libraryItem: LibraryItem?
 }
 
-/// 编辑区。有无账单都保留工具栏，没有账单时置灰，和备忘录一样：这一列没有工具栏项，
-/// 内容列的「New Bill」按钮会漂到窗口右边缘。
+/// 编辑区。有无账单都保留工具栏，没有账单时置灰，和备忘录一样。如果这一列没有工具栏项，
+/// 内容列的「新建账单」按钮会移到窗口右边缘。
 struct BillDetail: View {
     @Environment(LibraryModel.self) private var model
 
@@ -341,7 +334,7 @@ struct BillDetail: View {
         Group {
             if let document {
                 BillEditor(document: document)
-                    // 每个账单一个新的编辑器：撤销历史、滚动位置和压住的提示都不会带到别的账单。
+                    // 每个账单使用新的编辑器，撤销历史、滚动位置和压住的提示都不会带到别的账单。
                     .id(ObjectIdentifier(document))
             } else {
                 ContentUnavailableView(

@@ -21,11 +21,11 @@ public struct Bill: Sendable, Hashable, Identifiable {
         title.isEmpty ? url.deletingPathExtension().lastPathComponent : title
     }
 
-    /// 内容列每行显示的标题（docs/prd.md 3 的内容列）。同一个列表里有几张账单 `displayTitle` 相同时，这几行改显示文件名
-    /// （不带扩展名），否则分不出哪张是哪张；不重名的照旧显示 `displayTitle`。
+    /// 内容列每行显示的标题，见 docs/prd.md 第 3 节。同一个列表里有几张账单 `displayTitle` 相同时，这几行改显示不带扩展名的
+    /// 文件名，否则分不出哪张是哪张；不重名的照旧显示 `displayTitle`。
     ///
     /// - Parameter bills: 当前列表显示的全部账单，包括各分组。
-    /// - Returns: 账单 `url` -> 要显示的文字，含 `bills` 里的每一张。
+    /// - Returns: 账单 `url` 到显示文字的映射，包含 `bills` 里的每一张账单。
     public static func listTitles(_ bills: [Bill]) -> [URL: String] {
         let counts = Dictionary(bills.map { ($0.displayTitle, 1) }, uniquingKeysWith: +)
         return Dictionary(
@@ -45,15 +45,13 @@ public struct Folder: Sendable, Hashable, Identifiable {
     public var folders: [Folder]
     /// 按文件名排序，顺序同 Finder。
     public var bills: [Bill]
-    /// 列不出内容时为 false：文件夹仍然列出，但没有子项，它和上层文件夹的合计为 nil。
+    /// 列不出内容时为 false。文件夹仍然列出，但没有子项，它和上层文件夹的合计为 nil。
     public var isReadable: Bool
 
     public var id: URL { url }
 }
 
-/// 磁盘上的资料库：根目录下的文件夹是 Sumfold 的文件夹，扩展名为 `billExtension` 的文件是账单（docs/prd.md 4）。
 public enum Library {
-    /// 账单扩展名只在这里定义。
     public static let billExtension = "sumfold"
 
     /// 读取 `root` 下的整棵树并计算每张账单。同步执行且不碰共享状态，应放到主 actor 之外调用。
@@ -61,10 +59,6 @@ public enum Library {
     /// 跳过隐藏项、package 和符号链接。链接不跟进，以免形成环；也不列为账单，因为原子保存会把链接换成副本，
     /// 链接指向的文件反而没被改到。
     ///
-    /// - Parameters:
-    ///   - precision: 合计 `result` 的小数位数，同 `Calculator.evaluate`。
-    ///   - rates: 账单内换算用的汇率。
-    ///   - symbolPosition: 合计 `result` 的货币符号位置，同 `Calculator.evaluate`。
     /// - Throws: `root` 自己列不出来。子文件夹列不出来时不抛错，只把它标成 `isReadable == false`，
     ///   一个没权限的子目录不该让整个资料库打不开。
     public static func scan(

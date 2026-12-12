@@ -41,7 +41,7 @@ targets:
         # XcodeGen 默认写死 1.0 和 1，会盖掉 MARKETING_VERSION 和 CURRENT_PROJECT_VERSION。
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # 只声明类型，不声明 CFBundleDocumentTypes：双击打开资料库外的账单文件暂不支持。
+        # 只声明类型，不声明 CFBundleDocumentTypes，暂不支持双击打开资料库外的账单文件。
         # 扩展名 sumfold 与 Library.billExtension 是同一个值，改一处要改另一处。
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: app.sumfold.Sumfold.bill
@@ -63,7 +63,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Sumfold
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        # App/AppIcon.icon 是 Icon Composer 格式，分层后由系统渲染 Liquid Glass。
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         # 代码里写英文源字符串，简体中文和繁体中文由 App/Localizable.xcstrings 提供；xcodegen 按其中的语言自动登记 knownRegions。

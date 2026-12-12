@@ -150,7 +150,6 @@ struct LiveRatesTests {
     func emptyZeroOrNegativeRatesAreRejected(json: String) async throws {
         #expect(throws: RatesError.badResponse) { try RatesSnapshot(response: Data(json.utf8), fetchedAt: now) }
 
-        // 缓存里有这样的表也不用，回到内置汇率。
         try await withTemporaryDirectory { directory in
             func cache(_ response: String) throws {
                 let file = try JSONSerialization.data(withJSONObject: ["fetchedAt": 1, "response": response])

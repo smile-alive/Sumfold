@@ -89,6 +89,6 @@
     "input": "午饭、晚饭 ¥35\n吃饭！！！\na、b = 5\n😀 = 5\ncafé = 5\ncafé * 2",
     "expected": [null, null, null, null, "5", "10"],
     "issues": ["unknownWord:午饭", "unknownWord:吃饭", "cannotCalculate", "cannotCalculate", null, null],
-    "note": "词字符是各种文字的字母（包括中文）、数字和 _。中文标点和 emoji 不是词字符：回显停在它前面，也不能进变量名。"
+    "note": "词字符是各种文字的字母（包括中文）、数字和 _。中文标点和 emoji 不是词字符，回显停在它前面，也不能进变量名。"
   }
 ]

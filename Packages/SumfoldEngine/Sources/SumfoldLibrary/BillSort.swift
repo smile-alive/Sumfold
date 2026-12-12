@@ -1,13 +1,13 @@
 import Foundation
 import SumfoldEngine
 
-/// 内容列的组内排序（docs/prd.md 3.3）。rawValue 存进偏好，改名会让已保存的选择回到默认。
+/// 内容列的组内排序，见 docs/prd.md 3.3。rawValue 存进偏好，改名会让已保存的选择回到默认。
 public enum BillSort: String, Sendable, CaseIterable {
     case name, amount, created, modified, manual
 
     /// - Parameters:
     ///   - currency: 金额排序换算到的显示币种。
-    ///   - manualOrders: 文件夹 `path` -> `.sumfold-order` 里的文件名，见 `Library.manualOrder(in:)`。
+    ///   - manualOrders: 文件夹 `path` 到 `.sumfold-order` 里文件名列表的映射，见 `Library.manualOrder(in:)`。
     ///   - titles: 行上显示的文字，见 `Bill.listTitles`。要对整个列表算，不能只对 `bills` 这一组算；
     ///     不在里面的账单按 `displayTitle`。
     /// - Returns: 手动排序时，各个磁盘文件夹的账单按它们在 `bills` 里首次出现的顺序成段排列，每段按该文件夹自己的顺序。
@@ -71,9 +71,9 @@ public enum BillSort: String, Sendable, CaseIterable {
     }
 
     /// 每个位置的排序方式按文件夹相对资料库根目录的路径存进偏好。文件夹 `old` 改名或移动成 `new` 后，
-    /// 它自己和子孙文件夹的键换成新路径，排序方式跟着文件夹走；新路径上原有的键被覆盖。
+    /// 它自己和子孙文件夹的键换成新路径，排序方式保留在新路径下；新路径上原有的键被覆盖。
     ///
-    /// - Parameter sorts: 相对路径 -> `rawValue`。
+    /// - Parameter sorts: 相对路径到 `rawValue` 的映射。
     public static func relocatingKeys(_ sorts: [String: String], from old: String, to new: String) -> [String: String] {
         var result = sorts
         var moved: [String: String] = [:]
@@ -87,8 +87,8 @@ public enum BillSort: String, Sendable, CaseIterable {
 }
 
 extension Bill {
-    /// 金额排序的键：带币种的合计换成 `currency`；纯数字不带币种，标出来排在所有金额之后，
-    /// 和文件夹合计一样不和金额混比（docs/prd.md 4.1）。
+    /// 返回金额排序的键。带币种的合计换算成 `currency`；纯数字不带币种，标记后排在所有金额之后，
+    /// 和文件夹合计一样不和金额混比，见 docs/prd.md 4.1。
     fileprivate func amount(in currency: String, rates: ExchangeRates) -> (isNumber: Bool, value: Decimal)? {
         switch total?.kind {
         case .number: total.map { (true, $0.value) }
@@ -102,7 +102,7 @@ extension Bill {
 extension Library {
     public static let manualOrderFileName = ".sumfold-order"
 
-    /// 读 `folder` 里的 `.sumfold-order`：每行一个文件名，UTF-8、LF。
+    /// 读取 `folder` 里的 `.sumfold-order`，格式为每行一个文件名，UTF-8 编码，LF 换行。
     ///
     /// - Returns: 没有这个文件时为空，这是常态；读不出来时也为空，按名称排，下次拖动会重写它。
     public static func manualOrder(in folder: URL) -> [String] {
@@ -115,7 +115,7 @@ extension Library {
     /// 一个分组拖动前后的顺序里，哪些磁盘文件夹内部的顺序变了。跨文件夹拖动不改变任何文件夹内部的顺序，结果为空，
     /// 所以什么都不写，松手后弹回原位。
     ///
-    /// - Returns: 文件夹 `path` -> 新的文件名顺序，正好是要写 `.sumfold-order` 的文件夹。
+    /// - Returns: 文件夹 `path` 到新文件名顺序的映射，即需要写入 `.sumfold-order` 的文件夹。
     public static func manualOrderChanges(from old: [Bill], to new: [Bill]) -> [String: [String]] {
         func names(_ bills: [Bill]) -> [String: [String]] {
             Dictionary(grouping: bills) { $0.url.deletingLastPathComponent().path }
@@ -125,9 +125,9 @@ extension Library {
         return names(new).filter { before[$0.key] != $0.value }
     }
 
-    /// 只在用户选了「手动」并拖动之后调用（docs/prd.md 3.3）。内容没变时不写文件。
+    /// 只在用户选了「手动」并拖动之后调用，见 docs/prd.md 3.3。内容没变时不写文件。
     ///
-    /// - Parameter names: `folder` 里账单的文件名（带扩展名），按显示顺序。
+    /// - Parameter names: `folder` 里带扩展名的账单文件名，按显示顺序排列。
     public static func saveManualOrder(_ names: [String], in folder: URL) throws {
         try save(names.map { $0 + "\n" }.joined(), to: folder.appending(path: manualOrderFileName))
     }

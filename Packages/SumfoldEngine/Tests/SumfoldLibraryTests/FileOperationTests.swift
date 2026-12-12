@@ -129,7 +129,6 @@ struct FileOperationTests {
             let exact = root.appending(path: "水电.sumfold")
             try Library.save("exact", to: exact)
 
-            // 「房租」被别人占着，算出的「房租 2」正是自己。
             #expect(try Library.renameToTitle(numbered, title: "房租") == numbered)
             #expect(try Library.renameToTitle(exact, title: "水电") == exact)
             #expect(

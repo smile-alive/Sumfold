@@ -30,20 +30,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.appearance = Theme.saved.appearance
     }
 
-    // 只有一个 Window 场景时 SwiftUI 默认在最后一个窗口关闭后退出。这里不按「最后一个窗口」判断：最后关掉的
-    // 可能是设置窗口，关设置窗口不该退出。是否退出只看主窗口，见 mainWindowDidClose。
+    // 只有一个 Window 场景时 SwiftUI 默认在最后一个窗口关闭后退出。最后关掉的可能是设置窗口，关设置窗口
+    // 不该退出，所以这里不按最后一个窗口判断。是否退出只看主窗口，见 mainWindowDidClose。
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
 
-    /// 规则见 `WindowClosing`。保存和保存失败的确认由 applicationShouldTerminate 负责。
     func mainWindowDidClose() {
         guard WindowClosing.quitsApp(closingMainWindow: true, showsStatusItem: statusItem != nil) else { return }
         // 等这次关窗口走完再退出。
         Task { NSApp.terminate(nil) }
     }
 
-    /// 编辑写不进文件（例如文件被锁）时直接退出会丢内容，交给用户决定。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !library.saveDocument() else { return .terminateNow }
         let alert = NSAlert()
@@ -57,9 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
 
-    // MARK: Status item
-
-    // 按设置创建或移除，不用 isVisible：它会把可见性另写一份进偏好，和设置项分叉。
+    // 按设置创建或移除，不用 isVisible，因为它会把可见性另写一份进偏好，和设置项分叉。
     func setStatusItemVisible(_ visible: Bool) {
         if visible, statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -78,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // 辅助功能的 AXPress 没有 currentEvent，按左键处理。
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
-            // 只在右键时挂上菜单：挂着菜单的状态栏按钮左键也只会弹菜单。
+            // 只在右键时挂上菜单，因为挂着菜单的状态栏按钮左键也只会弹菜单。
             statusItem?.menu = statusMenu
             statusItem?.button?.performClick(nil)
         } else {

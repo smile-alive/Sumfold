@@ -5,7 +5,6 @@ import Testing
 struct TransferTests {
     private let fileManager = FileManager.default
 
-    /// 临时目录里的 `library`（资料库根目录）和 `outside`（资料库外）。
     private func layout(in directory: URL) throws -> (library: URL, outside: URL) {
         let library = directory.appending(path: "library", directoryHint: .isDirectory)
         let outside = directory.appending(path: "outside", directoryHint: .isDirectory)
@@ -163,7 +162,7 @@ struct TransferTests {
 
             #expect(result.imported.isEmpty)
             #expect(result.failures.map(\.source) == [folder])
-            // 含隐藏项：临时副本也要清掉。
+            // 含隐藏项，临时副本也要清掉。
             #expect(try names(in: library).isEmpty)
         }
     }
@@ -194,7 +193,6 @@ struct TransferTests {
         try await withTemporaryDirectory { directory in
             let (library, _) = try layout(in: directory)
 
-            // 来源是资料库的上一级，目标文件夹在它里面。
             let result = Library.importItems([directory], into: library, libraryRoot: library)
 
             #expect(result.imported.isEmpty)
@@ -269,7 +267,6 @@ struct TransferTests {
             #expect(throws: LibraryError.exportIntoLibrary) {
                 try Library.export(bill, to: library, libraryRoot: library)
             }
-            // 目标在被导出的文件夹里。
             #expect(throws: LibraryError.exportIntoLibrary) {
                 try Library.export(folder, to: folder, libraryRoot: library)
             }

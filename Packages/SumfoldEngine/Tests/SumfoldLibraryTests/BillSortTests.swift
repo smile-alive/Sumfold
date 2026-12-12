@@ -23,7 +23,7 @@ struct BillSortTests {
             try write("# X\n¥1", to: root.appending(path: "a.sumfold"))
             try write("# X\n¥1", to: root.appending(path: "z.sumfold"))
             try write("# Y\n¥1", to: root.appending(path: "m.sumfold"))
-            // 另一组里也有个 X：重名跨分组判断，这一组里的 X 也显示文件名。
+            // 另一组里也有个 X。重名跨分组判断，这一组里的 X 也显示文件名。
             try write("# X\n¥1", to: root.appending(path: "Sub/b.sumfold"))
             try write("# W\n¥1", to: root.appending(path: "Sub/c.sumfold"))
             let library = try Library.scan(root, precision: 2, rates: .builtIn)
@@ -50,14 +50,13 @@ struct BillSortTests {
             try write("# F number\n80", to: root.appending(path: "f.sumfold"))
             try write("# G eur\n€10", to: root.appending(path: "g.sumfold"))
             try write("# H number\n5000", to: root.appending(path: "h.sumfold"))
-            // 故意不含 GBP：没有汇率的账单要排在最后。
+            // 故意不含 GBP，没有汇率的账单要排在最后。
             let rates = ExchangeRates(
                 timestamp: .now,
                 rates: ["USD": 1, "CNY": Decimal(string: "6.672") ?? 0, "EUR": Decimal(string: "0.92") ?? 0])
             let bills = try Library.scan(root, precision: 2, rates: rates).bills
 
             let inYuan = BillSort.amount.sorted(bills, currency: "CNY", rates: rates)
-            // 纯数字不带币种，比任何金额都大也排在金额之后，彼此按数值排；换显示币种不影响它们。
             let inDollars = BillSort.amount.sorted(bills, currency: "USD", rates: rates)
 
             #expect(
@@ -128,7 +127,6 @@ struct BillSortTests {
             let (a, b, c, d) = (group[0], group[1], group[2], group[3])
 
             let withinChild = Library.manualOrderChanges(from: group, to: [a, b, d, c])
-            // c 拖到 b 前面跨了文件夹，两个文件夹内部的顺序都没变。
             let acrossFolders = Library.manualOrderChanges(from: group, to: [a, c, b, d])
 
             #expect(withinChild == [d.url.deletingLastPathComponent().path: ["d.sumfold", "c.sumfold"]])

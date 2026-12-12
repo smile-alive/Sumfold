@@ -22,7 +22,6 @@ struct APIKeyStoreTests {
         try store.delete()
     }
 
-    /// 包里只给系统的说明，界面文字由 app 拼。
     @Test func errorCarriesTheSystemMessage() {
         #expect(KeychainError(status: errSecItemNotFound).systemMessage?.isEmpty == false)
     }

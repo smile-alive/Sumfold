@@ -23,7 +23,7 @@ final class LoginItem {
         refresh()
     }
 
-    /// 状态也可能在系统设置里被改掉，设置页出现和 app 重新激活时都要重读。
+    /// 用户也可能在系统设置里更改状态。设置页出现和应用重新激活时都要重读。
     func refresh() {
         isEnabled = SMAppService.mainApp.status == .enabled
     }

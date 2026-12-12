@@ -4,12 +4,10 @@ import Foundation
 public enum SyntaxCategory: Sendable, Hashable {
     /// 变量和 `sum`，同一种颜色。
     case variable
-    /// 数字，连同紧贴的数量级（`2k`、`3.5万`）。
+    /// 数字，连同紧贴的数量级，如 `2k`、`3.5万`。
     case number
     case currency
-    /// `//` 注释。
     case comment
-    /// `# ` 标题。
     case header
 }
 
@@ -23,18 +21,16 @@ public struct SyntaxSpan: Sendable, Hashable {
 public enum LineIssue: Sendable, Hashable {
     /// 东西都认得出，但结构不对或算不出：两个值相邻、缺操作数、括号不成对、除以 0、缺汇率、`sum` 的范围里有报错的行。
     case cannotCalculate
-    /// 行里第一个认不出的东西：一整段词（`kg`、`午饭`），或者一个不是词字符的字符（`:`、`&`）。关联值是换成半角之后的原文。
+    /// 行里第一个认不出的东西，包括一整段词如 `kg`、`午饭`，或者单个非词字符如 `:`、`&`。关联值是换成半角之后的原文。
     case unknownWord(String)
-    /// 用保留字当变量名：关键字 `sum`、`in`，或者正好是一个币种写法（`$`、`USD`、`元`、`dollar`、`usd`）。关联值是这个名字。
+    /// 用保留字当变量名，包括关键字 `sum`、`in`，或者任意币种写法如 `$`、`USD`、`元`、`dollar`、`usd`。关联值是这个名字。
     case nameIsReserved(String)
-    /// 变量名以数字开头，关联值是这个名字。
     case nameStartsWithDigit(String)
     /// `sum` 的范围里既有金额又有纯数字，关联值是第一个纯数字行的行号，从 1 开始。
     case sumMixesNumbers(line: Int)
 }
 
 public struct LineEvaluation: Sendable, Hashable {
-    /// 结果栏显示的文字；没有结果时为 nil。
     public var result: String?
     /// 有提示时 `result` 为 nil。
     public var issue: LineIssue?
@@ -44,9 +40,8 @@ public struct LineEvaluation: Sendable, Hashable {
     public var isAggregate: Bool
 }
 
-/// 账单的值（docs/rules.md 第 9 节）：有金额行时是全部金额行之和，否则是全部纯数字行之和。
+/// 账单的值，规则见 docs/rules.md 第 9 节。有金额行时是全部金额行之和，否则是全部纯数字行之和。
 public struct FileTotal: Sendable, Hashable {
-    /// 合计是哪种值，决定文件夹合计怎么用它。
     public enum Kind: Sendable, Hashable {
         case number
         /// ISO 4217 代码，`ExchangeRates.convert` 接受的形式。
@@ -64,7 +59,7 @@ public struct Evaluation: Sendable, Hashable {
     public var lines: [LineEvaluation]
     /// 账单的值；账单里有报错的行、加总缺汇率，或没有可加的行时为 nil。
     public var total: FileTotal?
-    /// 账单没有值是因为算不出：有报错的行，或金额换算缺汇率。合计栏这时显示「无法计算」；没有可加的行时为 false。
+    /// 当账单因为有报错的行或金额换算缺汇率而算不出时为 true，合计栏这时显示「无法计算」；没有可加的行时为 false。
     public var totalCannotCalculate: Bool
 }
 
@@ -72,14 +67,13 @@ public enum Calculator {
     /// 计算整个文件。纯同步，没有共享状态，主 actor 和后台任务都能调用。
     ///
     /// shortcut: 每次调用都算整篇。release 构建 100 行约 0.2 ms、1000 行约 2.3 ms，所以单次编辑 1 ms 的预算能撑到约 450 行；
-    /// 这么长的账单常见以后，加按行缓存，只重算依赖被改行的行（变量、`sum` 范围）。
+    /// 这么长的账单常见以后，加按行缓存，只重算依赖被改行的变量引用和 `sum` 范围。
     ///
     /// - Parameters:
-    ///   - text: 只用 LF 换行。文件和粘贴的文本先过 `BillText.normalizingLineBreaks`，编辑器的 text storage 和它保持一致：
+    ///   - text: 只用 LF 换行。文件和粘贴的文本先过 `BillText.normalizingLineBreaks`，编辑器的 text storage 和它保持一致。
     ///     留下的 CR、U+2028 或 U+2029 在编辑器里换行、在这里不换行，后面每个结果都会错开一行。
     ///   - precision: 纯数字和百分比的小数位，设置里是 0 到 10。货币按 ISO 4217 的小数位，不受它影响。
     ///   - rates: 只有不同币种之间换算才需要；没有汇率时这些行显示「无法计算」。
-    ///   - symbolPosition: 货币符号写在数字前面还是后面。
     public static func evaluate(
         _ text: String, precision: Int = 2, rates: ExchangeRates? = nil,
         symbolPosition: CurrencySymbolPosition = .before
@@ -104,7 +98,6 @@ public enum Calculator {
     /// - Parameters:
     ///   - currency: ISO 4217 代码；nil 是纯数字。
     ///   - precision: 只作用于纯数字。
-    ///   - symbolPosition: 货币符号写在数字前面还是后面。
     public static func format(
         _ value: Decimal, currency: String?, precision: Int = 2, symbolPosition: CurrencySymbolPosition = .before
     ) -> String {
@@ -124,7 +117,6 @@ private struct DocumentEvaluator {
     private var block = Block()
     /// 账单的值按和 `sum` 一样的规则累加整篇，不分段。
     private var bill = Block()
-    /// 当前行在整段文本里的 UTF-16 偏移。
     private var utf16LineStart = 0
 
     /// 当前行换掉全角字符后的字节，偏移和 `utf16Offsets` 一一对应。
@@ -194,7 +186,7 @@ private struct DocumentEvaluator {
             spans.append(RawSpan(range: commentStart..<bytes.count, category: .comment))
         }
         guard let first = bytes[..<codeEnd].firstIndex(where: { !Byte.isSpace($0) }) else {
-            // 只有注释的行等于这一行不存在，不结束统计范围：注释掉一行只是去掉这一行，不会把一段切成两段。
+            // 只有注释的行等于这一行不存在，不结束统计范围。注释掉一行只是去掉这一行，不会把一段切成两段。
             if commentStart == nil { block = Block() }
             return Outcome()
         }
@@ -202,7 +194,6 @@ private struct DocumentEvaluator {
         if bytes[first..<codeEnd].starts(with: Self.headerMark)
             || bytes[first..<codeEnd].elementsEqual(Self.headerMark.prefix(1))
         {
-            // 行尾注释照常是注释色，标题色只到注释前。
             spans.append(RawSpan(range: first..<codeEnd, category: .header))
             block = Block()
             return Outcome()
@@ -222,7 +213,7 @@ private struct DocumentEvaluator {
             switch Self.definedName(bytes, first..<equalsIndex) {
             case .valid(let range):
                 start = equalsIndex + 1
-                // 右边为空，或右边还有 `=`（`数量=2 单价=¥30`）：形状不合法，不定义也不改动这个名字。
+                // 右边为空，或右边还有 `=`，如 `数量=2 单价=¥30`。这种形状不合法，不定义也不改动这个名字。
                 guard bytes[start...].contains(where: { !Byte.isSpace($0) }), !bytes[start...].contains(equals) else {
                     outcome.issue = .cannotCalculate
                     return outcome
@@ -251,7 +242,7 @@ private struct DocumentEvaluator {
         } else if facts.broken {
             outcome.issue = .cannotCalculate
         } else if facts.emptySum {
-            // 空 `sum` 没有值：单独一行的 `sum` 没有结果也不报错，拿它运算、换算或定义都算不出。
+            // 空 `sum` 没有值。单独一行的 `sum` 没有结果也不报错，拿它运算、换算或定义都算不出。
             if name != nil || tokens.count != 1 { outcome.issue = .cannotCalculate }
         } else {
             var parser = Parser(tokens: tokens, arithmetic: arithmetic)
@@ -262,13 +253,13 @@ private struct DocumentEvaluator {
                 outcome.issue = .cannotCalculate
             }
         }
-        // 定义行报错时名字仍指向这一次定义，引用它的行报 无法计算，不会用上更早的值。
+        // 定义行报错时名字仍指向这一次定义，引用它的行报「无法计算」，不会用上更早的值。
         if let name { variables.set(name, to: outcome.value) }
         return outcome
     }
 
-    /// 把这一行复制到 `bytes`：NBSP 和全角空格换成 ASCII 空格，`：＝（）＋－％＊／＄，．` 和全角数字换成半角，`−` 换成 `-`，
-    /// `￥` 换成 `¥`，同时记下每个字节在整段文本里的 UTF-16 偏移。注释照原样复制，返回注释在 `bytes` 里的起点。
+    /// 把这一行复制到 `bytes`，将 NBSP 和全角空格换成 ASCII 空格，将 `：＝（）＋－％＊／＄，．` 和全角数字换成半角，
+    /// 将 `−` 换成 `-`，将 `￥` 换成 `¥`，同时记下每个字节在整段文本里的 UTF-16 偏移。注释照原样复制，返回注释在 `bytes` 里的起点。
     private mutating func normalize(_ line: UnsafeBufferPointer<UInt8>) -> Int? {
         bytes.removeAll(keepingCapacity: true)
         utf16Offsets.removeAll(keepingCapacity: true)
@@ -334,7 +325,6 @@ private struct DocumentEvaluator {
         return nil
     }
 
-    /// 全角空格 U+3000。
     private static func isFullWidthSpace(_ lead: UInt8, _ second: UInt8, _ third: UInt8) -> Bool {
         lead == 0xE3 && second == 0x80 && third == 0x80
     }
@@ -355,8 +345,7 @@ private struct DocumentEvaluator {
         case notAName
     }
 
-    /// `=` 左边能不能当变量名：去掉首尾空白后不是保留字（`sum`、`in`、币种写法），是单个词（字母、中文、数字、`_`），
-    /// 不以数字开头。保留字先查，因为 `$`、`HK$`、`Chinese Yuan` 这些币种写法不是单个词。
+    /// 保留字先查，因为 `$`、`HK$`、`Chinese Yuan` 这些币种写法不是单个词。
     private static func definedName(_ bytes: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> DefinedName {
         guard let first = range.first(where: { !Byte.isSpace(bytes[$0]) }),
             let last = range.last(where: { !Byte.isSpace(bytes[$0]) })
@@ -372,7 +361,6 @@ private struct DocumentEvaluator {
         return .valid(trimmed)
     }
 
-    /// 把这一行的片段换成整段文本里的 UTF-16 偏移。
     private func utf16Spans() -> [SyntaxSpan] {
         spans.map { span in
             SyntaxSpan(
@@ -428,7 +416,7 @@ private struct Block {
         return .empty
     }
 
-    /// 账单的值（docs/rules.md 第 9 节）：和 `sum` 不同，金额和纯数字可以同在，有金额时纯数字不计入。
+    /// 账单的值，规则见 docs/rules.md 第 9 节。和 `sum` 不同，金额和纯数字可以同在，有金额时纯数字不计入。
     var billValue: SumValue {
         if hasError || failed { return .issue(.cannotCalculate) }
         if let total = amounts ?? numbers { return .value(total) }

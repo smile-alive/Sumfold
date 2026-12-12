@@ -22,7 +22,6 @@ struct HintDelayTests {
         #expect(HintDelay.heldLine(nil, afterCursorMovedTo: 3) == nil)
     }
 
-    /// 按编辑器的顺序走一次编辑：先算出被压住的行，再决定合计栏的「无法计算」压不压。
     private func holdsTotalIssue(editing before: String, into after: String, onLine line: Int) -> Bool {
         let old = Calculator.evaluate(before)
         let new = Calculator.evaluate(after)
@@ -36,7 +35,6 @@ struct HintDelayTests {
         #expect(holdsTotalIssue(editing: "$10\n$10", into: "$10\n$10 +", onLine: 1))
     }
 
-    /// 被压的行下面的 `sum` 跟着报错，合计栏照样等。
     @Test func totalIssueWaitsEvenWhenASumBelowAlsoFails() {
         #expect(holdsTotalIssue(editing: "$10\n$10\n小计 = sum", into: "$10\n$10 +\n小计 = sum", onLine: 1))
     }
@@ -45,7 +43,6 @@ struct HintDelayTests {
         #expect(!holdsTotalIssue(editing: "午饭\n$10", into: "午饭\n$10 +", onLine: 1))
     }
 
-    /// 缺汇率时没有被压住的行，合计栏立即显示。
     @Test func totalIssueFromAMissingRateShowsAtOnce() {
         #expect(!holdsTotalIssue(editing: "$5\n", into: "$5\n¥10", onLine: 1))
     }

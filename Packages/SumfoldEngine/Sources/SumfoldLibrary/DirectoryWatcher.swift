@@ -1,12 +1,10 @@
 import CoreServices
 import Foundation
 
-/// 系统没能创建或启动 FSEvents 事件流，资料库在 app 外的变动不会自动出现。
 public enum DirectoryWatcherError: Error, Hashable {
     case unavailable
 }
 
-/// 监视文件夹树的变动，不论来自 Finder、同步工具还是 Sumfold 自己（docs/prd.md 4）。
 public enum DirectoryWatcher {
     /// `root` 下任何位置的一阵变动只产出一次。FSEvents 以 0.2 秒归并事件，stream 只保留最新的一个待处理元素，
     /// 所以还在重新扫描的消费者只会多收到一个元素，不会积压。元素不带路径，由消费者重新扫描。

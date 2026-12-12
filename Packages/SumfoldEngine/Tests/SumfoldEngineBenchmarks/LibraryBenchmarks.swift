@@ -3,7 +3,7 @@ import SumfoldEngine
 import SumfoldLibrary
 import Testing
 
-/// 100 个账单的文件夹合计要在 100 ms 内，按 app 拿到它的方式计时：从磁盘读目录树再加起来。
+/// 100 个账单的文件夹合计要在 100 ms 内。按 app 拿到它的方式计时，从磁盘读目录树再加起来。
 @Suite(.serialized)
 struct LibraryBenchmarks {
     @Test func scanAndTotal100Bills() throws {

@@ -3,7 +3,7 @@ import Foundation
 /// 币种的全部数据：认得出哪些写法，显示成什么样，保留几位小数。规则见 docs/rules.md 2.2。
 /// 识别和显示共用 `symbols`，加一个符号两边同时生效。全角 `￥` 在扫描前已换成 `¥`，不在这里。
 enum Currencies {
-    /// 大写代码：全部 ISO 4217 代码，加上 Open Exchange Rates 的法币 rates 里不在 ISO 4217 的几个，`1 BTC in USD` 要能算。
+    /// 全部 ISO 4217 大写代码，加上 Open Exchange Rates 汇率表里不在 ISO 4217 中的几个代码，让 `1 BTC in USD` 也能计算。
     static let codes = Locale.Currency.isoCurrencies.map(\.identifier) + ["BTC", "GGP", "IMP", "JEP"]
 
     /// 货币符号，既用来识别，也用来显示。不在这里的代码显示成 `100.00 AED`，日元另见 `CurrencyFormat`。
@@ -12,7 +12,7 @@ enum Currencies {
         "HKD": "HK$", "TWD": "NT$", "AUD": "A$", "CAD": "C$", "SGD": "S$",
     ]
 
-    /// 系统中文名和符号之外的写法：英文名和中文口语叫法。区分大小写。
+    /// 系统中文名和符号之外的英文名和中文口语叫法，区分大小写。
     static let names: [(code: String, words: [String])] = [
         ("USD", ["美金", "dollar", "dollars"]),
         ("EUR", ["euro", "euros"]),
@@ -28,8 +28,8 @@ enum Currencies {
         ("BTC", ["比特币"]),
     ]
 
-    /// 系统的简体中文币种名（`美元`、`阿联酋迪拉姆`）。只收纯汉字的名字：带年份或括号的是旧币和同一币种的变体
-    /// （`人民币（离岸）`），括号还会和算式冲突。
+    /// 系统的简体中文币种名，如 `美元`、`阿联酋迪拉姆`。只收纯汉字的名字，因为带年份或括号的是旧币或同一币种的变体，
+    /// 如 `人民币（离岸）`，且括号会和算式冲突。
     static let chineseNames: [(name: String, code: String)] = {
         let chinese = Locale(identifier: "zh_Hans")
         return Locale.Currency.isoCurrencies.map(\.identifier).compactMap { code in
@@ -40,7 +40,7 @@ enum Currencies {
         }
     }()
 
-    /// 贵金属、测试和记账单位不是钱，不收它们的中文名：`黄金`、`银` 这类常用词留给变量。
+    /// 贵金属、测试和记账单位不是钱，不收它们的中文名。`黄金`、`银` 这类常用词留给变量。
     private static let notMoney: Set = [
         "XAG", "XAU", "XPD", "XPT", "XTS", "XXX", "XDR", "XBA", "XBB", "XBC", "XBD", "XEU", "XFO", "XFU", "XRE",
         "XSU", "XUA",

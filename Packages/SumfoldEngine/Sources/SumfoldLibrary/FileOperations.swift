@@ -2,17 +2,12 @@ import Foundation
 import SumfoldEngine
 
 public enum LibraryError: Error, Hashable {
-    /// 名称为空、含 `/` 或 `:`，或以 `.` 开头（资料库会把这样的项当隐藏项）。
+    /// 名称为空、含 `/` 或 `:`，或以 `.` 开头，因为资料库会把以 `.` 开头的项当作隐藏项。
     case invalidName(String)
-    /// 文件夹不能移进自己或自己的子孙文件夹。
     case moveIntoItself
-    /// 导入的文件不是 `.sumfold` 账单。载荷是文件名。
     case notABill(String)
-    /// 导入的项已经在资料库里。载荷是名称。
     case alreadyInLibrary(String)
-    /// 导入的文件夹包含目标文件夹，复制会没完没了。载荷是名称。
     case copyIntoItself(String)
-    /// 导出的目标文件夹在资料库里，导出要放到资料库外。
     case exportIntoLibrary
 }
 
@@ -49,10 +44,10 @@ extension Library {
                 continue
             }
         }
-        preconditionFailure("unreachable: the loop above has no upper bound")
+        preconditionFailure("The unbounded loop above cannot exit without returning or throwing.")
     }
 
-    /// 原地重命名文件夹。账单没有手动重命名，文件名跟着首行标题走，见 `renameToTitle(_:title:)`。
+    /// 原地重命名文件夹。账单没有手动重命名，文件名随首行标题更新，见 `renameToTitle(_:title:)`。
     ///
     /// - Throws: `LibraryError.invalidName`；已有同名项时抛文件系统的错误。
     public static func rename(_ folder: URL, to name: String) throws -> URL {
@@ -62,7 +57,7 @@ extension Library {
         return try moveItem(folder, to: folder.deletingLastPathComponent().appending(path: name))
     }
 
-    /// 文件名跟着首行标题走：把账单改名为 `<标题>.sumfold`，同一文件夹里重名时依次加 ` 2`、` 3`。
+    /// 让文件名随首行标题更新，把账单改名为 `<标题>.sumfold`，同一文件夹里重名时依次加 ` 2`、` 3`。
     /// 自己当前占用的名字算空闲，所以算出来就是当前名字时什么都不做。改名后把所在文件夹 `.sumfold-order`
     /// 里的旧文件名换成新的，手动排序不变。
     ///
@@ -88,7 +83,7 @@ extension Library {
         return renamed
     }
 
-    /// 标题变成文件名（不含扩展名）：`/` 和 `:` 换成 `-`，去掉首尾空白和开头的 `.`（资料库会跳过隐藏文件），
+    /// 将标题转换为不含扩展名的文件名。把 `/` 和 `:` 换成 `-`，去掉首尾空白和开头的 `.` 以免被资料库当作隐藏文件跳过，
     /// 最长 80 个字符。
     ///
     /// shortcut: 按字符数截断，80 个由多个码点组成的 emoji 可能超过 APFS 255 字节的文件名上限，此时改名失败、
@@ -99,15 +94,14 @@ extension Library {
         return String(name.prefix(80)).trimmingCharacters(in: .whitespaces)
     }
 
-    /// `path` 在 `old` 改名或移动成 `new` 之后的路径：就是 `old` 时为 `new`，在 `old` 里面时换掉这段前缀，
-    /// 和 `old` 无关时为 nil。绝对路径和相对资料库根目录的路径都适用。
+    /// 计算 `path` 在 `old` 改名或移动成 `new` 之后的路径。等于 `old` 时返回 `new`，在 `old` 里面时换掉这段前缀，
+    /// 和 `old` 无关时返回 nil。绝对路径和相对资料库根目录的路径都适用。
     public static func relocatedPath(_ path: String, from old: String, to new: String) -> String? {
         if path == old { return new }
         guard path.hasPrefix(old + "/") else { return nil }
         return new + path.dropFirst(old.count)
     }
 
-    /// - Throws: `LibraryError.moveIntoItself`；`folder` 里已有同名项时抛文件系统的错误。
     public static func move(_ url: URL, into folder: URL) throws -> URL {
         let source = url.resolvingSymlinksInPath().pathComponents
         if folder.resolvingSymlinksInPath().pathComponents.starts(with: source) {
@@ -116,7 +110,7 @@ extension Library {
         return try moveItem(url, to: folder.appending(path: url.lastPathComponent))
     }
 
-    /// 「移动到」的候选：`tree` 和它下面的全部文件夹，去掉 `item` 自己和它的子孙。判断方式和 `move` 相同，
+    /// 返回「移动到」的候选文件夹，包含 `tree` 和它下面的全部文件夹，去掉 `item` 自己和它的子孙。判断方式和 `move` 相同，
     /// 所以列出来的都不会被它拒绝。
     public static func moveDestinations(for item: URL, in tree: Folder) -> [Folder] {
         let source = item.resolvingSymlinksInPath().pathComponents
@@ -124,14 +118,13 @@ extension Library {
         return [tree] + tree.folders.flatMap { moveDestinations(for: item, in: $0) }
     }
 
-    /// 侧栏选中 `selected` 时，`folder` 里的账单是否出现在账单列表里：选中「全部账单」（nil）时都出现，
+    /// 判断侧栏选中 `selected` 时，`folder` 里的账单是否出现在账单列表里。选中「全部账单」即 `selected` 为 nil 时都出现，
     /// 选中文件夹时出现它自己和子孙文件夹里的账单。
     public static func listShowsBills(in folder: URL, whenSelected selected: URL?) -> Bool {
         guard let selected else { return true }
         return folder.path == selected.path || folder.path.hasPrefix(selected.path + "/")
     }
 
-    /// `folder` 就是 `item` 当前所在的文件夹，移过去什么都不会发生，「移动到」里把它置灰。
     public static func isCurrentFolder(_ folder: URL, of item: URL) -> Bool {
         item.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
             == folder.resolvingSymlinksInPath().pathComponents
@@ -144,7 +137,7 @@ extension Library {
         return destination
     }
 
-    /// 资料库从不永久删除，只移进废纸篓（docs/prd.md 4）。
+    /// 资料库从不永久删除，只移进废纸篓，见 docs/prd.md 4。
     ///
     /// - Returns: 该项在废纸篓里的 URL。
     public static func trash(_ url: URL) throws -> URL {
@@ -154,7 +147,7 @@ extension Library {
         return resulting as URL
     }
 
-    /// 读账单的唯一入口，编辑器和扫描共用：UTF-8 解码后由引擎统一换行和空格。
+    /// 读账单的唯一入口，编辑器和扫描共用，UTF-8 解码后由引擎统一换行和空格。
     ///
     /// - Throws: 文件读不出来，或不是 UTF-8。
     public static func read(_ url: URL) throws -> String {
@@ -166,14 +159,14 @@ extension Library {
     }
 
     /// 以 UTF-8 原子写入 `text`，崩溃也不会留下写了一半的账单。文件内容已经完全相同时跳过写入，
-    /// 所以保存没变的文字不会动文件，也不会惊动 watcher。
+    /// 所以保存没变的文字不会动文件，也不会触发 watcher。
     @discardableResult
     public static func save(_ text: String, to url: URL) throws -> URL {
         let data = Data(text.utf8)
         if (try? Data(contentsOf: url)) == data { return url }
         let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
         try data.write(to: url, options: .atomic)
-        // 原子写入换成了新文件，创建时间会变成现在，「创建时间」排序就乱了（docs/prd.md 3.3）。文字已经写好，
+        // 原子写入换成了新文件，创建时间会变成现在，会导致「创建时间」排序错乱，见 docs/prd.md 3.3。文字已经写好，
         // 改不回创建时间不算保存失败，所以不抛错。
         if let created {
             try? FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path)

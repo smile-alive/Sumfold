@@ -2,9 +2,7 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 报错：哪些行报错、报哪一种，哪些行必须保持安静。
 struct IssueTests {
-    /// 带说明文字的行不是算式，报第一个认不出的词，不悄悄跳过说明去算后面的数。
     @Test(
         arguments: [
             ("买菜", "买菜"),
@@ -60,7 +58,6 @@ struct IssueTests {
         #expect(lines.map(\.issue) == [nil, .cannotCalculate, .cannotCalculate])
     }
 
-    /// 报错的行没有结果：账单因此算不出，所在段的 `sum` 报 无法计算，定义的名字也指向这次失败。
     @Test func issueLineHasNoResultAnywhere() {
         let evaluation = Calculator.evaluate("$5\n10 / 0\nsum\n\n$7\nx = 10 / 0\nx * 2").lines
 
@@ -74,7 +71,6 @@ struct IssueTests {
         #expect(total.totalCannotCalculate)
     }
 
-    /// 算不出结果的行都报错，包括写在一个算不出的 `sum` 后面。
     @Test(
         arguments: [
             ("35 + 60 =", [.cannotCalculate]),
@@ -93,7 +89,6 @@ struct IssueTests {
         #expect(lines.map(\.result).last == .some(nil))
     }
 
-    /// 一行只报第一处不认识，哪怕它左边已经有结构错误。
     @Test(arguments: [
         ("3 times 4 plus 5", "times"),
         ("午饭 ¥35 晚饭 ¥60", "午饭"),

@@ -50,7 +50,6 @@ struct DirectoryWatcherTests {
         }
     }
 
-    /// 两秒内是否收到变动。
     private func firstChange(of changes: AsyncStream<Void>) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
             group.addTask {

@@ -150,7 +150,7 @@
     "expected": [null, null, null, null, null],
     "issues": ["cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate"],
     "rates": "rates-builtin",
-    "note": "两种相同也算写了两次：一个概念只有一种写法。"
+    "note": "两种相同也算写了两次，一个概念只有一种写法。"
   },
   {
     "name": "several-spaces-only-after-symbol",

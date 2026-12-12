@@ -95,7 +95,6 @@ struct ScanTests {
             try write("# 房租\n¥4800", to: root.appending(path: "房租.sumfold"))
             try write("# 房租\n¥4900", to: root.appending(path: "Sub/房租 2.sumfold"))
             try write("# 水电\n¥200", to: root.appending(path: "a.sumfold"))
-            // 空标题退回文件名，和别人的标题撞上也算重名。
             try write("", to: root.appending(path: "Sub/水电.sumfold"))
             try write("# 网费\n¥100", to: root.appending(path: "b.sumfold"))
             let library = try Library.scan(root, precision: 2, rates: .builtIn)
@@ -123,7 +122,7 @@ struct ScanTests {
         }
     }
 
-    // 汇率要按十进制原值解码：经过 Double 的话，8 位小数会带上二进制误差。
+    // 汇率要按十进制原值解码，经过 Double 的话，8 位小数会带上二进制误差。
     @Test func ratesDecodeAsExactDecimals() throws {
         let json = #"{"base":"USD","timestamp":1796914800,"rates":{"JPY":161.64516667,"BTC":0.000020839029}}"#
 

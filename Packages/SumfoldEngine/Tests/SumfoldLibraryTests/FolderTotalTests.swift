@@ -10,12 +10,10 @@ struct FolderTotalTests {
             try write("$10", to: root.appending(path: "b.sumfold"))
             try write("5", to: root.appending(path: "c.sumfold"))
             try write("50%", to: root.appending(path: "d.sumfold"))
-            // 数字后面紧跟的单位名报不认识，这张账单没有值，不影响合计。
             try write("3个", to: root.appending(path: "e.sumfold"))
             try write("€20", to: root.appending(path: "Trip/f.sumfold"))
             let rates = ExchangeRates.builtIn
             let library = try Library.scan(root, precision: 2, rates: rates)
-            // 只有百分比行的账单没有可加的行，没有值。
             #expect(library.bills.map(\.total?.kind) == [.currency("CNY"), .currency("USD"), .number, nil, nil])
 
             let total = try #require(library.total(in: "CNY", rates: rates, precision: 2))
@@ -30,7 +28,6 @@ struct FolderTotalTests {
         }
     }
 
-    /// 有金额也有报错行的账单没有值，文件夹合计跳过它，和没有值的账单一样。
     @Test func billWithAnIssueLineAddsNothing() async throws {
         try await withTemporaryDirectory { root in
             try write("¥100\n午饭", to: root.appending(path: "a.sumfold"))
@@ -61,7 +58,6 @@ struct FolderTotalTests {
             try write("1200.5", to: root.appending(path: "a.sumfold"))
             try write("50%", to: root.appending(path: "b.sumfold"))
             try write("4", to: root.appending(path: "Sub/c.sumfold"))
-            // 纯数字不需要汇率，显示币种没有汇率也照样合计。
             let noRates = ExchangeRates(timestamp: .now, rates: [:])
 
             let library = try Library.scan(root, precision: 2, rates: noRates)

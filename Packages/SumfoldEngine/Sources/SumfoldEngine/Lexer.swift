@@ -3,7 +3,7 @@ import Foundation
 enum Operator: Sendable, Equatable {
     case add, subtract, multiply, divide, power
 
-    /// 换算 `in` 比加减更松（见 `Parser.convertPower`），`$10 + $5 in CNY` 换算整个和。
+    /// 换算 `in` 的优先级低于加减，见 `Parser.convertPower`，因此 `$10 + $5 in CNY` 换算整个和。
     var bindingPower: Int {
         switch self {
         case .add, .subtract: 2
@@ -30,25 +30,19 @@ struct RawSpan {
     var category: SyntaxCategory
 }
 
-/// 这一行 `sum` 的取值，由所在的段决定，整行相同。
 enum SumValue {
-    /// 这一段上面没有可加的行。
     case empty
     case value(Quantity)
     case issue(LineIssue)
 }
 
-/// 一行扫描下来的事实。三种报错分开记，调用方按「不认识、`sum` 的报错、结构错」的顺序取第一个：不认识优先于它左边的结构错。
+/// 一行扫描下来的事实。三种报错分开记，调用方按「不认识、`sum` 的报错、结构错」的顺序取第一个。不认识优先于它左边的结构错。
 struct LineFacts {
-    /// 第一个认不出的东西，换成半角之后的原文。
     var unknown: String?
-    /// `sum` 的范围带来的报错。
     var sumIssue: LineIssue?
     /// 东西都认得出，但扫描时已经看出算不出：写错的千分位、放错位置的币种、写了两次的币种、定义失败的变量、`in` 右边为空。
     var broken = false
-    /// 用了 `sum`，结果栏用粗体，也不计入后面的 `sum`。
     var usesSum = false
-    /// `sum` 所在的段是空的：只写了一个 `sum` 的行没有结果也不报错，其他用到它的行算不出。
     var emptySum = false
 }
 
@@ -74,14 +68,13 @@ enum Byte {
         byte &- 0x41 < 26 ? byte | 0x20 : byte
     }
 
-    /// 从首字节看出的 UTF-8 序列长度。
     static func scalarLength(_ lead: UInt8) -> Int {
         lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4
     }
 }
 
 /// `Currencies` 里币种写法的前缀树，按字节最长匹配。词条里的空格匹配任意一段空白，`Chinese   Yuan` 也能认出来。
-/// 只构建一次，查找不分配内存。区分大小写：小写的代码另由 `Lexer.lowercaseCode` 按常用清单认，`all`、`top` 不是币种 ALL、TOP。
+/// 只构建一次，查找不分配内存。区分大小写，小写的代码另由 `Lexer.lowercaseCode` 按常用清单认，`all`、`top` 不是币种 ALL、TOP。
 private struct CurrencyTrie: Sendable {
     private var label: [UInt8] = [0]
     private var firstChild: [Int32] = [-1]
@@ -146,8 +139,8 @@ private struct CurrencyTrie: Sendable {
         return nil
     }
 
-    /// 以英文字节结尾的匹配，后面不能接着词字符（包括中文）：`USDT`、`USD房租` 里没有 USD。中文名没有这条限制，中文没有
-    /// 空格，`100元左右` 仍认出人民币。
+    /// 以英文字节结尾的匹配后面不能接着词字符，包括中文，因此 `USDT`、`USD房租` 里没有 USD。中文名没有这条限制，
+    /// 中文没有空格，`100元左右` 仍认出人民币。
     func longestMatch(_ bytes: UnsafeBufferPointer<UInt8>, at start: Int) -> (code: String, end: Int)? {
         var node: Int32 = 0
         var index = start
@@ -189,7 +182,7 @@ struct Variables {
     }
 }
 
-/// 一遍扫完一行的 UTF-8 字节，产出词法单元和高亮片段。币种和数量级按位置优先于变量：挨着数字和 `in` 右边是币种，
+/// 一遍扫完一行的 UTF-8 字节，产出词法单元和高亮片段。币种和数量级按位置优先于变量。挨着数字和 `in` 右边是币种，
 /// 紧贴数字是数量级，其余位置的词才查变量。
 enum Lexer {
     /// 遇到认不出的东西只记下第一处，照常扫完整行，整行的高亮不会在出错处断掉。
@@ -201,8 +194,8 @@ enum Lexer {
         var facts = LineFacts()
         var index = start
 
-        /// 记下认不出的东西：词字符开头时是从它开始的一整段词，否则是这一个字素（用户看到的一个字符，ZWJ 连起来的 emoji、
-        /// 国旗、带变体选择符或肤色的 emoji 都不拆开）。返回它的结尾。
+        /// 记下认不出的东西并返回它的结尾。词字符开头时取从它开始的一整段词，否则取这一个字素，即用户看到的完整字符，
+        /// 不拆开 ZWJ 连起来的 emoji、国旗以及带变体选择符或肤色的 emoji。
         func unknown(at position: Int) -> Int {
             let run = wordEnd(bytes, from: position)
             if run > position {
@@ -217,7 +210,6 @@ enum Lexer {
             return position + character.utf8.count
         }
 
-        /// 数字连同紧贴的数量级和后面的币种。`prefix` 是写在前面的币种。返回结尾。
         func amount(at numberStart: Int, prefix: String?) -> Int {
             guard let (value, numberEnd) = number(bytes, at: numberStart) else {
                 facts.broken = true
@@ -237,7 +229,6 @@ enum Lexer {
             return suffix.end
         }
 
-        /// 字母或中文开头的词：关键字 `in`、`sum`，变量，放错位置的币种，或认不出的词。返回结尾。
         func word(at wordStart: Int) -> Int {
             let end = wordEnd(bytes, from: wordStart)
             if equalsIgnoringCase(bytes, wordStart..<end, "in") {
@@ -265,7 +256,7 @@ enum Lexer {
                 }
                 return end
             }
-            // 认得出、但不挨着数字的币种：`USD`、`HK$`、`Chinese Yuan`。比币种写法长的词（`元旦`、`美元汇率`）是词。
+            // 认得出但不挨着数字的币种，如 `USD`、`HK$`、`Chinese Yuan`。比币种写法长的词如 `元旦`、`美元汇率` 按普通词处理。
             if let match = currency(bytes, at: wordStart), match.prefixable, match.end >= end {
                 spans.append(RawSpan(range: wordStart..<match.end, category: .currency))
                 facts.broken = true
@@ -274,7 +265,6 @@ enum Lexer {
             return unknown(at: wordStart)
         }
 
-        /// `in` 右边必须是币种，五类写法都可以。返回结尾。
         func convert(after inEnd: Int) -> Int {
             var target = inEnd
             while target < bytes.count, Byte.isSpace(bytes[target]) {
@@ -350,7 +340,7 @@ enum Lexer {
             || (bytes[index] == UInt8(ascii: ".") && index + 1 < bytes.count && Byte.isDigit(bytes[index + 1]))
     }
 
-    /// 前置币种后面的数字起点：紧贴或隔一个空白。符号（`$`、`HK$`）不会是词的一部分，隔几个空白也归后面的数字：`$  5`。
+    /// 返回前置币种后面的数字起点，允许紧贴或隔一个空白。货币符号如 `$`、`HK$` 不会是词的一部分，隔多个空白也归后面的数字，例如 `$  5`。
     private static func numberAfter(_ bytes: UnsafeBufferPointer<UInt8>, _ index: Int, symbol: Bool) -> Int? {
         var index = index
         if index < bytes.count, Byte.isSpace(bytes[index]) { index += 1 }
@@ -360,7 +350,7 @@ enum Lexer {
         return index < bytes.count && startsNumber(bytes, at: index) ? index : nil
     }
 
-    /// 从 `start` 起的整词比币种写法长，并且是已定义的变量（包括定义失败的）。和币种写法完全相同的名字是保留字，不会是变量。
+    /// 判断从 `start` 起的整词是否比币种写法长且为已定义的变量，包括定义失败的变量。和币种写法完全相同的名字是保留字，不会是变量。
     private static func isLongerVariable(
         _ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ currencyEnd: Int, _ variables: Variables
     ) -> Bool {
@@ -368,7 +358,6 @@ enum Lexer {
         return end > currencyEnd && variables.lookup(bytes, start..<end) != nil
     }
 
-    /// 数字后面紧贴或隔一个空白的币种。
     private static func suffixCurrency(
         _ bytes: UnsafeBufferPointer<UInt8>, after end: Int
     ) -> (code: String, start: Int, end: Int)? {
@@ -378,7 +367,6 @@ enum Lexer {
         return (match.code, start, match.end)
     }
 
-    /// 币种写法是符号（`$`、`¥`、`HK$`），不是代码或中文名。
     private static func isSymbol(_ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ end: Int) -> Bool {
         letterLength(bytes, at: start) == nil || bytes[end - 1] == UInt8(ascii: "$")
     }
@@ -387,7 +375,6 @@ enum Lexer {
         String(decoding: UnsafeBufferPointer(rebasing: bytes[range]), as: UTF8.self)
     }
 
-    /// `range` 正好是一个币种写法，五类都算。定义时它是保留字，所以币种写法在任何位置都不会是变量。
     static func isCurrency(_ bytes: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> Bool {
         // 截到 `range` 结尾，最长匹配不会越过它，结尾也满足英文写法的词边界。
         let upToEnd = UnsafeBufferPointer(rebasing: bytes[..<range.upperBound])
@@ -411,10 +398,10 @@ enum Lexer {
         return Currencies.lowercaseCodes[key]
     }
 
-    /// 数字和可选的小数部分，直接拼成 `Decimal`，`1.005` 保持精确，再乘上紧贴的数量级。数字之间的逗号是千分位（`1,234`、
-    /// `12,345,678.90`）：开头一到三位，之后每组正好三位；其他位置上后面跟数字的逗号（`1,2`、`1.5,000`）让整个数写错，
-    /// 丢掉后半段会显示错的金额。后面不是数字的逗号不属于这个数。写错、溢出或有效数字超过 `Decimal` 的 38 位时返回 nil：
-    /// 多出的位数会被悄悄截掉。小到 `Decimal` 的指数表示不了的数是 0，在任何精度下都显示 0。
+    /// 解析数字和可选的小数部分，直接拼成 `Decimal` 以保持 `1.005` 精确，再乘上紧贴的数量级。数字之间的逗号是千分位，
+    /// 如 `1,234`、`12,345,678.90`，开头一到三位，之后每组正好三位。其他位置上后面跟数字的逗号如 `1,2`、`1.5,000`
+    /// 会让整个数判为格式错误，避免丢掉后半段而显示错的金额。后面不是数字的逗号不属于这个数。格式错误、溢出或有效数字超过
+    /// `Decimal` 的 38 位时返回 nil，避免多出的位数被截掉。小到 `Decimal` 的指数表示不了的数按 0 处理，在任何精度下都显示 0。
     private static func number(_ bytes: UnsafeBufferPointer<UInt8>, at start: Int) -> (Decimal, Int)? {
         var index = start
         var significand: UInt64 = 0
@@ -444,7 +431,7 @@ enum Lexer {
             {
                 inFraction = true
             } else if byte == UInt8(ascii: ","), index + 1 < bytes.count, Byte.isDigit(bytes[index + 1]) {
-                // 后面的逗号不用再查本组长度：下面的检查已经把它定成三位。
+                // 后面的逗号不用再查本组长度，下面的检查已经把它定成三位。
                 let end = index + 4
                 guard !inFraction, hasGroups || (index - start <= 3 && bytes[start] != UInt8(ascii: "0")),
                     end <= bytes.count, bytes[index + 1..<end].allSatisfy(Byte.isDigit),
@@ -478,7 +465,7 @@ enum Lexer {
         return (value, index)
     }
 
-    /// 写错的数的结尾：数字，以及后面跟数字的 `,` 和 `.`，再加紧贴的数量级。整段吞掉，`1,2` 只报 无法计算，不会剩下 `,2`。
+    /// 返回格式错误数字的结尾，包含数字、后面跟数字的 `,` 和 `.` 以及紧贴的数量级。整段跳过后，`1,2` 只报「无法计算」，不会剩下 `,2`。
     private static func malformedNumberEnd(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int {
         var index = start
         while index < bytes.count,
@@ -491,7 +478,7 @@ enum Lexer {
         return magnitude(bytes, at: index)?.1 ?? index
     }
 
-    /// 紧贴数字的数量级。隔了空格的 `3.5 万` 不是；`k`、`K`、`M` 后面紧跟英文字母、数字或 `_` 时也不是（`5kg`、`2k5`）。
+    /// 紧贴数字的数量级。隔了空格的 `3.5 万` 不是数量级，`k`、`K`、`M` 后面紧跟英文字母、数字或 `_` 时也不是，如 `5kg`、`2k5`。
     private static func magnitude(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> (Decimal, Int)? {
         guard index < bytes.count else { return nil }
         let byte = bytes[index]
@@ -508,20 +495,20 @@ enum Lexer {
         }
     }
 
-    /// 能组成词的字母：英文字母、`_`，以及各种文字的字母（中文等，Unicode 的 Alphabetic）。中文标点、emoji、货币符号和
+    /// 能组成词的字母，包括英文字母、`_`，以及中文等 Unicode Alphabetic 字符。中文标点、emoji、货币符号和
     /// `×`、`÷` 不是字母，各自按一个字素回显。返回字节长度。
     static func letterLength(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> Int? {
         let byte = bytes[index]
         if byte < 0x80 { return Byte.isLetter(byte) || byte == UInt8(ascii: "_") ? 1 : nil }
         guard let (value, length) = scalar(bytes, at: index) else { return nil }
-        // 常用汉字 U+4E00 到 U+9FFF 都是字母，跳过属性查询：长段中文说明是最常见的不认识的行。
+        // 常用汉字 U+4E00 到 U+9FFF 都是字母，跳过属性查询。长段中文说明是最常见的不认识的行。
         if value >= 0x4E00, value <= 0x9FFF { return length }
         guard let scalar = Unicode.Scalar(value), scalar.properties.isAlphabetic else { return nil }
         return length
     }
 
-    /// 组合符（Unicode 的 Mark 类：重音符 U+0301、假名的浊点 U+3099、天城文的 virama U+094D）。它们属于前面的字，接在
-    /// 词字符后面时是词的一部分：`cafe` 加 U+0301 是一个词，和 `café` 是同一个名字。返回字节长度。
+    /// Unicode Mark 类的组合符，包括重音符 U+0301、假名的浊点 U+3099 和天城文的 virama U+094D。它们属于前面的字，
+    /// 接在词字符后面时是词的一部分，例如 `cafe` 加 U+0301 是一个词，和 `café` 是同一个名字。返回字节长度。
     private static func markLength(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> Int? {
         guard bytes[index] >= 0x80, let (value, length) = scalar(bytes, at: index),
             let scalar = Unicode.Scalar(value)
@@ -532,7 +519,6 @@ enum Lexer {
         }
     }
 
-    /// `index` 处的非 ASCII 标量的码点和字节长度。
     private static func scalar(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> (UInt32, Int)? {
         let length = Byte.scalarLength(bytes[index])
         guard index + length <= bytes.count else { return nil }
@@ -543,7 +529,6 @@ enum Lexer {
         return (value, length)
     }
 
-    /// `index` 处能接在词字符后面的字符（字母、数字或组合符）的字节长度。
     private static func continuationLength(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> Int? {
         Byte.isDigit(bytes[index]) ? 1 : letterLength(bytes, at: index) ?? markLength(bytes, at: index)
     }
@@ -552,8 +537,8 @@ enum Lexer {
         index < bytes.count && continuationLength(bytes, at: index) != nil
     }
 
-    /// 从 `start` 起一个词的结尾：词以字母、中文、数字 0 到 9 或 `_` 开头，后面接着这些字符和组合符。`start` 不能开始一个词
-    /// 时就是 `start`。
+    /// 返回从 `start` 起一个词的结尾。词以字母、中文、数字 0 到 9 或 `_` 开头，后面接着这些字符和组合符。`start` 不能开始
+    /// 一个词时返回 `start`。
     static func wordEnd(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int {
         guard start < bytes.count, Byte.isDigit(bytes[start]) || letterLength(bytes, at: start) != nil else {
             return start

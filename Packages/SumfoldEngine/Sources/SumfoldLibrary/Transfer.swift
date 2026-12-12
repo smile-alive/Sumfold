@@ -1,14 +1,12 @@
 import Foundation
 
-/// `Library.importItems` 的结果：每一项各自成败，一项失败不影响其他项。
+/// `Library.importItems` 的结果，每一项各自成败，一项失败不影响其他项。
 public struct ImportResult: Sendable {
     /// 新建的账单和文件夹，顺序同传入的来源。
     public var imported: [URL] = []
-    /// 没能导入的来源和原因。
     public var failures: [(source: URL, error: any Error)] = []
 }
 
-/// 导入导出就是复制：原样复制 `.sumfold` 文件或整个文件夹，不转换内容，效果和在 Finder 里拖进拖出一样。
 extension Library {
     /// 把外部的账单文件或文件夹复制进 `folder`，重名时依次加 ` 2`、` 3`，规则同新建。
     ///
@@ -50,26 +48,24 @@ extension Library {
         return try copyUnique(source, isFolder: isFolder, into: folder)
     }
 
-    /// `url` 就是 `folder` 或在它里面。和 `move` 一样按解析符号链接后的路径判断。
     private static func isInside(_ url: URL, _ folder: URL) -> Bool {
         url.resolvingSymlinksInPath().pathComponents.starts(with: folder.resolvingSymlinksInPath().pathComponents)
     }
 
-    /// 符号链接按它指向的项判断。
     private static func isFolder(_ url: URL) throws -> Bool {
         try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
     }
 
-    /// 复制符号链接指向的内容，而不是链接本身：资料库的扫描会跳过链接，复制过去的链接会成为看不见的死项。
+    /// 复制符号链接指向的内容，而不是链接本身。资料库的扫描会跳过链接，复制过去的链接会在列表里不可见且无法管理。
     ///
-    /// 先复制到同一文件夹里以 `.` 开头的临时名，成功后再改成最终名：复制到一半失败时删掉临时副本，目标里不会留下半个文件夹；
+    /// 先复制到同一文件夹里以 `.` 开头的临时名，成功后再改成最终名。复制到一半失败时删掉临时副本，目标里不会留下半个文件夹；
     /// 复制期间扫描也会跳过这个隐藏项。
     private static func copyUnique(_ source: URL, isFolder: Bool, into folder: URL) throws -> URL {
         let real = source.resolvingSymlinksInPath()
         let temporary = folder.appending(path: ".\(source.lastPathComponent)-\(UUID().uuidString)")
         do {
             try FileManager.default.copyItem(at: real, to: temporary)
-            // 文件夹名里可能带点（如「旅行.2026」），不能当扩展名拆开。
+            // 文件夹名里可能带点，如「旅行.2026」，不能当扩展名拆开。
             return try createUnique(
                 in: folder,
                 base: isFolder ? source.lastPathComponent : source.deletingPathExtension().lastPathComponent,

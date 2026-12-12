@@ -604,28 +604,28 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } }
       }
     },
-    "The last update failed: Open Exchange Rates couldn't be reached." : {
+    "The last update failed. Open Exchange Rates couldn't be reached." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：连不上 Open Exchange Rates，请检查网络。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：連不上 Open Exchange Rates，請檢查網路。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。连不上 Open Exchange Rates，请检查网络。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。連不上 Open Exchange Rates，請檢查網路。" } }
       }
     },
-    "The last update failed: Open Exchange Rates sent a response that couldn't be read." : {
+    "The last update failed. Open Exchange Rates sent a response that couldn't be read." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：Open Exchange Rates 返回的数据无法识别。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：Open Exchange Rates 回傳的資料無法辨識。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。Open Exchange Rates 返回的数据无法识别。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。Open Exchange Rates 回傳的資料無法辨識。" } }
       }
     },
-    "The last update failed: the App ID isn't valid." : {
+    "The last update failed. The App ID isn't valid." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：App ID 无效。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：App ID 無效。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。App ID 无效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。App ID 無效。" } }
       }
     },
-    "The last update failed: your Open Exchange Rates plan doesn't allow it, or this month's quota is used up." : {
+    "The last update failed. Your Open Exchange Rates plan doesn't allow it, or this month's quota is used up." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：Open Exchange Rates 套餐不支持，或本月额度已用完。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：Open Exchange Rates 方案不支援，或本月額度已用完。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。Open Exchange Rates 套餐不支持，或本月额度已用完。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。Open Exchange Rates 方案不支援，或本月額度已用完。" } }
       }
     },
     "The rates were updated but couldn't be saved, so the next launch starts with older rates." : {

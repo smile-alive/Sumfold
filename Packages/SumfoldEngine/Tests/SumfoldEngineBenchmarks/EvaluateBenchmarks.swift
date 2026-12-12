@@ -14,7 +14,6 @@ struct EvaluateBenchmarks {
             "JPY": Decimal(sign: .plus, exponent: -4, significand: 1_610_661),
         ])
 
-    /// 每段 20 行，混合定义、注释、换算、百分比、数量级和 `sum` 的各种行，每段有自己的变量。
     static func note(blocks: Int) -> String {
         (0..<blocks).flatMap { block in
             [
@@ -68,7 +67,6 @@ struct EvaluateBenchmarks {
         #expect(median < .milliseconds(4))
     }
 
-    /// 所有名字首字符相同，就像中文账单里的 `支出_1`、`支出_2`。
     @Test func defining1000VariablesWithOneFirstCharacter() {
         let note = (1...1000).map { "支出_\($0) = \($0) 元" }.joined(separator: "\n")
         #expect(Calculator.evaluate(note).lines.last?.result == "¥1,000.00")
@@ -80,7 +78,7 @@ struct EvaluateBenchmarks {
         #expect(median < .milliseconds(6))
     }
 
-    /// 不合语法的旧账单：每行都是说明文字夹着金额，后面跟一长段中文。报了第一处不认识之后照常扫完整行做高亮，文字里的
+    /// 每行都是说明文字夹着金额，后面跟一长段中文，模拟不合语法的旧账单。报了第一处不认识之后照常扫完整行做高亮，文字里的
     /// 每个字都去匹配币种或查变量表的话会慢很多。
     @Test func evaluating1000UnknownChineseLines() {
         let note = (1...1000).map { "午饭 第\($0)天: ¥35 今天和同事一起吃了午饭，午饭很好吃，午饭还送了饮料" }

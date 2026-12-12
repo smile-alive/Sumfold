@@ -41,7 +41,6 @@ struct ThousandsSeparatorTests {
         #expect(line.issue == .cannotCalculate)
     }
 
-    /// 后面不是数字的逗号不属于这个数，是认不出的字符。
     @Test(arguments: ["1,234,", "1,234, 5"])
     func trailingCommaIsUnknown(input: String) {
         #expect(Calculator.evaluate(input).lines[0].issue == .unknownWord(","))

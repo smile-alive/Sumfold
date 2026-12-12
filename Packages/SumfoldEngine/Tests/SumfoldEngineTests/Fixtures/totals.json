@@ -80,13 +80,13 @@
     "name": "variable-reuse-counts-twice",
     "input": "a = $5\na * 2",
     "expectedTotal": "$15.00",
-    "note": "已知限制（docs/rules.md 第 14 节）：定义行和引用它的行都计入"
+    "note": "定义行和引用它的行都计入，这是 docs/rules.md 第 14 节的已知限制。"
   },
   {
     "name": "subtotal-variable-counts-again",
     "input": "房租 = ¥4800\n小计 = sum\n押金 = ¥1000\n小计",
     "expectedTotal": "¥10,600.00",
-    "note": "已知限制：单写 `小计` 的行不是汇总行，照常计入"
+    "note": "单写 `小计` 的行不是汇总行，照常计入，这是已知限制。"
   },
   { "name": "percentages-only", "input": "8%", "expectedTotal": null },
   { "name": "no-result-lines", "input": "# 标题\n// 注释", "expectedTotal": null },
