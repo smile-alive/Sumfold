@@ -1,0 +1,16 @@
+.DS_Store
+
+Config/Local.xcconfig
+
+# 本机密钥（Open Exchange Rates App ID）
+.env
+
+# 由 project.yml 经 XcodeGen 生成
+*.xcodeproj
+Config/Info.plist
+
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcuserstate

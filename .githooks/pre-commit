@@ -1,0 +1,3 @@
+#!/bin/sh
+# 由 `make hooks` 启用。lint 的是工作区，与 `make check` 的检查对象一致。
+exec make --no-print-directory lint

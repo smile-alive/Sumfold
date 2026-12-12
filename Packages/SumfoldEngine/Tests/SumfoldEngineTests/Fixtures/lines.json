@@ -1,0 +1,178 @@
+[
+  { "name": "empty-input", "input": "", "expected": [null] },
+  { "name": "header-line", "input": "# 标题", "expected": [null] },
+  {
+    "name": "header-then-definition",
+    "input": "# 第一页\nscopeprobe = 17\nscopeprobe * 2",
+    "expected": [null, "17", "34"]
+  },
+  {
+    "name": "variables-do-not-cross-files",
+    "input": "# 第二页\nscopeprobe\nscopeprobe = 29\nscopeprobe * 2",
+    "expected": [null, null, "29", "58"],
+    "issues": [null, "unknownWord:scopeprobe", null, null],
+    "note": "上一页的 scopeprobe 在这里没定义，变量从定义的那一行往下才有效。"
+  },
+  { "name": "comment-whole-line", "input": "// 注释", "expected": [null] },
+  { "name": "comment-trailing", "input": "$10 + $5 // 午饭", "expected": ["$15.00"] },
+  {
+    "name": "double-slash-without-space-is-not-a-comment",
+    "input": "10//2",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "note": "前面不是空白的 // 是两个除号，第二个缺左操作数。"
+  },
+  { "name": "sum-definition", "input": "$10\n$20\n小计 = sum", "expected": ["$10.00", "$20.00", "$30.00"] },
+  { "name": "assign-equals", "input": "a = 5\na * 2", "expected": ["5", "10"] },
+  {
+    "name": "equal-word-does-not-define",
+    "input": "a equal 5\na * 2",
+    "expected": [null, null],
+    "issues": ["unknownWord:a", "unknownWord:a"],
+    "note": "只有 = 定义变量。"
+  },
+  {
+    "name": "dengyu-does-not-define",
+    "input": "价格 等于 5\n价格 * 2",
+    "expected": [null, null],
+    "issues": ["unknownWord:价格", "unknownWord:价格"]
+  },
+  {
+    "name": "variable-named-m",
+    "input": "m = 3\nm * 2\n2m",
+    "expected": ["3", "6", null],
+    "issues": [null, null, "cannotCalculate"],
+    "note": "m 不是数量级。2m 是 2 和变量 m 两个相邻的值。"
+  },
+  {
+    "name": "magnitude-next-to-number-wins-over-name",
+    "input": "M = 4\nM * 2\n2M",
+    "expected": ["4", "8", "2,000,000"],
+    "note": "数量级必须紧贴数字，单独的 M 可以当名字。"
+  },
+  { "name": "variable-named-K", "input": "K = 6\n2K\nK + 1", "expected": ["6", "2,000", "7"] },
+  {
+    "name": "reserved-names",
+    "input": "sum = 2\nin = 4\nSum = 7\nIN = 1",
+    "expected": [null, null, null, null],
+    "issues": ["nameIsReserved:sum", "nameIsReserved:in", "nameIsReserved:Sum", "nameIsReserved:IN"]
+  },
+  {
+    "name": "currency-writings-are-reserved",
+    "input": "$ = 1\n€ = 1\n¥ = 1\nNT$ = 1\nCNY = 1\nBTC = 1\nRMB = 1\nTRY = 1\n元 = 1\n美元 = 1\n美金 = 1\n円 = 1\n比特币 = 1\nyuan = 1\nyen = 1\neuros = 1\nChinese   Yuans = 1\ncny = 1\nRmb = 1\nbTC = 1\nbtc = 1\n元\n100 元",
+    "expected": [
+      null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+      null, null, null, "¥100.00"
+    ],
+    "issues": [
+      "nameIsReserved:$", "nameIsReserved:€", "nameIsReserved:¥", "nameIsReserved:NT$", "nameIsReserved:CNY",
+      "nameIsReserved:BTC", "nameIsReserved:RMB", "nameIsReserved:TRY", "nameIsReserved:元", "nameIsReserved:美元",
+      "nameIsReserved:美金", "nameIsReserved:円", "nameIsReserved:比特币", "nameIsReserved:yuan", "nameIsReserved:yen",
+      "nameIsReserved:euros", "nameIsReserved:Chinese   Yuans", "nameIsReserved:cny", "nameIsReserved:Rmb",
+      "nameIsReserved:bTC", "nameIsReserved:btc", "cannotCalculate", null
+    ],
+    "note": "五类币种写法都是保留字，按币种识别规则判断：符号、大写代码、中文名、英文名区分大小写，小写代码不分大小写。没定义成功，单独的 元 仍是放错位置的币种。"
+  },
+  {
+    "name": "names-that-are-not-currency-writings",
+    "input": "Yuan = 1\nYuan\nDOLLAR = 2\nDOLLAR\ntry = 3\ntry\nusdt = 4\nusdt\nUSD1 = 5\nUSD1\ndollars_2 = 6\ndollars_2\n元宝 = 7\n元宝\n¥ 1 = 8",
+    "expected": ["1", "1", "2", "2", "3", "3", "4", "4", "5", "5", "6", "6", "7", "7", null],
+    "issues": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, "cannotCalculate"],
+    "note": "大小写不符的英文名、不在 18 个里的小写词、比币种写法长的词都是合法名字。¥ 1 不是币种写法也不是单个词，报 无法计算。"
+  },
+  { "name": "variable-name-with-underscore", "input": "x_y = 7\nx_y * 2", "expected": ["7", "14"] },
+  { "name": "chinese-name-with-digit", "input": "项目1 = 5\n项目1 * 2", "expected": ["5", "10"] },
+  {
+    "name": "variable-name-cannot-start-with-digit",
+    "input": "1bad = 8\n1bad * 2",
+    "expected": [null, null],
+    "issues": ["nameStartsWithDigit:1bad", "unknownWord:bad"]
+  },
+  {
+    "name": "name-with-space-is-not-a-name",
+    "input": "my rent = 5\nmy rent * 2",
+    "expected": [null, null],
+    "issues": ["cannotCalculate", "unknownWord:my"]
+  },
+  {
+    "name": "variable-redefinition-takes-nearest",
+    "input": "午饭 = 30\n午饭 * 2\n午饭 = 40\n午饭 * 2",
+    "expected": ["30", "60", "40", "80"]
+  },
+  { "name": "chinese-variable", "input": "房租 = ¥4800\n房租 * 2", "expected": ["¥4,800.00", "¥9,600.00"] },
+  { "name": "chinese-variable-jpy", "input": "房租 = 4800 JPY\n房租 * 2", "expected": ["4,800日元", "9,600日元"] },
+  {
+    "name": "variables-page",
+    "input": "房租 = 4800 JPY\n房租 * 2\nmy_rent = 5\nmy_rent * 2\nx_y = 7\nx_y * 2\n小计 = sum",
+    "expected": ["4,800日元", "9,600日元", "5", "10", "7", "14", null],
+    "issues": [null, null, null, null, null, null, "sumMixesNumbers:3"]
+  },
+  {
+    "name": "definition-without-value-replaces-old",
+    "input": "房租 = ¥4800\n房租 = 待定\n房租 * 12\nx = 5\n\nx = sum\nx * 2",
+    "expected": ["¥4,800.00", null, null, "5", null, null, null],
+    "issues": [null, "unknownWord:待定", "cannotCalculate", null, null, "cannotCalculate", "cannotCalculate"],
+    "note": "报错的定义（包括右边用了空 sum 的）也让名字指向这一次定义，引用它算不出，不沿用更早的 ¥4,800 或 5。"
+  },
+  {
+    "name": "malformed-definition-keeps-old-value",
+    "input": "a = 1\na =\na = 2 = 3\na",
+    "expected": ["1", null, null, "1"],
+    "issues": [null, "cannotCalculate", "cannotCalculate", null],
+    "note": "右边为空或右边还有 = 是形状不合法，不改动这个名字。"
+  },
+  {
+    "name": "second-equals-on-right",
+    "input": "数量=2 单价=¥30\n数量\na == 5",
+    "expected": [null, null, null],
+    "issues": ["cannotCalculate", "unknownWord:数量", "cannotCalculate"],
+    "note": "定义的右边再出现 = 报 无法计算，不把 ¥30 悄悄赋给 数量，也不定义 数量。"
+  },
+  {
+    "name": "hash-then-tab-is-not-a-header",
+    "input": "#\t餐饮",
+    "expected": [null],
+    "issues": ["unknownWord:#"],
+    "note": "# 后面只认空格（NBSP、全角空格换成的空格也算），制表符不算。"
+  },
+  {
+    "name": "header-wins-over-definition",
+    "input": "# a = b\na",
+    "expected": [null, null],
+    "issues": [null, "unknownWord:a"],
+    "note": "标题行优先于定义，a 没有被定义。"
+  },
+  {
+    "name": "variable-starting-with-currency-name",
+    "input": "人民币2025 = ¥1000\n人民币2025 * 2\n港币1 = 3\n港币1\n美元1 = 7\n美元1 * 2\n元2 = 5\n元2 + 1\n元 2\n元2\n人民币房租 = ¥4800\n人民币房租 / 2",
+    "expected": ["¥1,000.00", "¥2,000.00", "3", "3", "7", "14", "5", "6", "¥2.00", "5", "¥4,800.00", "¥2,400.00"],
+    "note": "以币种名开头、比它长的整词是已定义的变量时按变量处理；隔了空白的 元 2 是币种加数字。"
+  },
+  {
+    "name": "failed-variable-starting-with-currency-name",
+    "input": "美元1 = 5 / 0\n美元1",
+    "expected": [null, null],
+    "issues": ["cannotCalculate", "cannotCalculate"],
+    "note": "定义失败的 美元1 引用时报 无法计算，不会被读成 $1。"
+  },
+  {
+    "name": "currency-after-number-is-never-a-variable",
+    "input": "元宝 = 5\n10 元宝\n10元宝\n美元1 = 7\n100 美元1",
+    "expected": ["5", null, null, "7", null],
+    "issues": [null, "unknownWord:宝", "unknownWord:宝", null, "cannotCalculate"],
+    "note": "数字后面紧跟的中文币种名总是后缀币种，不查变量：10 元宝 是 ¥10 加上 宝，100 美元1 是 $100 加上 1。"
+  },
+  {
+    "name": "defined-currency-name-variable-takes-the-whole-word",
+    "input": "美元1.50\n美元1,000\n美元1 = 7\n美元1.50\n美元1,000\n美元 1.50",
+    "expected": ["$1.50", "$1,000.00", "7", null, null, "$1.50"],
+    "issues": [null, null, null, "cannotCalculate", "unknownWord:,", null],
+    "note": "定义 美元1 之后整词 美元1 是变量，词在 . 和 , 处结束：美元1.50 是变量加 .50，美元1,000 剩下 ,。"
+  },
+  {
+    "name": "undefined-currency-name-in-own-definition-is-an-amount",
+    "input": "美元1 = 美元1 + 1\n美元1",
+    "expected": ["$2.00", "$2.00"],
+    "note": "右边的 美元1 还没定义，是 $1.00。"
+  }
+]
