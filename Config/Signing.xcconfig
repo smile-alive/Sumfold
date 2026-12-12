@@ -1,0 +1,7 @@
+// 固定的 Apple Development 签名能让存放汇率 API key 的 Keychain 条目在重新构建后仍可读。
+// Team ID 写在 Config/Local.xcconfig（不入库），参见 Config/Local.xcconfig.example。
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = Apple Development
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"

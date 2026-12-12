@@ -1,0 +1,94 @@
+[
+  { "name": "magnitude-k-lower", "input": "2k", "expected": ["2,000"] },
+  { "name": "magnitude-k-upper", "input": "2K", "expected": ["2,000"] },
+  { "name": "magnitude-M", "input": "2M", "expected": ["2,000,000"] },
+  {
+    "name": "lowercase-m-is-not-a-magnitude",
+    "input": "2m",
+    "expected": [null],
+    "issues": ["unknownWord:m"]
+  },
+  {
+    "name": "physical-units-are-unknown",
+    "input": "5 kg\n2 cm + 3 cm\n100 km in mi",
+    "expected": [null, null, null],
+    "issues": ["unknownWord:kg", "unknownWord:cm", "unknownWord:km"],
+    "note": "没有物理单位，一行只报第一处。"
+  },
+  {
+    "name": "word-magnitudes-are-unknown",
+    "input": "2 thousand\n3 million\n1 billion",
+    "expected": [null, null, null],
+    "issues": ["unknownWord:thousand", "unknownWord:million", "unknownWord:billion"]
+  },
+  {
+    "name": "magnitude-chinese",
+    "input": "3.5万\n2亿\n¥3.5万\n3.5万元\n100萬\n2億",
+    "expected": ["35,000", "200,000,000", "¥35,000.00", "¥35,000.00", "1,000,000", "200,000,000"]
+  },
+  {
+    "name": "digits-after-letters-belong-to-word",
+    "input": "iPhone15 $799\nx2 3\n第2次",
+    "expected": [null, null, null],
+    "issues": ["unknownWord:iPhone15", "unknownWord:x2", "unknownWord:第2次"],
+    "note": "词是一段连续的字母、中文、数字和 _，字母和中文后面的数字都属于那个词。"
+  },
+  { "name": "round-half-away-1.005", "input": "1.005", "expected": ["1.01"], "note": "二进制浮点会得到 1.00。" },
+  { "name": "round-half-away-2.675", "input": "2.675", "expected": ["2.68"] },
+  { "name": "round-half-away-1.115", "input": "1.115", "expected": ["1.12"] },
+  { "name": "round-half-away-negative", "input": "-1.005", "expected": ["-1.01"] },
+  { "name": "round-to-integer-drops-decimals", "input": "1.004", "expected": ["1"] },
+  { "name": "round-tiny-to-zero", "input": "0.000001", "expected": ["0"] },
+  { "name": "big-integer-no-scientific", "input": "10^20", "expected": ["100,000,000,000,000,000,000"] },
+  { "name": "one-third", "input": "1/3", "expected": ["0.33"] },
+  { "name": "thousands-separator", "input": "1234567", "expected": ["1,234,567"] },
+  { "name": "precision-4", "input": "1/3", "expected": ["0.3333"], "precision": 4 },
+  { "name": "precision-10", "input": "2/3", "expected": ["0.6666666667"], "precision": 10 },
+  { "name": "precision-0-half-away", "input": "2.5\n-2.5\n1.4", "expected": ["3", "-3", "1"], "precision": 0 },
+  {
+    "name": "precision-does-not-change-currency",
+    "input": "$8\n4800 CNY\n1000 JPY\n1/3\n10%\n$1/3",
+    "expected": ["$8.00", "¥4,800.00", "1,000日元", "0.3333", "10%", "$0.33"],
+    "precision": 4,
+    "note": "精度只作用于纯数字和百分比。"
+  },
+  {
+    "name": "precision-0-currency-keeps-decimals",
+    "input": "$1234.5\n2.5\n12.5%",
+    "expected": ["$1,234.50", "3", "13%"],
+    "precision": 0
+  },
+  {
+    "name": "digit-separator-and-compound-magnitude",
+    "input": "1_000\n¥3万5\n¥1亿2000万\n3万 + 5000",
+    "expected": [null, null, null, "35,000"],
+    "issues": ["unknownWord:_000", "cannotCalculate", "cannotCalculate", null],
+    "note": "_ 是词字符，1_000 是 1 加上认不出的 _000；万、亿后面紧跟数字是两个相邻的值。"
+  },
+  {
+    "name": "full-width-digits-and-separators",
+    "input": "１００元\n¥1，000\n＄５ + ＄１０\n１２．５元\n¥35 + ￥１０",
+    "expected": ["¥100.00", "¥1,000.00", "$15.00", "¥12.50", "¥45.00"],
+    "note": "全角数字、＄、，、．、￥ 先换成半角。"
+  },
+  {
+    "name": "full-width-equals-slash-percent-minus",
+    "input": "a＝5\na＊2\n10 ／ 4\n50％\n10 －3",
+    "expected": ["5", "10", "2.50", "50%", "7"],
+    "note": "＝、＊、／、％、－ 先换成半角。"
+  },
+  {
+    "name": "thin-spaces-are-not-word-characters",
+    "input": "10 000\n5 + 3",
+    "expected": [null, null],
+    "issues": ["unknownWord: ", "unknownWord: "],
+    "note": "只有 NBSP 和全角空格等同空格；窄空格 U+202F 和细空格 U+2009 既不是空白也不是词字符，单字回显。"
+  },
+  {
+    "name": "punctuation-and-emoji-are-not-word-characters",
+    "input": "午饭、晚饭 ¥35\n吃饭！！！\na、b = 5\n😀 = 5\ncafé = 5\ncafé * 2",
+    "expected": [null, null, null, null, "5", "10"],
+    "issues": ["unknownWord:午饭", "unknownWord:吃饭", "cannotCalculate", "cannotCalculate", null, null],
+    "note": "词字符是各种文字的字母（包括中文）、数字和 _。中文标点和 emoji 不是词字符：回显停在它前面，也不能进变量名。"
+  }
+]

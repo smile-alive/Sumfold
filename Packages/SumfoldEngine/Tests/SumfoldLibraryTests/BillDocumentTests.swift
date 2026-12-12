@@ -1,0 +1,294 @@
+import Foundation
+import SumfoldEngine
+import SumfoldLibrary
+import Testing
+
+@MainActor
+struct BillDocumentTests {
+    private let fileManager = FileManager.default
+
+    @Test func opensTheTextAndEvaluatesIt() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("# 房租\r\n¥4800\n", to: url)
+            let empty = root.appending(path: "Untitled.sumfold")
+            try write("", to: empty)
+
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            #expect(document.text == "# 房租\n¥4800\n")
+            #expect(document.evaluation.total?.value == 4800)
+            #expect(document.displayTitle == "房租")
+            #expect(!document.hasUnsavedEdits)
+            #expect(try BillDocument(url: empty, precision: 2, rates: .builtIn).displayTitle == "Untitled")
+        }
+    }
+
+    @Test func openingAFileThatCannotBeReadThrows() async throws {
+        try await withTemporaryDirectory { root in
+            let broken = root.appending(path: "Broken.sumfold")
+            try Data([0x24, 0x31, 0xFF, 0xFE]).write(to: broken)
+
+            #expect(throws: (any Error).self) { try BillDocument(url: broken, precision: 2, rates: .builtIn) }
+            #expect(throws: (any Error).self) {
+                try BillDocument(url: root.appending(path: "missing.sumfold"), precision: 2, rates: .builtIn)
+            }
+        }
+    }
+
+    @Test func precisionChangeReevaluates() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n10 / 3", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            document.precision = 4
+
+            #expect(document.evaluation == Calculator.evaluate("a\n10 / 3", precision: 4, rates: .builtIn))
+        }
+    }
+
+    @Test func symbolPositionChangeReevaluates() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("# a\n¥4800", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn, symbolPosition: .after)
+            #expect(document.evaluation.total?.result == "4,800.00 ¥")
+
+            document.symbolPosition = .before
+
+            #expect(document.evaluation.total?.result == "¥4,800.00")
+        }
+    }
+
+    @Test func saveWritesOnlyEdits() async throws {
+        try await withTemporaryDirectory { root in
+            // 首行就是文件名，保存后不会改名。
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n$1", to: url)
+            let past = Date(timeIntervalSince1970: 1_000_000_000)
+            try fileManager.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            try document.save()
+            #expect(try fileManager.attributesOfItem(atPath: url.path)[.modificationDate] as? Date == past)
+
+            document.edit("a\n$2") { _ in }
+            #expect(document.hasUnsavedEdits)
+            try document.save()
+
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n$2")
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    @Test func editsAreSavedAfterAPause() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            document.edit("a\n2") { _ in }
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n1")
+
+            try await waitUntil { try String(contentsOf: url, encoding: .utf8) == "a\n2" }
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    @Test func saveDoesNotRecreateAMissingFile() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            try fileManager.removeItem(at: url)
+
+            document.edit("a\n2") { _ in }
+            try document.save()
+
+            #expect(!fileManager.fileExists(atPath: url.path))
+            #expect(document.text == "a\n2")
+        }
+    }
+
+    @Test func reloadTakesOutsideChangesWhenThereAreNoEdits() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            try document.reloadFromDisk()
+            #expect(document.reloadCount == 0)
+
+            try write("# a\n$5", to: url)
+            try document.reloadFromDisk()
+
+            #expect(document.text == "# a\n$5")
+            #expect(document.evaluation.total?.value == 5)
+            #expect(document.reloadCount == 1)
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    @Test func reloadKeepsTheEditorTextWhenBothChanged() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            document.edit("a\n2") { _ in }
+
+            try write("a\n3", to: url)
+            try document.reloadFromDisk()
+
+            #expect(document.text == "a\n2")
+            #expect(document.reloadCount == 0)
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n2")
+        }
+    }
+
+    @Test func savesToTheURLItWasMovedTo() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let folder = try Library.createFolder(in: root, base: "Trip")
+            let moved = try Library.move(url, into: folder)
+
+            document.url = moved
+            document.edit("a\n2") { _ in }
+            try document.save()
+
+            #expect(try String(contentsOf: moved, encoding: .utf8) == "a\n2")
+            #expect(!fileManager.fileExists(atPath: url.path))
+        }
+    }
+
+    // MARK: 文件名跟着首行标题走
+
+    @Test func saveRenamesTheFileAfterTheTitleAndReportsIt() async throws {
+        try await withTemporaryDirectory { root in
+            let url = try Library.createBill(in: root, base: "Untitled")
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            var renames: [[String]] = []
+            document.onRename = { renames.append([$0.lastPathComponent, $1.lastPathComponent]) }
+
+            document.edit("# 房租\n¥4800") { _ in }
+            try document.save()
+
+            let renamed = root.appending(path: "房租.sumfold")
+            #expect(document.url == renamed)
+            #expect(renames == [["Untitled.sumfold", "房租.sumfold"]])
+            #expect(try String(contentsOf: renamed, encoding: .utf8) == "# 房租\n¥4800")
+            #expect(!fileManager.fileExists(atPath: url.path))
+
+            // 清空标题不改名；文件名不动，所以不通知。
+            document.edit("\n¥4800") { _ in }
+            try document.save()
+
+            #expect(document.url == renamed)
+            #expect(renames.count == 1)
+        }
+    }
+
+    @Test func autosaveAlsoRenames() async throws {
+        try await withTemporaryDirectory { root in
+            let url = try Library.createBill(in: root, base: "Untitled")
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            document.edit("水电\n¥236") { _ in }
+
+            let renamed = root.appending(path: "水电.sumfold")
+            try await waitUntil { fileManager.fileExists(atPath: renamed.path) }
+            #expect(document.url == renamed)
+            #expect(try fileManager.contentsOfDirectory(atPath: root.path) == ["水电.sumfold"])
+        }
+    }
+
+    /// 导出面板开着时自动保存改了名，面板关上后拿着的旧 URL 仍要指向这个账单。
+    @Test func theURLBeforeARenameResolvesToTheCurrentOne() async throws {
+        try await withTemporaryDirectory { root in
+            let old = root.appending(path: "Library").appending(path: "年度.sumfold")
+            try write("年度\n¥1", to: old)
+            let document = try BillDocument(url: old, precision: 2, rates: .builtIn)
+            let other = root.appending(path: "Library").appending(path: "other.sumfold")
+            #expect(document.currentURL(of: old) == old)
+            #expect(document.currentURL(of: other) == nil)
+
+            document.edit("年度汇总\n¥1") { _ in }
+            try document.save()
+
+            let renamed = root.appending(path: "Library").appending(path: "年度汇总.sumfold")
+            #expect(document.currentURL(of: old) == renamed)
+            let destination = root.appending(path: "out")
+            try fileManager.createDirectory(at: destination, withIntermediateDirectories: false)
+            let exported = try Library.export(
+                try #require(document.currentURL(of: old)), to: destination,
+                libraryRoot: root.appending(path: "Library"))
+            #expect(exported.lastPathComponent == "年度汇总.sumfold")
+            #expect(try String(contentsOf: exported, encoding: .utf8) == "年度汇总\n¥1")
+
+            // 旧名字上又有了别的账单，旧 URL 就是那张账单。
+            try write("年度\n¥2", to: old)
+            #expect(document.currentURL(of: old) == nil)
+        }
+    }
+
+    @Test func openingOrReloadingDoesNotRename() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "old name.sumfold")
+            try write("房租\n¥1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            try document.save()
+            try write("水电\n¥2", to: url)
+            try document.reloadFromDisk()
+
+            #expect(document.url == url)
+            #expect(try fileManager.contentsOfDirectory(atPath: root.path) == ["old name.sumfold"])
+        }
+    }
+
+    // MARK: 保存失败
+
+    @Test func repeatedAutosaveFailuresAreReportedOnce() async throws {
+        try await withTemporaryDirectory { root in
+            let folder = root.appending(path: "Locked")
+            let url = folder.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            var errors = 0
+            func lock(_ locked: Bool) throws {
+                try FileManager.default.setAttributes(
+                    [.posixPermissions: locked ? 0o555 : 0o755], ofItemAtPath: folder.path)
+            }
+            defer { try? lock(false) }
+
+            try lock(true)
+            document.edit("a\n2") { _ in errors += 1 }
+            try await Task.sleep(for: .seconds(1))
+            document.edit("a\n3") { _ in errors += 1 }
+            try await Task.sleep(for: .seconds(1))
+            #expect(errors == 1)
+            #expect(document.hasUnsavedEdits)
+
+            try lock(false)
+            document.edit("a\n4") { _ in errors += 1 }
+            try await waitUntil { try String(contentsOf: url, encoding: .utf8) == "a\n4" }
+
+            // 成功保存过，之后再失败要重新报告。
+            try lock(true)
+            document.edit("a\n5") { _ in errors += 1 }
+            try await Task.sleep(for: .seconds(1))
+            #expect(errors == 2)
+        }
+    }
+
+    /// 最多等三秒。
+    private func waitUntil(_ condition: () throws -> Bool) async throws {
+        for _ in 0..<60 {
+            if try condition() { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        Issue.record("condition still false after 3 seconds")
+    }
+}

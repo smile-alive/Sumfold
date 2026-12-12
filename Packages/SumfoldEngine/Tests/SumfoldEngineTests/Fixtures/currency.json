@@ -1,0 +1,180 @@
+[
+  { "name": "usd-prefix-thousands", "input": "$1234.5", "expected": ["$1,234.50"] },
+  { "name": "cny-thousands", "input": "1234567.89 CNY", "expected": ["¥1,234,567.89"] },
+  {
+    "name": "display-formats",
+    "input": "$1234.5\n$8\n€1234.5\n€3\n1234.5 CNY\n4800 CNY\n1000 JPY\n1234.5 AUD\n1234.5 AED\n1234.5 KWD",
+    "expected": ["$1,234.50", "$8.00", "€1,234.50", "€3.00", "¥1,234.50", "¥4,800.00", "1,000日元", "A$1,234.50", "1,234.50 AED", "1,234.500 KWD"],
+    "note": "每种货币都补足到 ISO 4217 的小数位。"
+  },
+  {
+    "name": "iso-4217-minor-digits",
+    "input": "1234.5 KRW\n2.5 JPY\n-2.5 JPY\n1.0005 BHD\n1.5 OMR\n0.125 USD\n-0.125 USD",
+    "expected": ["₩1,235", "3日元", "-3日元", "1.001 BHD", "1.500 OMR", "$0.13", "-$0.13"],
+    "note": "四舍五入中点远离 0，负号在符号前面。"
+  },
+  {
+    "name": "currency-symbols",
+    "input": "€5\n£5\n₩1000\n₹5\n₽5\n฿5\nNT$5\nA$5\nC$5\nS$5\n¥ 100\n8 $\n￥5",
+    "expected": ["€5.00", "£5.00", "₩1,000", "₹5.00", "₽5.00", "฿5.00", "NT$5.00", "A$5.00", "C$5.00", "S$5.00", "¥100.00", "$8.00", "¥5.00"]
+  },
+  {
+    "name": "chinese-currency-names",
+    "input": "100 美金\n100 欧元\n100 英镑\n100 日元\n100 港元\n100 港币\n100 韩元\n100 台币\n100 新台币\n100 澳元\n100 加元\n100 新加坡元\n100 新币\n100 瑞士法郎\n100 泰铢\n100 卢布\n100 卢比\n1 比特币\n100人民币",
+    "expected": ["$100.00", "€100.00", "£100.00", "100日元", "HK$100.00", "HK$100.00", "₩100", "NT$100.00", "NT$100.00", "A$100.00", "C$100.00", "S$100.00", "S$100.00", "100.00 CHF", "฿100.00", "₽100.00", "₹100.00", "1.00 BTC", "¥100.00"]
+  },
+  {
+    "name": "system-chinese-currency-names",
+    "input": "100 阿联酋迪拉姆\n100阿联酋迪拉姆\n阿联酋迪拉姆 100\n100 澳大利亚元\n100 加拿大元\n100 印度卢比\n100 俄罗斯卢布\n100 美元\n100 黄金\n黄金 = 5\n黄金 * 2\n阿联酋迪拉姆 = 1",
+    "expected": ["100.00 AED", "100.00 AED", "100.00 AED", "A$100.00", "C$100.00", "₹100.00", "₽100.00", "$100.00", null, "5", "10", null],
+    "issues": [null, null, null, null, null, null, null, null, "unknownWord:黄金", null, null, "nameIsReserved:阿联酋迪拉姆"],
+    "note": "中文名取系统的简体中文币种名，只收纯汉字的；贵金属、测试和记账单位不收，黄金 可以当变量名。"
+  },
+  {
+    "name": "lower-case-codes",
+    "input": "100 eur\n100 Usd\n100 rmb\n100 top\n100 try\nusd 100",
+    "expected": ["€100.00", "$100.00", "¥100.00", null, null, null],
+    "issues": [null, null, null, "unknownWord:top", "unknownWord:try", "unknownWord:usd"],
+    "note": "小写和混合大小写只认常用清单，而且只在数字后面和 in 右边；top、try 不在清单里。"
+  },
+  {
+    "name": "upper-case-codes",
+    "input": "5 ALL\n5 TRY\nUSD 100\nCNY 5\n100 USDT\n1 ETH",
+    "expected": ["5.00 ALL", "5.00 TRY", "$100.00", "¥5.00", null, null],
+    "issues": [null, null, null, null, "unknownWord:USDT", "unknownWord:ETH"],
+    "note": "大写的 ISO 代码全部认，写在前面也认；USDT 不是 USD，加密货币只认 BTC。"
+  },
+  {
+    "name": "currency-word-alone-cannot-calculate",
+    "input": "USD\n美元\ndollars\nHK$",
+    "expected": [null, null, null, null],
+    "issues": ["cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate"],
+    "note": "认得出、但不挨着数字的币种是放错了位置。"
+  },
+  {
+    "name": "cny-names-in-usd",
+    "input": "100元 in USD\n100 RMB in USD\n100人民币 in USD\n100 yuan in USD\n100 Chinese Yuan in USD\n100 Chinese Yuans in USD\n100 yuans in USD",
+    "expected": ["$14.99", "$14.99", "$14.99", "$14.99", "$14.99", "$14.99", "$14.99"],
+    "rates": "rates-2026-12-10"
+  },
+  { "name": "cny-in-eur", "input": "100 CNY in EUR", "expected": ["€13.79"], "rates": "rates-2026-12-10", "note": "100 / 6.672 × 0.920332 = 13.7939..." },
+  {
+    "name": "result-currency",
+    "input": "400 USD in CNY\n$5 + 100 CNY\n100 CNY + 5 USD - 3 EUR\n5 + $10",
+    "expected": ["¥2,668.80", "$19.99", "¥111.61", "$15.00"],
+    "rates": "rates-2026-12-10",
+    "note": "in 决定币种，否则跟第一个带币种的操作数。100 + 5 × 6.672 - 3 / 0.920332 × 6.672 = 111.6114..."
+  },
+  {
+    "name": "jpy-and-usd",
+    "input": "100 JPY + $5\n$5 + 100 JPY\n100 JPY in USD",
+    "expected": ["905日元", "$5.62", "$0.62"],
+    "rates": "rates-2026-12-10"
+  },
+  {
+    "name": "yen-sign-is-cny",
+    "input": "¥100 + $5\n¥100 in USD",
+    "expected": ["¥133.36", "$14.99"],
+    "rates": "rates-2026-12-10"
+  },
+  { "name": "symbol-after-number", "input": "100 ¥\n100$", "expected": ["¥100.00", "$100.00"] },
+  { "name": "jpy-aliases", "input": "100 yen\n100日元\n100円\n10000 円", "expected": ["100日元", "100日元", "100日元", "10,000日元"] },
+  { "name": "convert-in", "input": "$10 in CNY", "expected": ["¥66.72"], "rates": "rates-2026-12-10" },
+  {
+    "name": "convert-without-rates",
+    "input": "$10 in CNY",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "note": "没有汇率时不同币种之间换算不了。"
+  },
+  {
+    "name": "convert-cross-rates",
+    "input": "$19.99 in CNY\n100 JPY in CNY\n100 EUR in USD",
+    "expected": ["¥133.37", "¥4.14", "$108.66"],
+    "rates": "rates-2026-12-10",
+    "note": "交叉汇率经 USD：100 / 161.0661 × 6.672。"
+  },
+  {
+    "name": "amount-next-to-number",
+    "input": "15¥ 5999\n100 USD 200\n8 $ + 2",
+    "expected": [null, null, "$10.00"],
+    "issues": ["cannotCalculate", "cannotCalculate", null],
+    "note": "币种归它挨着的前一个数字，后面再跟一个数是两个相邻的值。"
+  },
+  {
+    "name": "conversion-after-percent",
+    "input": "$10 * 20% in CNY\n50% in USD",
+    "expected": ["¥13.36", null],
+    "issues": [null, "cannotCalculate"],
+    "rates": "rates-builtin",
+    "note": "% 结尾的表达式也能换算：$2 × 6.678；百分比本身换不成货币。"
+  },
+  {
+    "name": "operators-after-conversion",
+    "input": "$10 + $5 in CNY * 2\n($5 in CNY) * 2",
+    "expected": ["¥200.34", "¥66.78"],
+    "rates": "rates-builtin",
+    "note": "换算之后从左往右接着算：(($10 + $5) in CNY) × 2 = 15 × 6.678 × 2。"
+  },
+  {
+    "name": "chained-conversion",
+    "input": "$10 in CNY in USD\n100 USD in CNY in USD\n100 in USD in CNY\n$5 in CNY in USD * 2\nx = $10\nx in CNY in USD\n\n$5\n$10\nsum in CNY in USD",
+    "expected": ["$10.00", "$100.00", "¥667.80", "$10.00", "$10.00", "$10.00", null, "$5.00", "$10.00", "$15.00"],
+    "rates": "rates-builtin",
+    "note": "换算的结果还能再换算，从左往右：($10 in CNY) in USD。"
+  },
+  {
+    "name": "conversion-word-after-conversion",
+    "input": "$10 in CNY to USD",
+    "expected": [null],
+    "issues": ["unknownWord:to"],
+    "rates": "rates-builtin"
+  },
+  {
+    "name": "sign-after-currency-symbol",
+    "input": "$-5\n¥-50\nHK$-100\n$ -5\n$  -5\n5$-3\n100元-50元\nUSD-50",
+    "expected": [null, null, null, null, null, "$2.00", "¥50.00", null],
+    "issues": ["cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate", null, null, "cannotCalculate"],
+    "note": "负号写在币种符号前面；符号后面紧跟负号时符号不挨着数字。5$-3 和 100元-50元 的币种归前面的数字，- 是减号。"
+  },
+  {
+    "name": "two-currencies-on-one-number",
+    "input": "$100 CAD\n¥1000 JPY\nHKD $100\n$5 eur\n¥100 港币",
+    "expected": [null, null, null, null, null],
+    "issues": ["cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate"],
+    "note": "同一笔金额只能写一次币种。"
+  },
+  {
+    "name": "same-currency-on-both-sides",
+    "input": "$5 USD\n¥100 RMB\nUSD $5\n$5 USD + $3 USD\n$5 USD in CNY",
+    "expected": [null, null, null, null, null],
+    "issues": ["cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate", "cannotCalculate"],
+    "rates": "rates-builtin",
+    "note": "两种相同也算写了两次：一个概念只有一种写法。"
+  },
+  {
+    "name": "several-spaces-only-after-symbol",
+    "input": "USD   5\n100   USD\n$   5\n円安 ¥5",
+    "expected": [null, null, "$5.00", null],
+    "issues": ["cannotCalculate", "cannotCalculate", null, "unknownWord:円安"],
+    "note": "只有前置的符号和数字之间可以隔几个空白；代码和中文名隔一个以上空白时不挨着数字。比币种名长的词是词。"
+  },
+  {
+    "name": "in-needs-a-currency",
+    "input": "$5 in XYZ\n($5 in XYZ)\n$5 in USA trip\n$5 in cash\n$5 in 元宝",
+    "expected": [null, null, null, null, null],
+    "issues": ["unknownWord:XYZ", "unknownWord:XYZ", "unknownWord:USA", "unknownWord:cash", "unknownWord:元宝"],
+    "rates": "rates-builtin",
+    "note": "in 永远是关键字，右边不是币种时报不认识右边那个词；币种名后面还连着字时整个是一个词。"
+  },
+  {
+    "name": "english-currency-needs-word-boundary",
+    "input": "100USD房租\n5 dollar房\n100 usd房\nUSD房 = 5\n3 USD房\n100 USD_\n100 dollar2\n100元左右",
+    "expected": [null, null, null, "5", null, null, null, null],
+    "issues": [
+      "unknownWord:USD房租", "unknownWord:dollar房", "unknownWord:usd房", null, "cannotCalculate", "unknownWord:USD_",
+      "unknownWord:dollar2", "unknownWord:左右"
+    ],
+    "note": "以英文字母结尾的币种写法后面不能接着词字符，中文也算：USD房租 是一个词。中文名没有这条限制。"
+  }
+]

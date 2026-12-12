@@ -1,0 +1,651 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A folder can't be moved into itself." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹不能移到它自己里面。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾不能搬移到它自己裡面。" } }
+      }
+    },
+    "All Bills" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部帳單" } }
+      }
+    },
+    "Amount" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "金额" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "金額" } }
+      }
+    },
+    "Date Created" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "创建时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "建立時間" } }
+      }
+    },
+    "Date Modified" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "修改时间" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "修改時間" } }
+      }
+    },
+    "Manual" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "手动" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "手動" } }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "排序方式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "排序方式" } }
+      }
+    },
+    "View" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示" } }
+      }
+    },
+    "Can't Open the Library" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开资料库" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開資料庫" } }
+      }
+    },
+    "\"%@\" contains the folder it would be imported into." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含要导入的目标文件夹，不能导入。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含要輸入的目標檔案夾，不能輸入。" } }
+      }
+    },
+    "\"%@\" is already in the library." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已经在资料库里。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已經在資料庫裡。" } }
+      }
+    },
+    "\"%@\" isn't a .%@ file, so it can't be imported." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」不是 .%@ 文件，不能导入。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」不是 .%@ 檔案，不能輸入。" } }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "取消" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "取消" } }
+      }
+    },
+    "Choose a folder outside the library to export to." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请选择资料库以外的文件夹来导出。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "請選擇資料庫以外的檔案夾來輸出。" } }
+      }
+    },
+    "Choose a folder as your library. Its subfolders are Sumfold's folders, and each .%@ file in them is a bill." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选一个文件夹作为资料库。里面的子文件夹就是 Sumfold 的文件夹，每个 .%@ 文件就是一份账单。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選一個檔案夾作為資料庫。裡面的子檔案夾就是 Sumfold 的檔案夾，每個 .%@ 檔案就是一份帳單。" } }
+      }
+    },
+    "Choose Folder…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择文件夹…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選擇檔案夾⋯" } }
+      }
+    },
+    "Choose Library Folder…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择资料库文件夹…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選擇資料庫檔案夾⋯" } }
+      }
+    },
+    "Copy Line Result" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝当前行结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝目前行結果" } }
+      }
+    },
+    "Copy Total" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝合计" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝合計" } }
+      }
+    },
+    "Copy Total %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝合计 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝合計 %@" } }
+      }
+    },
+    "Couldn't Complete the Action" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法完成操作" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法完成操作" } }
+      }
+    },
+    "Discard Changes" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "放弃修改" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "放棄修改" } }
+      }
+    },
+    "Export" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导出" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸出" } }
+      }
+    },
+    "Export…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导出…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸出⋯" } }
+      }
+    },
+    "Folders" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾" } }
+      }
+    },
+    "Hint" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提示" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "提示" } }
+      }
+    },
+    "Import" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导入" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸入" } }
+      }
+    },
+    "Import…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "导入…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸入⋯" } }
+      }
+    },
+    "Keep it in iCloud Drive to sync across your Macs." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "放在 iCloud 云盘里，多台 Mac 自动同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "放在 iCloud 雲碟裡，多台 Mac 自動同步。" } }
+      }
+    },
+    "Keychain error %d: %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "钥匙串错误 %d：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "鑰匙圈錯誤 %d：%@" } }
+      }
+    },
+    "More" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更多" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "更多" } }
+      }
+    },
+    "Move to Trash" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移到废纸篓" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "移到垃圾桶" } }
+      }
+    },
+    "Move To" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移动到" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "搬移到" } }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "名称" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "名稱" } }
+      }
+    },
+    "New Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增帳單" } }
+      }
+    },
+    "New Folder" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾" } }
+      }
+    },
+    "No Bill Selected" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有选中账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沒有選取帳單" } }
+      }
+    },
+    "No Bills" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沒有帳單" } }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "好" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "好" } }
+      }
+    },
+    "Rename" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重命名" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新命名" } }
+      }
+    },
+    "Rename…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重命名…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新命名⋯" } }
+      }
+    },
+    "Result" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結果" } }
+      }
+    },
+    "Select a bill, or press ⌘N to create one." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在左侧选一份，或按 ⌘N 新建。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在左側選一份，或按 ⌘N 新增。" } }
+      }
+    },
+    "Show in Finder" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 Finder 中显示" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在 Finder 中顯示" } }
+      }
+    },
+    "Sumfold" : {
+      "shouldTranslate" : false
+    },
+    "Sumfold can't watch the library folder, so changes made outside Sumfold won't appear automatically." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 无法监视资料库文件夹，在 Sumfold 之外做的改动不会自动显示。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 無法監看資料庫檔案夾，在 Sumfold 之外做的改動不會自動顯示。" } }
+      }
+    },
+    "The name \"%@\" can't be used. Names can't be empty, start with a period, or contain \"/\" or \":\"." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名称「%@」。名称不能为空，不能以句点开头，也不能包含「/」或「:」。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名稱「%@」。名稱不能為空，不能以句點開頭，也不能包含「/」或「:」。" } }
+      }
+    },
+    "This folder is empty." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个文件夹是空的。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這個檔案夾是空的。" } }
+      }
+    },
+    "This list may be out of date: %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "列表可能不是最新的：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "列表可能不是最新的：%@" } }
+      }
+    },
+    "Total" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "合计" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "合計" } }
+      }
+    },
+    "Currency Symbol Position" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "货币符号位置" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貨幣符號位置" } }
+      }
+    },
+    "Before Amount" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "前" } }
+      }
+    },
+    "After Amount" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "后" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "後" } }
+      }
+    },
+    "Unknown error" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未知错误" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不明錯誤" } }
+      }
+    },
+    "Untitled Folder" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未命名文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未命名檔案夾" } }
+      }
+    },
+    "Welcome to Sumfold" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "欢迎使用 Sumfold" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "歡迎使用 Sumfold" } }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "外观" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "外觀" } }
+      }
+    },
+    "Built-in rates" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "内置汇率" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "內建匯率" } }
+      }
+    },
+    "Calculation" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "计算" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "計算" } }
+      }
+    },
+    "Couldn't change the login item: %@" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法更改登录项：%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法更改登入項目：%@" } }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "深色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "深色" } }
+      }
+    },
+    "Decimal Places" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "小数位数" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小數位數" } }
+      }
+    },
+    "Exchange Rates" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率" } }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "通用" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "一般" } }
+      }
+    },
+    "Get a free App ID from Open Exchange Rates" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 Open Exchange Rates 免费申请 App ID" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在 Open Exchange Rates 免費申請 App ID" } }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "浅色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "淺色" } }
+      }
+    },
+    "Open at Login" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录时打开" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "登入時打開" } }
+      }
+    },
+    "Paste your App ID" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "粘贴你的 App ID" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貼上你的 App ID" } }
+      }
+    },
+    "Open Sumfold" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开 Sumfold" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "打開 Sumfold" } }
+      }
+    },
+    "Quit Anyway" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仍然退出" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "仍然結束" } }
+      }
+    },
+    "Quit Sumfold" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "退出 Sumfold" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結束 Sumfold" } }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "设置…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "設定⋯" } }
+      }
+    },
+    "Share" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "分享" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "分享" } }
+      }
+    },
+    "Show in Menu Bar" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在菜单栏中显示" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在選單列中顯示" } }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "来源" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "來源" } }
+      }
+    },
+    "System" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "跟随系统" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "跟隨系統" } }
+      }
+    },
+    "Theme" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "主题" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "主題" } }
+      }
+    },
+    "App ID" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "App ID" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "App ID" } }
+      }
+    },
+    "Change…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更换…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "更換⋯" } }
+      }
+    },
+    "Date" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日期" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "日期" } }
+      }
+    },
+    "Display Currency" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示币种" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示幣別" } }
+      }
+    },
+    "Dynamic" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態" } }
+      }
+    },
+    "Dynamic follows the width of the editor." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态档按编辑区宽度调整字号。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態檔會依編輯區寬度調整字體大小。" } }
+      }
+    },
+    "Editor Font Size" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑区字号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯區字體大小" } }
+      }
+    },
+    "Exchange rates are not updating. Currency conversion uses built-in rates (%@)." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率未更新，货币换算使用内置汇率（%@）。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率未更新，貨幣換算使用內建匯率（%@）。" } }
+      }
+    },
+    "Folder totals are shown in this currency." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹合计用这个币种显示。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾合計用這個幣別顯示。" } }
+      }
+    },
+    "Applies to plain numbers and percentages. Currencies use their standard decimal places." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只作用于纯数字和百分比。货币按各自的标准小数位显示。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "只作用於純數字和百分比。貨幣按各自的標準小數位顯示。" } }
+      }
+    },
+    "Line %lld has no currency and can't be added to amounts" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行没写币种，不能和金额相加" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行沒寫幣別，不能和金額相加" } }
+      }
+    },
+    "Unknown \"%@\"" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不认识「%@」" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不認識「%@」" } }
+      }
+    },
+    "\"%@\" is reserved" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已有含义，不能用作变量名" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已有含義，不能用作變數名稱" } }
+      }
+    },
+    "Names can't start with a digit" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "变量名不能以数字开头" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "變數名稱不能以數字開頭" } }
+      }
+    },
+    "Can't calculate" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法计算" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法計算" } }
+      }
+    },
+    "Large (%lld pt)" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "大（%lld pt）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "大（%lld pt）" } }
+      }
+    },
+    "Last Updated" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最后更新" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最後更新" } }
+      }
+    },
+    "Library Location" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "资料库位置" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "資料庫位置" } }
+      }
+    },
+    "Medium (%lld pt)" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "中（%lld pt）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "中（%lld pt）" } }
+      }
+    },
+    "Not Chosen" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未选择" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未選擇" } }
+      }
+    },
+    "Rates Settings…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率设置…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率設定⋯" } }
+      }
+    },
+    "Refresh Now" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "立即更新" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "立即更新" } }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存" } }
+      }
+    },
+    "Small (%lld pt)" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } }
+      }
+    },
+    "The last update failed: Open Exchange Rates couldn't be reached." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：连不上 Open Exchange Rates，请检查网络。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：連不上 Open Exchange Rates，請檢查網路。" } }
+      }
+    },
+    "The last update failed: Open Exchange Rates sent a response that couldn't be read." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：Open Exchange Rates 返回的数据无法识别。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：Open Exchange Rates 回傳的資料無法辨識。" } }
+      }
+    },
+    "The last update failed: the App ID isn't valid." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：App ID 无效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：App ID 無效。" } }
+      }
+    },
+    "The last update failed: your Open Exchange Rates plan doesn't allow it, or this month's quota is used up." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败：Open Exchange Rates 套餐不支持，或本月额度已用完。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗：Open Exchange Rates 方案不支援，或本月額度已用完。" } }
+      }
+    },
+    "The rates were updated but couldn't be saved, so the next launch starts with older rates." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率已更新但没能保存，下次启动会先用旧汇率。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率已更新但沒能儲存，下次啟動會先用舊匯率。" } }
+      }
+    },
+    "Untitled" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未命名" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未命名" } }
+      }
+    },
+    "Your latest changes to this bill couldn't be saved." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这份账单的最新改动无法保存。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這份帳單的最新改動無法儲存。" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

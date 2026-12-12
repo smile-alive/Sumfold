@@ -1,0 +1,25 @@
+[
+  { "name": "subtract-percent", "input": "$10 - 40%", "expected": ["$6.00"] },
+  { "name": "percent-divided", "input": "10% / 2\n2 / 10%", "expected": ["5%", "20"] },
+  { "name": "negative-percent", "input": "-5%", "expected": ["-5%"] },
+  {
+    "name": "percent-plus-number",
+    "input": "10% + 5",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "note": "百分比在左、数字在右的加减算不出。"
+  },
+  {
+    "name": "percent-of-amount",
+    "input": "$5%",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "note": "% 只跟在纯数字后面。"
+  },
+  {
+    "name": "percent-power-forms",
+    "input": "10%^2\n50%^0.5\n10%^-1\n增长率 = 5%\n增长率^2",
+    "expected": ["1%", "70.71%", "1,000%", "5%", "0.25%"],
+    "note": "N% 是 N/100，乘方是 (N/100)^k：0.1^2 = 0.01，显示 1%。"
+  }
+]

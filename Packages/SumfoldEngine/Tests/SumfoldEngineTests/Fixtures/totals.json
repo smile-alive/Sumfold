@@ -1,0 +1,94 @@
+[
+  { "name": "sum-is-not-counted-twice", "input": "$10\n$20\nsum", "expectedTotal": "$30.00" },
+  {
+    "name": "subtotal-definition-is-not-counted",
+    "input": "房租 = ¥4800\n水电 = ¥236.45\n小计 = sum",
+    "expectedTotal": "¥5,036.45"
+  },
+  {
+    "name": "sigma-comment-has-no-meaning",
+    "input": "# 12 月\n房租 = ¥4800\n水电 = ¥236.45\n小计 = sum // Σ\n\n// 押金另算\n押金 = ¥1000",
+    "expectedTotal": "¥6,036.45"
+  },
+  {
+    "name": "definitions-across-currencies",
+    "input": "# 存款\n招行 = 50000CNY\n迪拜 = 20000AED\n钱包 = 1000USD + 200USD",
+    "rates": "rates-builtin",
+    "expectedTotal": "¥94,381.20",
+    "note": "第一个金额行是 CNY，AED 和 USD 换成 CNY 后相加"
+  },
+  {
+    "name": "currencies-take-the-first-amount-line",
+    "input": "$5\n¥10",
+    "rates": "rates-builtin",
+    "expectedTotal": "$6.50"
+  },
+  {
+    "name": "sections-do-not-split-the-bill",
+    "input": "usdtest = $10\n\n# 标题\n// 注释\ncnytest = 100 CNY",
+    "rates": "rates-builtin",
+    "expectedTotal": "$24.97"
+  },
+  {
+    "name": "missing-rate-cannot-calculate",
+    "input": "$5\n¥10",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  { "name": "skips-numbers-and-percentages", "input": "$10\n5\n8%\n$2", "expectedTotal": "$12.00" },
+  { "name": "numbers-do-not-add-to-amounts", "input": "¥4800\n4", "expectedTotal": "¥4,800.00" },
+  { "name": "numbers-only", "input": "35\n60", "expectedTotal": "95" },
+  { "name": "numbers-only-skips-sum", "input": "35\n60\nsum", "expectedTotal": "95" },
+  { "name": "lone-empty-sum-is-skipped", "input": "sum\n$3", "expectedTotal": "$3.00" },
+  {
+    "name": "unknown-word-cannot-calculate",
+    "input": "$5\n午饭 ¥35",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "trailing-issue-cannot-calculate",
+    "input": "$10\n$20\nsum\n10 / 0",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "sum-issue-cannot-calculate",
+    "input": "$5\nsum +",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "sum-mixing-numbers-cannot-calculate",
+    "input": "房租 = ¥4800\n人数 = 4\nsum",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "reserved-name-cannot-calculate",
+    "input": "$5\nsum = 3",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "name-starting-with-digit-cannot-calculate",
+    "input": "$5\n1a = 3",
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "variable-reuse-counts-twice",
+    "input": "a = $5\na * 2",
+    "expectedTotal": "$15.00",
+    "note": "已知限制（docs/rules.md 第 14 节）：定义行和引用它的行都计入"
+  },
+  {
+    "name": "subtotal-variable-counts-again",
+    "input": "房租 = ¥4800\n小计 = sum\n押金 = ¥1000\n小计",
+    "expectedTotal": "¥10,600.00",
+    "note": "已知限制：单写 `小计` 的行不是汇总行，照常计入"
+  },
+  { "name": "percentages-only", "input": "8%", "expectedTotal": null },
+  { "name": "no-result-lines", "input": "# 标题\n// 注释", "expectedTotal": null },
+  { "name": "empty-file", "input": "", "expectedTotal": null }
+]

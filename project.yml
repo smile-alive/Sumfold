@@ -1,0 +1,74 @@
+name: Sumfold
+
+options:
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+
+packages:
+  SumfoldEngine:
+    path: Packages/SumfoldEngine
+
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    # Xcode 27 app 模板的默认值，XcodeGen 不会自动设置。
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+  configs:
+    Release:
+      # 否则 Apple Development 签名会加上 get-task-allow，允许其他进程附加调试。
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+
+targets:
+  Sumfold:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    # 数组和字典放不进 INFOPLIST_KEY_*，所以用 info 生成 plist 文件；GENERATE_INFOPLIST_FILE 仍会把其余键合并进来。
+    info:
+      path: Config/Info.plist
+      properties:
+        # XcodeGen 默认写死 1.0 和 1，会盖掉 MARKETING_VERSION 和 CURRENT_PROJECT_VERSION。
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # 只声明类型，不声明 CFBundleDocumentTypes：双击打开资料库外的账单文件暂不支持。
+        # 扩展名 sumfold 与 Library.billExtension 是同一个值，改一处要改另一处。
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: app.sumfold.Sumfold.bill
+            # 中文翻译在 App/InfoPlist.xcstrings，键是这个英文原文，改一处要改另一处。
+            UTTypeDescription: Sumfold Bill
+            # 账单只读 UTF-8（Library.read），所以符合 utf8-plain-text，它本身已符合 plain-text。
+            UTTypeConformsTo: [public.utf8-plain-text]
+            UTTypeTagSpecification:
+              public.filename-extension: [sumfold]
+    dependencies:
+      - package: SumfoldEngine
+        product: SumfoldEngine
+      - package: SumfoldEngine
+        product: SumfoldLibrary
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.Sumfold
+        PRODUCT_NAME: Sumfold
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sumfold
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        # App/AppIcon.icon 是 Icon Composer 格式，分层后由系统渲染 Liquid Glass。
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        # 代码里写英文源字符串，简体中文和繁体中文由 App/Localizable.xcstrings 提供；xcodegen 按其中的语言自动登记 knownRegions。
+        SWIFT_EMIT_LOC_STRINGS: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        STRING_CATALOG_GENERATE_SYMBOLS: YES
+        # 不上 Mac App Store。开沙盒后账本目录要用 security-scoped bookmark；若改为上架则需开启。
+        ENABLE_APP_SANDBOX: NO

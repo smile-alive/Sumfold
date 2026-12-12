@@ -1,0 +1,377 @@
+[
+  { "name": "empty-line", "input": "", "expected": [null] },
+  { "name": "header", "input": "# 餐饮", "expected": [null] },
+  { "name": "empty-header", "input": "#", "expected": [null] },
+  { "name": "hash-without-space", "input": "#餐饮 ¥35", "expected": [null], "issues": ["unknownWord:#"] },
+  { "name": "comment-only", "input": "// 只有注释", "expected": [null] },
+  { "name": "trailing-comment", "input": "¥35 // 午饭", "expected": ["¥35.00"] },
+  { "name": "comment-after-space", "input": "5 //2", "expected": ["5"] },
+  { "name": "slashes-without-space", "input": "5//2", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "slashes-inside-word", "input": "a//b 5", "expected": [null], "issues": ["unknownWord:a"] },
+  { "name": "full-width-slashes", "input": "¥35 ／／ 午饭", "expected": [null], "issues": ["unknownWord:午饭"] },
+  { "name": "description-before-amount", "input": "午饭 ¥35", "expected": [null], "issues": ["unknownWord:午饭"] },
+
+  { "name": "full-width-operators", "input": "（1 ＋ 2）＊ 3", "expected": ["9"] },
+  { "name": "full-width-digits", "input": "１００元", "expected": ["¥100.00"] },
+  { "name": "full-width-comma", "input": "¥1，000", "expected": ["¥1,000.00"] },
+  { "name": "word-before-full-width-punctuation", "input": "水电：¥236.45", "expected": [null], "issues": ["unknownWord:水电"] },
+  { "name": "full-width-punctuation-echoes-half-width", "input": "12：30", "expected": [null], "issues": ["unknownWord::"] },
+  { "name": "full-width-spaces", "input": "5　+　3", "expected": ["8"] },
+  { "name": "unicode-minus", "input": "10 − 3", "expected": ["7"] },
+  { "name": "times-and-divide-signs", "input": "10 × 3 ÷ 4", "expected": ["7.50"] },
+
+  { "name": "add", "input": "100 + 50", "expected": ["150"] },
+  { "name": "thousands", "input": "1,000 + 1", "expected": ["1,001"] },
+  { "name": "malformed-thousands", "input": "1,2", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "trailing-comma", "input": "5,", "expected": [null], "issues": ["unknownWord:,"] },
+  { "name": "divide", "input": "10/3", "expected": ["3.33"] },
+  { "name": "adjacent-numbers", "input": "10 20", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "space-thousands", "input": "10 000", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "scientific-notation", "input": "1e3", "expected": [null], "issues": ["unknownWord:e3"] },
+  { "name": "hexadecimal", "input": "0x1F", "expected": [null], "issues": ["unknownWord:x1F"] },
+  { "name": "unit-after-number", "input": "5kg", "expected": [null], "issues": ["unknownWord:kg"] },
+  { "name": "measure-word", "input": "3个", "expected": [null], "issues": ["unknownWord:个"] },
+  { "name": "model-name", "input": "iPhone15", "expected": [null], "issues": ["unknownWord:iPhone15"] },
+
+  { "name": "dollar-sign", "input": "$8", "expected": ["$8.00"] },
+  { "name": "code-after", "input": "100 USD", "expected": ["$100.00"] },
+  { "name": "code-before", "input": "USD 100", "expected": ["$100.00"] },
+  { "name": "code-glued-to-digits", "input": "USD5", "expected": [null], "issues": ["unknownWord:USD5"] },
+  {
+    "name": "code-glued-to-chinese",
+    "input": "100USD房租",
+    "expected": [null],
+    "issues": ["unknownWord:USD房租"]
+  },
+  { "name": "lower-case-code-after", "input": "100 usd", "expected": ["$100.00"] },
+  { "name": "lower-case-code-before", "input": "usd 100", "expected": [null], "issues": ["unknownWord:usd"] },
+  { "name": "code-alone", "input": "USD", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "chinese-name", "input": "100 美元", "expected": ["$100.00"] },
+  { "name": "chinese-name-then-word", "input": "100元左右", "expected": [null], "issues": ["unknownWord:左右"] },
+  { "name": "two-spaces-before-name", "input": "100  元", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "currency-twice-same", "input": "$5 USD", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "currency-twice-different", "input": "$100 CAD", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "minus-before-symbol", "input": "-$5", "expected": ["-$5.00"] },
+  { "name": "minus-after-symbol", "input": "$-5", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "amount-plus-number", "input": "$5 + 3", "expected": ["$8.00"] },
+  { "name": "number-divided-by-amount", "input": "10 / $4", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "amount-divided-by-amount", "input": "$50 / $100", "expected": ["0.50"] },
+  { "name": "mixed-currency-dollar-first", "input": "$5 + ¥100", "expected": ["$19.97"], "rates": "rates-builtin" },
+  { "name": "mixed-currency-yuan-first", "input": "¥100 + $5", "expected": ["¥133.39"], "rates": "rates-builtin" },
+  {
+    "name": "mixed-currency-without-rate",
+    "input": "$5 + €1",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "rates": "rates-builtin"
+  },
+
+  { "name": "magnitude-k", "input": "2k", "expected": ["2,000"] },
+  { "name": "magnitude-upper-k", "input": "5K", "expected": ["5,000"] },
+  { "name": "magnitude-wan", "input": "3.5万", "expected": ["35,000"] },
+  { "name": "magnitude-traditional-wan", "input": "100萬", "expected": ["1,000,000"] },
+  { "name": "magnitude-then-yuan", "input": "5万元", "expected": ["¥50,000.00"] },
+  { "name": "magnitude-then-code", "input": "5k USD", "expected": ["$5,000.00"] },
+  { "name": "magnitude-needs-no-space", "input": "3.5 万", "expected": [null], "issues": ["unknownWord:万"] },
+  { "name": "wan-then-digit", "input": "3万5", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "k-then-digit", "input": "2k5", "expected": [null], "issues": ["unknownWord:k5"] },
+  { "name": "qian-is-not-a-magnitude", "input": "5千元", "expected": [null], "issues": ["unknownWord:千元"] },
+  { "name": "w-is-not-a-magnitude", "input": "¥100w", "expected": [null], "issues": ["unknownWord:w"] },
+  { "name": "million-is-not-a-magnitude", "input": "2 million", "expected": [null], "issues": ["unknownWord:million"] },
+
+  { "name": "precedence", "input": "2 + 3 * 4", "expected": ["14"] },
+  { "name": "power-right-associative", "input": "2^3^2", "expected": ["512"] },
+  { "name": "power-before-minus", "input": "-2^2", "expected": ["-4"] },
+  { "name": "square-root-by-power", "input": "16^0.5", "expected": ["4"] },
+  { "name": "cube-root-by-power", "input": "27^(1/3)", "expected": ["3"] },
+  { "name": "root-of-negative", "input": "(-8)^(1/3)", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "minus-ignores-space", "input": "10 -5", "expected": ["5"] },
+  { "name": "amount-minus-amount", "input": "$10 -$5", "expected": ["$5.00"] },
+  { "name": "divide-by-zero", "input": "5 / 0", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "dangling-operator", "input": "$5 +", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "letters-after-digits", "input": "3x15", "expected": [null], "issues": ["unknownWord:x15"] },
+  { "name": "percent-is-not-mod", "input": "10 % 3", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "word-between-numbers", "input": "7 mod 3", "expected": [null], "issues": ["unknownWord:mod"] },
+  { "name": "missing-right-paren", "input": "2 * (3 + 4", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "extra-right-paren", "input": "2 * 3 + 4)", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "implicit-multiplication", "input": "2(3)", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "list-number", "input": "1) 午饭 ¥35", "expected": [null], "issues": ["unknownWord:午饭"] },
+  { "name": "word-before-minus", "input": "Wi-Fi $10", "expected": [null], "issues": ["unknownWord:Wi"] },
+  { "name": "punctuation-after-number", "input": "12:30", "expected": [null], "issues": ["unknownWord::"] },
+  { "name": "word-before-punctuation", "input": "房租: ¥4800", "expected": [null], "issues": ["unknownWord:房租"] },
+  { "name": "word-before-slashes", "input": "https://example.com $5", "expected": [null], "issues": ["unknownWord:https"] },
+  { "name": "minus-chain", "input": "2023-12-01", "expected": ["2,010"] },
+
+  { "name": "percent-alone", "input": "50%", "expected": ["50%"] },
+  { "name": "amount-times-percent", "input": "$10 * 20%", "expected": ["$2.00"] },
+  { "name": "number-times-percent", "input": "1000 * 8%", "expected": ["80"] },
+  { "name": "remove-tax", "input": "¥113 / 113%", "expected": ["¥100.00"] },
+  { "name": "add-percent", "input": "$10 + 5%", "expected": ["$10.50"] },
+  { "name": "subtract-percent-without-space", "input": "$10 -5%", "expected": ["$9.50"] },
+  { "name": "number-plus-percent", "input": "100 + 5%", "expected": ["105"] },
+  { "name": "percent-plus-percent", "input": "10% + 5%", "expected": ["15%"] },
+  { "name": "percent-times-number", "input": "10% * 2", "expected": ["20%"] },
+  { "name": "percent-plus-amount", "input": "10% + $10", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "percent-power", "input": "10%^2", "expected": ["1%"] },
+  { "name": "chinese-after-digit", "input": "¥100 * 8折", "expected": [null], "issues": ["unknownWord:折"] },
+  { "name": "word-after-percent", "input": "20% of $10", "expected": [null], "issues": ["unknownWord:of"] },
+
+  { "name": "variable-times-twelve", "input": "房租 = ¥4800\n房租 * 12", "expected": ["¥4,800.00", "¥57,600.00"] },
+  {
+    "name": "variable-is-case-sensitive",
+    "input": "Rent = $1500\nrent",
+    "expected": ["$1,500.00", null],
+    "issues": [null, "unknownWord:rent"]
+  },
+  {
+    "name": "variable-next-to-number",
+    "input": "午饭 = 35\n午饭 40",
+    "expected": ["35", null],
+    "issues": [null, "cannotCalculate"]
+  },
+  {
+    "name": "variable-minus-variable",
+    "input": "收入 = ¥8000\n支出 = ¥3000\n收入-支出",
+    "expected": ["¥8,000.00", "¥3,000.00", "¥5,000.00"]
+  },
+  { "name": "redefinition", "input": "a = 1\na = a + 1\na", "expected": ["1", "2", "2"] },
+  { "name": "magnitude-before-variable", "input": "k = 5\n2k", "expected": ["5", "2,000"] },
+  {
+    "name": "number-before-variable",
+    "input": "x = 5\n3x",
+    "expected": ["5", null],
+    "issues": [null, "cannotCalculate"]
+  },
+  { "name": "reserved-name", "input": "SUM = 5", "expected": [null], "issues": ["nameIsReserved:SUM"] },
+  { "name": "reserved-symbol", "input": "$ = 5", "expected": [null], "issues": ["nameIsReserved:$"] },
+  { "name": "reserved-letter-symbol", "input": "HK$ = 5", "expected": [null], "issues": ["nameIsReserved:HK$"] },
+  { "name": "reserved-iso-code", "input": "USD = 5", "expected": [null], "issues": ["nameIsReserved:USD"] },
+  { "name": "reserved-chinese-yuan", "input": "元 = 5", "expected": [null], "issues": ["nameIsReserved:元"] },
+  { "name": "reserved-chinese-name", "input": "人民币 = 5", "expected": [null], "issues": ["nameIsReserved:人民币"] },
+  { "name": "reserved-english-name", "input": "dollar = 5", "expected": [null], "issues": ["nameIsReserved:dollar"] },
+  {
+    "name": "reserved-english-name-with-space",
+    "input": "Chinese Yuan = 5",
+    "expected": [null],
+    "issues": ["nameIsReserved:Chinese Yuan"]
+  },
+  { "name": "reserved-lower-case-code", "input": "usd = 5", "expected": [null], "issues": ["nameIsReserved:usd"] },
+  { "name": "reserved-mixed-case-code", "input": "Usd = 5", "expected": [null], "issues": ["nameIsReserved:Usd"] },
+  { "name": "reserved-rare-iso-code", "input": "ALL = 5", "expected": [null], "issues": ["nameIsReserved:ALL"] },
+  { "name": "lower-case-word-is-a-name", "input": "all = 5\nall * 2", "expected": ["5", "10"] },
+  { "name": "capitalized-english-name-is-a-name", "input": "Dollar = 5\nDollar * 2", "expected": ["5", "10"] },
+  {
+    "name": "name-starting-with-currency",
+    "input": "人民币房租 = ¥4800\n人民币房租 * 2",
+    "expected": ["¥4,800.00", "¥9,600.00"]
+  },
+  { "name": "name-starting-with-currency-then-digit", "input": "美元1 = 7\n美元1 * 2", "expected": ["7", "14"] },
+  {
+    "name": "currency-after-number-beats-variable",
+    "input": "元宝 = 5\n10 元宝",
+    "expected": ["5", null],
+    "issues": [null, "unknownWord:宝"]
+  },
+  { "name": "name-starts-with-digit", "input": "1a = 5", "expected": [null], "issues": ["nameStartsWithDigit:1a"] },
+  { "name": "name-with-space", "input": "a b = 5", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "name-check-before-unknown", "input": "a b = 午饭", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "empty-right-side", "input": "a =", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "two-definitions", "input": "数量=2 单价=¥30", "expected": [null], "issues": ["cannotCalculate"] },
+  {
+    "name": "undecided-definition",
+    "input": "房租 = 待定\n房租 * 12",
+    "expected": [null, null],
+    "issues": ["unknownWord:待定", "cannotCalculate"]
+  },
+  {
+    "name": "failed-variable-then-unknown",
+    "input": "坏 = 5 / 0\n坏 + 午饭",
+    "expected": [null, null],
+    "issues": ["cannotCalculate", "unknownWord:午饭"]
+  },
+  { "name": "undefined-word", "input": "prev", "expected": [null], "issues": ["unknownWord:prev"] },
+
+  { "name": "convert", "input": "$10 in CNY", "expected": ["¥66.78"], "rates": "rates-builtin" },
+  { "name": "convert-mixed-case", "input": "400 usd IN cny", "expected": ["¥2,671.20"], "rates": "rates-builtin" },
+  { "name": "convert-twice", "input": "$10 in CNY in USD", "expected": ["$10.00"], "rates": "rates-builtin" },
+  { "name": "convert-then-multiply", "input": "$10 in CNY * 2", "expected": ["¥133.56"], "rates": "rates-builtin" },
+  { "name": "convert-then-add", "input": "$5 in CNY + $1", "expected": ["¥40.07"], "rates": "rates-builtin" },
+  { "name": "convert-plain-number", "input": "100 in USD", "expected": ["$100.00"], "rates": "rates-builtin" },
+  { "name": "convert-yuan-to-dollar", "input": "¥100 in USD", "expected": ["$14.97"], "rates": "rates-builtin" },
+  { "name": "bitcoin-conversion", "input": "100 USD in BTC", "expected": ["0.0020839 BTC"], "rates": "rates-builtin" },
+  {
+    "name": "convert-to-unknown-code",
+    "input": "$5 in XYZ",
+    "expected": [null],
+    "issues": ["unknownWord:XYZ"],
+    "rates": "rates-builtin"
+  },
+  {
+    "name": "word-instead-of-in",
+    "input": "$5 to CNY",
+    "expected": [null],
+    "issues": ["unknownWord:to"],
+    "rates": "rates-builtin"
+  },
+  { "name": "in-without-target", "input": "$5 in", "expected": [null], "issues": ["cannotCalculate"], "rates": "rates-builtin" },
+  { "name": "in-without-value", "input": "in CNY", "expected": [null], "issues": ["cannotCalculate"], "rates": "rates-builtin" },
+  { "name": "convert-percent", "input": "20% in CNY", "expected": [null], "issues": ["cannotCalculate"], "rates": "rates-builtin" },
+  {
+    "name": "convert-without-rate",
+    "input": "$5 in EUR",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "rates": "rates-builtin"
+  },
+
+  { "name": "sum", "input": "$5\n$10\nsum", "expected": ["$5.00", "$10.00", "$15.00"] },
+  { "name": "sum-ignores-case", "input": "$5\n$10\nsum\nSUM", "expected": ["$5.00", "$10.00", "$15.00", "$15.00"] },
+  {
+    "name": "convert-sum",
+    "input": "$5\n$10\nsum in CNY",
+    "expected": ["$5.00", "$10.00", "¥100.17"],
+    "rates": "rates-builtin"
+  },
+  {
+    "name": "sum-in-definition",
+    "input": "$5\n$10\n小计 = sum\n小计 * 2",
+    "expected": ["$5.00", "$10.00", "$15.00", "$30.00"]
+  },
+  {
+    "name": "variable-from-sum-is-added",
+    "input": "$5\n小计 = sum\n小计\nsum",
+    "expected": ["$5.00", "$5.00", "$5.00", "$10.00"]
+  },
+  { "name": "comment-line-keeps-block", "input": "$1\n// $2\n$3\nsum", "expected": ["$1.00", null, "$3.00", "$4.00"] },
+  { "name": "blank-line-ends-block", "input": "$1\n\n$3\nsum", "expected": ["$1.00", null, "$3.00", "$3.00"] },
+  {
+    "name": "headers-separate-sums",
+    "input": "# 餐饮\n¥35\n# 交通\n¥20\nsum",
+    "expected": [null, "¥35.00", null, "¥20.00", "¥20.00"]
+  },
+  { "name": "sum-skips-percent", "input": "$100\n8%\nsum", "expected": ["$100.00", "8%", "$100.00"] },
+  { "name": "sum-of-numbers", "input": "35\n60\nsum", "expected": ["35", "60", "95"] },
+  { "name": "sum-of-percent-only", "input": "8%\nsum", "expected": ["8%", null] },
+  { "name": "empty-sum", "input": "sum", "expected": [null] },
+  { "name": "empty-sum-plus-amount", "input": "sum + $5", "expected": [null], "issues": ["cannotCalculate"] },
+  { "name": "empty-sum-divided-by-zero", "input": "sum / 0", "expected": [null], "issues": ["cannotCalculate"] },
+  {
+    "name": "empty-sum-converted",
+    "input": "sum in CNY",
+    "expected": [null],
+    "issues": ["cannotCalculate"],
+    "rates": "rates-builtin"
+  },
+  { "name": "empty-sum-after-percent", "input": "8% / sum + 1", "expected": [null], "issues": ["cannotCalculate"] },
+  {
+    "name": "empty-sum-definition",
+    "input": "a = sum\na",
+    "expected": [null, null],
+    "issues": ["cannotCalculate", "cannotCalculate"]
+  },
+  {
+    "name": "empty-sum-error-fails-next-sum",
+    "input": "sum + $5\n$3\nsum",
+    "expected": [null, "$3.00", null],
+    "issues": ["cannotCalculate", null, "cannotCalculate"]
+  },
+  { "name": "lone-empty-sum-keeps-next-sum", "input": "sum\n$3\nsum", "expected": [null, "$3.00", "$3.00"] },
+  {
+    "name": "sum-mixes-numbers",
+    "input": "房租 = ¥4800\n人数 = 4\nsum",
+    "expected": ["¥4,800.00", "4", null],
+    "issues": [null, null, "sumMixesNumbers:2"]
+  },
+  {
+    "name": "blank-line-separates-numbers",
+    "input": "人数 = 4\n\n房租 = ¥4800\nsum",
+    "expected": ["4", null, "¥4,800.00", "¥4,800.00"]
+  },
+  {
+    "name": "sum-mixed-currency",
+    "input": "$5\n¥10\nsum",
+    "expected": ["$5.00", "¥10.00", "$6.50"],
+    "rates": "rates-builtin"
+  },
+  {
+    "name": "sum-with-unknown-line",
+    "input": "$5\n午饭 ¥35\nsum",
+    "expected": ["$5.00", null, null],
+    "issues": [null, "unknownWord:午饭", "cannotCalculate"]
+  },
+  {
+    "name": "sum-with-broken-line",
+    "input": "$5\n20 // 人数\n$10 +\nsum",
+    "expected": ["$5.00", "20", null, null],
+    "issues": [null, null, "cannotCalculate", "cannotCalculate"]
+  },
+  {
+    "name": "sum-with-broken-sum-line",
+    "input": "$5\nsum +\nsum",
+    "expected": ["$5.00", null, null],
+    "issues": [null, "cannotCalculate", "cannotCalculate"]
+  },
+  {
+    "name": "text-before-sum",
+    "input": "$5\n本月 sum",
+    "expected": ["$5.00", null],
+    "issues": [null, "unknownWord:本月"]
+  },
+  {
+    "name": "sum-before-number",
+    "input": "$5\nSum 300",
+    "expected": ["$5.00", null],
+    "issues": [null, "cannotCalculate"]
+  },
+
+  {
+    "name": "bill-value-skips-subtotal",
+    "input": "房租 = ¥4800\n水电 = ¥236.45\n小计 = sum",
+    "expected": ["¥4,800.00", "¥236.45", "¥5,036.45"],
+    "expectedTotal": "¥5,036.45"
+  },
+  {
+    "name": "bill-value-converts-currencies",
+    "input": "$5\n¥10",
+    "expected": ["$5.00", "¥10.00"],
+    "rates": "rates-builtin",
+    "expectedTotal": "$6.50"
+  },
+  {
+    "name": "bill-value-skips-numbers-and-percentages",
+    "input": "$10\n5\n8%\n$2",
+    "expected": ["$10.00", "5", "8%", "$2.00"],
+    "expectedTotal": "$12.00"
+  },
+  { "name": "bill-value-of-numbers", "input": "35\n60", "expected": ["35", "60"], "expectedTotal": "95" },
+  {
+    "name": "bill-value-with-issue",
+    "input": "$5\n午饭 ¥35",
+    "expected": ["$5.00", null],
+    "issues": [null, "unknownWord:午饭"],
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
+  {
+    "name": "bill-value-counts-variable-twice",
+    "input": "a = $5\na * 2",
+    "expected": ["$5.00", "$10.00"],
+    "expectedTotal": "$15.00"
+  },
+  { "name": "bill-without-value", "input": "8%", "expected": ["8%"], "expectedTotal": null },
+
+  { "name": "display-dollar", "input": "$8", "expected": ["$8.00"] },
+  { "name": "display-dollar-after", "input": "$8", "expected": ["8.00 $"], "symbolPosition": "after" },
+  { "name": "display-negative-yuan", "input": "-¥50", "expected": ["-¥50.00"] },
+  { "name": "display-negative-yuan-after", "input": "-¥50", "expected": ["-50.00 ¥"], "symbolPosition": "after" },
+  { "name": "display-hong-kong-dollar", "input": "HK$100", "expected": ["HK$100.00"] },
+  { "name": "display-hong-kong-dollar-after", "input": "HK$100", "expected": ["100.00 HK$"], "symbolPosition": "after" },
+  { "name": "display-won", "input": "₩1000", "expected": ["₩1,000"] },
+  { "name": "display-won-after", "input": "₩1000", "expected": ["1,000 ₩"], "symbolPosition": "after" },
+  { "name": "display-yen", "input": "1000 JPY", "expected": ["1,000日元"] },
+  { "name": "display-yen-after", "input": "1000 JPY", "expected": ["1,000日元"], "symbolPosition": "after" },
+  { "name": "display-three-minor-digits", "input": "1 KWD", "expected": ["1.000 KWD"] },
+  { "name": "display-three-minor-digits-after", "input": "1 KWD", "expected": ["1.000 KWD"], "symbolPosition": "after" },
+  { "name": "display-bitcoin", "input": "1 BTC", "expected": ["1.00 BTC"] },
+  { "name": "display-bitcoin-after", "input": "1 BTC", "expected": ["1.00 BTC"], "symbolPosition": "after" }
+]
