@@ -20,19 +20,19 @@
   {
     "name": "signs",
     "input": "-¥50\n-5 + 3\n5 -3\n5-3\n+5\n2^-1\n(-3) * 2\n- 5\n10 - -5\n2 * -3",
-    "expected": ["-¥50.00", "-2", "2", "2", "5", "0.50", "-6", "-5", "15", "-6"],
+    "expected": ["-50.00 CNY", "-2", "2", "2", "5", "0.50", "-6", "-5", "15", "-6"],
     "note": "行首、运算符后和 ( 后的 + - 是正负号，其他位置是二元运算符，不看空白。"
   },
   {
     "name": "tight-minus-after-sum-or-currency-subtracts",
     "input": "$5\n$10\nsum-3\n100USD-50\n100 usd-20\n100元-50元",
-    "expected": ["$5.00", "$10.00", "$12.00", "$50.00", "$80.00", "¥50.00"],
+    "expected": ["5.00 USD", "10.00 USD", "12.00 USD", "50.00 USD", "80.00 USD", "50.00 CNY"],
     "note": "- 不是词字符，永远是运算符。"
   },
   {
     "name": "signed-number-after-amount-is-not-dropped",
     "input": "$10 -5%\n$10 +5%\n¥100 -20\n¥100 +20\n$10 -5 // 优惠\n$10 −5%\n$10 - 5%\n¥100-20\n¥100 -¥20",
-    "expected": ["$9.50", "$10.50", "¥80.00", "¥120.00", "$5.00", "$9.50", "$9.50", "¥80.00", "¥80.00"],
+    "expected": ["9.50 USD", "10.50 USD", "80.00 CNY", "120.00 CNY", "5.00 USD", "9.50 USD", "9.50 USD", "80.00 CNY", "80.00 CNY"],
     "note": "正负号不看空白，金额后面带号的数就是加减它。"
   },
   { "name": "number-divided-by-zero", "input": "10 / 0", "expected": [null], "issues": ["cannotCalculate"] },
@@ -84,7 +84,7 @@
   {
     "name": "typographic-minus",
     "input": "−¥50\n5 − 3\n5 – 3",
-    "expected": ["-¥50.00", "2", null],
+    "expected": ["-50.00 CNY", "2", null],
     "issues": [null, null, "unknownWord:–"],
     "note": "U+2212 减号等同 -；U+2013 短横没有特殊含义，不是词字符，单字回显。"
   },

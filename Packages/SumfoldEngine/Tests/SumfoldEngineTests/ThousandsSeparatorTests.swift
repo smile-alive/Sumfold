@@ -5,9 +5,9 @@ struct ThousandsSeparatorTests {
     @Test(arguments: [
         ("1,234", "1,234"),
         ("12,345,678.90", "12,345,678.90"),
-        ("$1,234.5", "$1,234.50"),
-        ("$1,234.50", "$1,234.50"),
-        ("1,234 CNY", "¥1,234.00"),
+        ("$1,234.5", "1,234.50 USD"),
+        ("$1,234.50", "1,234.50 USD"),
+        ("1,234 CNY", "1,234.00 CNY"),
         ("1,234 + 1,000", "2,234"),
         ("2,000k", "2,000,000"),
         ("1,234,567,890,123,456,789,012", "1,234,567,890,123,456,789,012"),
@@ -20,7 +20,7 @@ struct ThousandsSeparatorTests {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 7])
         let lines = Calculator.evaluate("$1,000\n$2,500.50\nsum\n$1,000 in CNY", rates: rates).lines
 
-        #expect(lines.map(\.result) == ["$1,000.00", "$2,500.50", "$3,500.50", "¥7,000.00"])
+        #expect(lines.map(\.result) == ["1,000.00 USD", "2,500.50 USD", "3,500.50 USD", "7,000.00 CNY"])
     }
 
     @Test func spanCoversTheWholeNumber() {

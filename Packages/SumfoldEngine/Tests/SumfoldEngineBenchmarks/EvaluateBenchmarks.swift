@@ -69,7 +69,7 @@ struct EvaluateBenchmarks {
 
     @Test func defining1000VariablesWithOneFirstCharacter() {
         let note = (1...1000).map { "支出_\($0) = \($0) 元" }.joined(separator: "\n")
-        #expect(Calculator.evaluate(note).lines.last?.result == "¥1,000.00")
+        #expect(Calculator.evaluate(note).lines.last?.result == "1,000.00 CNY")
 
         let median = medianDuration(runs: 21) { Calculator.evaluate(note) }
 

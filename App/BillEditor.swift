@@ -17,7 +17,9 @@ struct BillEditor: View {
                 Divider()
             }
             EditorView(
-                document: document, fontSize: fontSize, takesFocus: model.newBillDocument == ObjectIdentifier(document),
+                document: document, fontSize: fontSize,
+                // 新建的账单，以及在画廊里双击打开的账单，打开后直接可以打字。
+                takesFocus: [model.newBillDocument, model.galleryDocument].contains(ObjectIdentifier(document)),
                 onError: model.reportSaveError, onTotalIssueHeldChange: { totalIssueHeld = $0 })
             Divider()
             HStack {
@@ -269,6 +271,15 @@ final class EditorTextView: NSTextView {
         fatalError("not used from a nib")
     }
 
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu()
+        menu.allowsContextMenuPlugIns = false
+        menu.addItem(withTitle: String(localized: "Cut"), action: #selector(cut(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Copy"), action: #selector(copy(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Paste"), action: #selector(paste(_:)), keyEquivalent: "")
+        return menu
+    }
+
     func load(_ text: String, evaluation: Evaluation) {
         let selection = selectedRange()
         textStorage?.setAttributedString(NSAttributedString(string: text, attributes: plainAttributes))
@@ -458,7 +469,8 @@ final class EditorTextView: NSTextView {
             let viewport = layoutManager.textViewportLayoutController.viewportRange
         else { return }
         let origin = textContainerOrigin
-        let right = bounds.width - textContainerInset.width
+        // 和正文左边距对称，悬浮滚动条压不到结果。
+        let right = bounds.width - textContainerInset.width - (textContainer?.lineFragmentPadding ?? 0)
         let documentStart = contentStorage.documentRange.location
         var items: [ResultsView.Item] = []
         var top = CGFloat.greatestFiniteMagnitude

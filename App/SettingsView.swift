@@ -85,11 +85,15 @@ private struct GeneralSettings: View {
                             Text(verbatim: (root.path as NSString).abbreviatingWithTildeInPath)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
+                                // 限宽才会触发中间省略；不限宽时整行放得下，长路径会挤占「更换…」按钮左侧的空间。
+                                .frame(maxWidth: 200, alignment: .trailing)
                                 .help(root.path)
                         } else {
                             Text("Not Chosen")
                         }
+                        // 空间不够时让路径缩短，按钮保持完整宽度。
                         Button("Change…") { isChoosingRoot = true }
+                            .fixedSize()
                     }
                 }
             } footer: {
@@ -135,19 +139,13 @@ private struct CalculationSettings: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("Currency Symbol Position", selection: $model.symbolPosition) {
-                    Text("Before Amount").tag(CurrencySymbolPosition.before)
-                    Text("After Amount").tag(CurrencySymbolPosition.after)
-                }
-            }
-            Section {
                 Picker("Display Currency", selection: $model.currency) {
                     ForEach(common, id: \.self) { code in Self.currencyItem(code) }
                     Divider()
                     ForEach(others, id: \.self) { code in Self.currencyItem(code) }
                 }
             } footer: {
-                Text("Folder totals are shown in this currency.")
+                Text("Sorting by amount converts totals to this currency.")
                     .foregroundStyle(.secondary)
             }
         }

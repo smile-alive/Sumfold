@@ -7,7 +7,7 @@ struct EdgeCaseTests {
         arguments: [
             ("元旦 = 3\n元旦 * 2", ["3", "6"]),
             ("美元汇率 = 7\n美元汇率 * 2", ["7", "14"]),
-            ("2k元", ["¥2,000.00"]),
+            ("2k元", ["2,000.00 CNY"]),
         ] as [(String, [String?])])
     func currencyAndMagnitudeArePositional(input: String, expected: [String?]) {
         let lines = Calculator.evaluate(input).lines
@@ -92,14 +92,14 @@ struct EdgeCaseTests {
         ("0.1^128", "0"),
         ("0.1^64 * 0.1^65", "0"),
         ("0.1^100 * 0.1^100 + 1", "1"),
-        ("$1 * 0.1^200", "$0.00"),
+        ("$1 * 0.1^200", "0.00 USD"),
         ("0.1^128 + 5%", "0"),
         ("5% * 0.1^128", "0%"),
         ("2^10", "1,024"),
         ("0.5^-3", "8"),
         ("10^-200", "0"),
         ("10^-200.5", "0"),
-        ("$10^-200", "$0.00"),
+        ("$10^-200", "0.00 USD"),
         ("0." + String(repeating: "0", count: 130) + "1", "0"),
     ])
     func tinyResultsAreZeroNotHuge(input: String, expected: String) {
@@ -123,8 +123,8 @@ struct EdgeCaseTests {
             ("0.5^-60", "1,152,921,504,606,846,976"),
             ("0.5^-100 - 2^100", "0"),
             ("1 / 2^128 * 2^128", "1"),
-            ("$100 / 7^42 * 7^42", "$100.00"),
-            ("$1 / 12345678901234567890123456789012345678 * 10^38", "$8.10"),
+            ("$100 / 7^42 * 7^42", "100.00 USD"),
+            ("$1 / 12345678901234567890123456789012345678 * 10^38", "8.10 USD"),
             ("100 / \(Self.sevens) * \(Self.sevens)", "100"),
             (
                 "-12345678901234567890123456789012345678 / 7",
@@ -145,7 +145,7 @@ struct EdgeCaseTests {
             ("3 * 10^165 / 10^165", "3"),
             ("10^-120", "0"),
             ("1/10^95", "0"),
-            ("$1 + 0.\(Self.zeros95)1%", "$1.00"),
+            ("$1 + 0.\(Self.zeros95)1%", "1.00 USD"),
             ("(-1)^9223372036854775807", "-1"),
         ] as [(String, String)])
     func arithmeticKeeps38SignificantDigits(input: String, expected: String) {
@@ -186,15 +186,15 @@ struct EdgeCaseTests {
     @Test func blockThatCannotBeAddedHasNoSumUntilNextBlock() {
         let lines = Calculator.evaluate("$10\n100 CNY\nsum\n\n$3\nsum").lines
 
-        #expect(lines.map(\.result) == ["$10.00", "¥100.00", nil, nil, "$3.00", "$3.00"])
+        #expect(lines.map(\.result) == ["10.00 USD", "100.00 CNY", nil, nil, "3.00 USD", "3.00 USD"])
         #expect(lines[2].issue == .cannotCalculate)
     }
 
     @Test(
         arguments: [
-            ("$1\n// 注释\n$2\nsum", ["$1.00", nil, "$2.00", "$3.00"]),
-            ("$1\n   // 缩进的注释\n$2\nsum", ["$1.00", nil, "$2.00", "$3.00"]),
-            ("$1\n// 注释\n\n$2\nsum", ["$1.00", nil, nil, "$2.00", "$2.00"]),
+            ("$1\n// 注释\n$2\nsum", ["1.00 USD", nil, "2.00 USD", "3.00 USD"]),
+            ("$1\n   // 缩进的注释\n$2\nsum", ["1.00 USD", nil, "2.00 USD", "3.00 USD"]),
+            ("$1\n// 注释\n\n$2\nsum", ["1.00 USD", nil, nil, "2.00 USD", "2.00 USD"]),
         ] as [(String, [String?])])
     func commentLineDoesNotEndTheBlock(input: String, expected: [String?]) {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
@@ -202,7 +202,7 @@ struct EdgeCaseTests {
 
     @Test(
         arguments: [
-            ("收入 = ¥8000\n支出 = ¥3000\n收入-支出", "¥5,000.00"),
+            ("收入 = ¥8000\n支出 = ¥3000\n收入-支出", "5,000.00 CNY"),
             ("a = 10\nb = 3\nc = 2\na-b-c", "5"),
             ("a = 10\nb = 3\n(a-b) * 2", "14"),
             ("Wi = 1\nFi = 2\nWi-Fi", "-1"),
@@ -217,7 +217,7 @@ struct EdgeCaseTests {
     @Test func loneSumOfEmptyBlockHasNoResult() {
         let lines = Calculator.evaluate("sum\n$5\n\nsum").lines
 
-        #expect(lines.map(\.result) == [nil, "$5.00", nil, nil])
+        #expect(lines.map(\.result) == [nil, "5.00 USD", nil, nil])
         #expect(lines.allSatisfy { $0.issue == nil })
     }
 
@@ -226,7 +226,7 @@ struct EdgeCaseTests {
             ("x\u{00A0}=\u{00A0}5\nx * 2", ["5", "10"]),
             ("房租\u{3000}= 4800\n房租 * 2", ["4,800", "9,600"]),
             ("5\u{3000}+ 3", ["8"]),
-            ("$1\n\u{3000}\u{00A0}\n$2\nsum", ["$1.00", nil, "$2.00", "$2.00"]),
+            ("$1\n\u{3000}\u{00A0}\n$2\nsum", ["1.00 USD", nil, "2.00 USD", "2.00 USD"]),
         ] as [(String, [String?])])
     func wideSpacesAreSpaces(input: String, expected: [String?]) {
         #expect(Calculator.evaluate(input).lines.map(\.result) == expected)
@@ -243,9 +243,9 @@ struct EdgeCaseTests {
 
     @Test(
         arguments: [
-            ("饭 = ¥30\n早饭", ["¥30.00", nil], [nil, .unknownWord("早饭")]),
-            ("房租 = ¥4800\n这个月的房租涨了 200", ["¥4,800.00", nil], [nil, .unknownWord("这个月的房租涨了")]),
-            ("房租 = ¥4800\n房租 * 12\n(房租+100)", ["¥4,800.00", "¥57,600.00", "¥4,900.00"], [nil, nil, nil]),
+            ("饭 = ¥30\n早饭", ["30.00 CNY", nil], [nil, .unknownWord("早饭")]),
+            ("房租 = ¥4800\n这个月的房租涨了 200", ["4,800.00 CNY", nil], [nil, .unknownWord("这个月的房租涨了")]),
+            ("房租 = ¥4800\n房租 * 12\n(房租+100)", ["4,800.00 CNY", "57,600.00 CNY", "4,900.00 CNY"], [nil, nil, nil]),
             ("房租_1 = 5\n房租_1 * 2", ["5", "10"], [nil, nil]),
             ("房租1 = 5\n房租1 * 2", ["5", "10"], [nil, nil]),
         ] as [(String, [String?], [LineIssue?])])

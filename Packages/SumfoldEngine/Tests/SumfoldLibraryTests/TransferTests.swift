@@ -59,7 +59,6 @@ struct TransferTests {
             try write("a", to: folder.appending(path: "a.sumfold"))
             try write("b", to: folder.appending(path: "深层/b.sumfold"))
             try write("keep", to: folder.appending(path: "notes.txt"))
-            try Library.saveManualOrder(["a.sumfold"], in: folder)
             let target = library.appending(path: "家", directoryHint: .isDirectory)
             try fileManager.createDirectory(at: target, withIntermediateDirectories: false)
 
@@ -70,7 +69,6 @@ struct TransferTests {
             #expect(try text(copy.appending(path: "a.sumfold")) == "a")
             #expect(try text(copy.appending(path: "深层/b.sumfold")) == "b")
             #expect(try text(copy.appending(path: "notes.txt")) == "keep")
-            #expect(Library.manualOrder(in: copy) == ["a.sumfold"])
         }
     }
 

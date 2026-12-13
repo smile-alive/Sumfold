@@ -149,18 +149,6 @@ struct FileOperationTests {
         }
     }
 
-    @Test func renameToTitleUpdatesTheManualOrder() async throws {
-        try await withTemporaryDirectory { root in
-            let bill = try newBill(in: root)
-            try Library.save("", to: root.appending(path: "b.sumfold"))
-            try Library.saveManualOrder(["b.sumfold", "Untitled.sumfold"], in: root)
-
-            let renamed = try Library.renameToTitle(bill, title: "房租")
-
-            #expect(Library.manualOrder(in: root) == ["b.sumfold", renamed.lastPathComponent])
-        }
-    }
-
     // MARK: 路径重映射和移动
 
     @Test func relocatedPathFollowsAMovedItemAndItsDescendants() {
@@ -186,12 +174,13 @@ struct FileOperationTests {
         }
     }
 
-    @Test func theListShowsBillsOfTheSelectedFolderAndItsDescendants() {
+    @Test func theListShowsOnlyTheBillsDirectlyInTheSelectedFolder() {
         let selected = URL(filePath: "/r/a", directoryHint: .isDirectory)
 
         #expect(Library.listShowsBills(in: URL(filePath: "/r/x"), whenSelected: nil))
         #expect(Library.listShowsBills(in: URL(filePath: "/r/a"), whenSelected: selected))
-        #expect(Library.listShowsBills(in: URL(filePath: "/r/a/b/c"), whenSelected: selected))
+        #expect(Library.listShowsBills(in: URL(filePath: "/r/a/", directoryHint: .isDirectory), whenSelected: selected))
+        #expect(!Library.listShowsBills(in: URL(filePath: "/r/a/b/c"), whenSelected: selected))
         #expect(!Library.listShowsBills(in: URL(filePath: "/r/ab"), whenSelected: selected))
         #expect(!Library.listShowsBills(in: URL(filePath: "/r"), whenSelected: selected))
     }
@@ -206,21 +195,6 @@ struct FileOperationTests {
         #expect(!Library.isCurrentFolder(root, of: bill))
         #expect(!Library.isCurrentFolder(folder, of: bill))
         #expect(!Library.isCurrentFolder(root.appending(path: "ab"), of: root.appending(path: "a/x.sumfold")))
-    }
-
-    @Test func movingOrRenamingAFolderKeepsItsManualOrder() async throws {
-        try await withTemporaryDirectory { root in
-            let folder = root.appending(path: "x")
-            try write("", to: folder.appending(path: "a.sumfold"))
-            try write("", to: folder.appending(path: "b.sumfold"))
-            try Library.saveManualOrder(["b.sumfold", "a.sumfold"], in: folder)
-            let target = try newFolder(in: root)
-
-            let moved = try Library.move(folder, into: target)
-            let renamed = try Library.rename(moved, to: "y")
-
-            #expect(Library.manualOrder(in: renamed) == ["b.sumfold", "a.sumfold"])
-        }
     }
 
     // MARK: 读取

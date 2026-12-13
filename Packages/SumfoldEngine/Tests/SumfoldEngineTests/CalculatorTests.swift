@@ -6,8 +6,8 @@ struct CalculatorTests {
     @Test func spansCoverEachRoleInUTF16Offsets() {
         let evaluation = Calculator.evaluate("# 月\n房租 = ¥4800 // 备注\n2k + 房租")
 
-        #expect(evaluation.lines.map(\.result) == [nil, "¥4,800.00", "¥6,800.00"])
-        #expect(evaluation.total?.result == "¥11,600.00")
+        #expect(evaluation.lines.map(\.result) == [nil, "4,800.00 CNY", "6,800.00 CNY"])
+        #expect(evaluation.total?.result == "11,600.00 CNY")
         let spans = evaluation.lines.map(\.spans)
         #expect(
             spans.map { $0.map(\.range) } == [
@@ -32,7 +32,7 @@ struct CalculatorTests {
     @Test func headerNeedsSpaceAfterHash() {
         let lines = Calculator.evaluate("$1\n#标题\n$2\n#\n$3\nsum").lines
 
-        #expect(lines.map(\.result) == ["$1.00", nil, "$2.00", nil, "$3.00", "$3.00"])
+        #expect(lines.map(\.result) == ["1.00 USD", nil, "2.00 USD", nil, "3.00 USD", "3.00 USD"])
         #expect(lines[1].spans.isEmpty)
         #expect(lines[1].issue == .unknownWord("#"))
         #expect(lines[3].spans.map(\.category) == [.header])
@@ -59,22 +59,23 @@ struct CalculatorTests {
                 == Array(repeating: Calculator.format(100, currency: iso), count: 3))
     }
 
-    @Test func fileTotalsAddUpIntoFolderTotal() throws {
+    /// 金额排序换算的是未舍入的值，和结果栏显示的舍入值不同。
+    @Test func fileTotalsKeepUnroundedValuesForConversion() throws {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 7, "AUD": 1.5])
         let rent = try #require(Calculator.evaluate("房租 = ¥4800", rates: rates).total)
         let trip = try #require(Calculator.evaluate("10 AUD / 3", rates: rates).total)
 
         #expect(rent.kind == .currency("CNY"))
         #expect(trip.kind == .currency("AUD"))
-        #expect(trip.result == "A$3.33")
+        #expect(trip.result == "3.33 AUD")
         #expect(Calculator.format(trip.value, currency: "AUD") == trip.result)
-        var folder = Decimal(0)
+        var sum = Decimal(0)
         for total in [rent, trip] {
             guard case .currency(let code) = total.kind else { continue }
-            folder += try #require(rates.convert(total.value, from: code, to: "CNY"))
+            sum += try #require(rates.convert(total.value, from: code, to: "CNY"))
         }
-        // 4800 + 10/3 / 1.5 × 7；加舍入后的 A$3.33 会得到 4,815.54。
-        #expect(Calculator.format(folder, currency: "CNY") == "¥4,815.56")
+        // 4800 + 10/3 / 1.5 × 7；加舍入后的 3.33 AUD 会得到 4,815.54。
+        #expect(Calculator.format(sum, currency: "CNY") == "4,815.56 CNY")
     }
 
     @Test func fileTotalKinds() {
@@ -85,9 +86,9 @@ struct CalculatorTests {
 
     @Test func formatUsesCurrencyDigits() {
         #expect(Calculator.format(2.5, currency: nil, precision: 1) == "2.5")
-        #expect(Calculator.format(8, currency: "USD", precision: 0) == "$8.00")
+        #expect(Calculator.format(8, currency: "USD", precision: 0) == "8.00 USD")
         #expect(Calculator.format(1234.5, currency: "KWD", precision: 6) == "1,234.500 KWD")
-        #expect(Calculator.format(1234.5, currency: "JPY", precision: 6) == "1,235日元")
+        #expect(Calculator.format(1234.5, currency: "JPY", precision: 6) == "1,235 JPY")
         #expect(Calculator.format(1, currency: "BTC", precision: 6) == "1.00 BTC")
         #expect(Calculator.format(Decimal(string: "0.002083902")!, currency: "BTC") == "0.0020839 BTC")
         #expect(Calculator.format(1.5, currency: "BTC") == "1.50 BTC")
@@ -98,24 +99,18 @@ struct CalculatorTests {
 
     @Test(
         arguments: [
-            ("USD", "$8.00", "8.00 $", 8), ("USD", "-$8.00", "-8.00 $", -8), ("EUR", "€3.00", "3.00 €", 3),
-            ("CNY", "¥4,800.00", "4,800.00 ¥", 4800), ("GBP", "£100.00", "100.00 £", 100),
-            ("KRW", "₩1,000", "1,000 ₩", 1000), ("INR", "₹100.00", "100.00 ₹", 100),
-            ("RUB", "₽100.00", "100.00 ₽", 100),
-            ("THB", "฿100.00", "100.00 ฿", 100), ("HKD", "HK$100.00", "100.00 HK$", 100),
-            ("TWD", "NT$100.00", "100.00 NT$", 100), ("AUD", "A$1,234.50", "1,234.50 A$", 1234.5),
-            ("CAD", "C$100.00", "100.00 C$", 100), ("SGD", "S$100.00", "100.00 S$", 100),
-            ("JPY", "1,000日元", "1,000日元", 1000), ("AED", "1,234.50 AED", "1,234.50 AED", 1234.5),
-        ] as [(String, String, String, Decimal)])
-    func symbolPosition(code: String, before: String, after: String, value: Decimal) {
-        #expect(Calculator.format(value, currency: code) == before)
-        #expect(Calculator.format(value, currency: code, symbolPosition: .after) == after)
+            ("USD", "8.00 USD", 8), ("USD", "-8.00 USD", -8), ("CNY", "4,800.00 CNY", 4800),
+            ("KRW", "1,000 KRW", 1000), ("HKD", "100.00 HKD", 100), ("JPY", "1,000 JPY", 1000),
+            ("AED", "1,234.50 AED", 1234.5),
+        ] as [(String, String, Decimal)])
+    func currencyShowsCode(code: String, expected: String, value: Decimal) {
+        #expect(Calculator.format(value, currency: code) == expected)
     }
 
-    @Test func evaluateTakesSymbolPosition() {
-        let lines = Calculator.evaluate("-€1.01\n$5 + 5%", symbolPosition: .after).lines
+    @Test func symbolInputShowsCode() {
+        let lines = Calculator.evaluate("-€1.01\n$5 + 5%\n¥4800\nHK$100").lines
 
-        #expect(lines.map(\.result) == ["-1.01 €", "5.25 $"])
+        #expect(lines.map(\.result) == ["-1.01 EUR", "5.25 USD", "4,800.00 CNY", "100.00 HKD"])
     }
 
     @Test func bitcoinUsesTheFiatRates() {
@@ -123,7 +118,7 @@ struct CalculatorTests {
 
         #expect(
             Calculator.evaluate("1 BTC in USD\n1 BTC", rates: rates).lines.map(\.result) == [
-                "$100,000.00", "1.00 BTC",
+                "100,000.00 USD", "1.00 BTC",
             ])
     }
 
@@ -140,7 +135,7 @@ struct CalculatorTests {
     @Test func sumLinesAreAggregates() {
         let lines = Calculator.evaluate("$5\n$3\nsum\n小计 = sum // 小计\n小计").lines
 
-        #expect(lines.map(\.result) == ["$5.00", "$3.00", "$8.00", "$8.00", "$8.00"])
+        #expect(lines.map(\.result) == ["5.00 USD", "3.00 USD", "8.00 USD", "8.00 USD", "8.00 USD"])
         #expect(lines.map(\.isAggregate) == [false, false, true, true, false])
     }
 
@@ -162,7 +157,7 @@ struct CalculatorTests {
     @Test func fullWidthPunctuationKeepsOffsets() {
         let line = Calculator.evaluate("（￥２３６．４５）").lines[0]
 
-        #expect(line.result == "¥236.45")
+        #expect(line.result == "236.45 CNY")
         #expect(line.spans.map(\.range) == [1..<2, 2..<8])
         #expect(line.spans.map(\.category) == [.currency, .number])
     }

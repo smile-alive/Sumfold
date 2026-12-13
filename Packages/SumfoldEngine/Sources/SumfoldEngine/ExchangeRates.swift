@@ -20,8 +20,8 @@ public struct ExchangeRates: Sendable, Hashable, Decodable {
         rates = try container.decode([String: Decimal].self, forKey: .rates)
     }
 
-    /// 按 `amount / rates[from] × rates[to]` 经基准货币换算。公式和哪种货币是基准无关，所以不存基准。公开给 app，把各账单的值
-    /// 换成显示币种后加成文件夹合计。
+    /// 按 `amount / rates[from] × rates[to]` 经基准货币换算。公式和哪种货币是基准无关，所以不存基准。公开给账单库，金额排序时
+    /// 把各账单的值换成显示币种再比较。
     ///
     /// - Parameters:
     ///   - from: ISO 4217 代码，`FileTotal.Kind.currency` 的形式。

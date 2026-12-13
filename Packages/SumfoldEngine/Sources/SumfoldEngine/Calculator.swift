@@ -74,14 +74,10 @@ public enum Calculator {
     ///     留下的 CR、U+2028 或 U+2029 在编辑器里换行、在这里不换行，后面每个结果都会错开一行。
     ///   - precision: 纯数字和百分比的小数位，设置里是 0 到 10。货币按 ISO 4217 的小数位，不受它影响。
     ///   - rates: 只有不同币种之间换算才需要；没有汇率时这些行显示「无法计算」。
-    public static func evaluate(
-        _ text: String, precision: Int = 2, rates: ExchangeRates? = nil,
-        symbolPosition: CurrencySymbolPosition = .before
-    ) -> Evaluation {
+    public static func evaluate(_ text: String, precision: Int = 2, rates: ExchangeRates? = nil) -> Evaluation {
         var text = text
         return text.withUTF8 { bytes in
-            var evaluator = DocumentEvaluator(
-                precision: precision, symbolPosition: symbolPosition, arithmetic: Arithmetic(rates: rates))
+            var evaluator = DocumentEvaluator(precision: precision, arithmetic: Arithmetic(rates: rates))
             var lineStart = 0
             while true {
                 let lineEnd = bytes[lineStart...].firstIndex(of: 0x0A) ?? bytes.count
@@ -93,22 +89,18 @@ public enum Calculator {
         }
     }
 
-    /// 按结果栏的格式显示一个值，给 app 自己加出来的合计用，比如显示币种的文件夹合计。
+    /// 按结果栏的格式显示一个值。
     ///
     /// - Parameters:
     ///   - currency: ISO 4217 代码；nil 是纯数字。
     ///   - precision: 只作用于纯数字。
-    public static func format(
-        _ value: Decimal, currency: String?, precision: Int = 2, symbolPosition: CurrencySymbolPosition = .before
-    ) -> String {
-        Quantity(value: value, unit: currency.map(Unit.currency))
-            .formatted(precision: precision, symbolPosition: symbolPosition)
+    public static func format(_ value: Decimal, currency: String?, precision: Int = 2) -> String {
+        Quantity(value: value, unit: currency.map(Unit.currency)).formatted(precision: precision)
     }
 }
 
 private struct DocumentEvaluator {
     let precision: Int
-    let symbolPosition: CurrencySymbolPosition
     let arithmetic: Arithmetic
 
     private var variables = Variables()
@@ -125,9 +117,8 @@ private struct DocumentEvaluator {
     private var tokens: [Token] = []
     private var spans: [RawSpan] = []
 
-    init(precision: Int, symbolPosition: CurrencySymbolPosition, arithmetic: Arithmetic) {
+    init(precision: Int, arithmetic: Arithmetic) {
         self.precision = precision
-        self.symbolPosition = symbolPosition
         self.arithmetic = arithmetic
     }
 
@@ -147,7 +138,7 @@ private struct DocumentEvaluator {
         spans.sort { $0.range.lowerBound < $1.range.lowerBound }
         lines.append(
             LineEvaluation(
-                result: outcome.value?.formatted(precision: precision, symbolPosition: symbolPosition),
+                result: outcome.value?.formatted(precision: precision),
                 issue: outcome.issue, spans: utf16Spans(), isAggregate: outcome.isAggregate))
     }
 
@@ -167,8 +158,7 @@ private struct DocumentEvaluator {
             return Evaluation(
                 lines: lines,
                 total: FileTotal(
-                    result: value.formatted(precision: precision, symbolPosition: symbolPosition), value: value.value,
-                    kind: kind),
+                    result: value.formatted(precision: precision), value: value.value, kind: kind),
                 totalCannotCalculate: false)
         }
     }

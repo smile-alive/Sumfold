@@ -7,11 +7,13 @@ public struct Bill: Sendable, Hashable, Identifiable {
     public var title: String
     /// 标题行之后第一个有内容的行，已去掉首尾空白。
     public var preview: String
+    /// 全文，供搜索和画廊缩略图用。读不出来时为空。
+    public var text: String
     public var created: Date
     public var modified: Date
     /// 没有任何一行有结果，或文件读不出来时为 nil。
     public var total: FileTotal?
-    /// 文件读不出来或不是 UTF-8 时为 false。这样的账单仍然列出，但所在文件夹的合计为 nil。
+    /// 文件读不出来或不是 UTF-8 时为 false。这样的账单仍然列出，只是没有合计。
     public var isReadable: Bool
 
     public var id: URL { url }
@@ -24,7 +26,7 @@ public struct Bill: Sendable, Hashable, Identifiable {
     /// 内容列每行显示的标题，见 docs/prd.md 第 3 节。同一个列表里有几张账单 `displayTitle` 相同时，这几行改显示不带扩展名的
     /// 文件名，否则分不出哪张是哪张；不重名的照旧显示 `displayTitle`。
     ///
-    /// - Parameter bills: 当前列表显示的全部账单，包括各分组。
+    /// - Parameter bills: 当前列表显示的全部账单，包括各日期分组。
     /// - Returns: 账单 `url` 到显示文字的映射，包含 `bills` 里的每一张账单。
     public static func listTitles(_ bills: [Bill]) -> [URL: String] {
         let counts = Dictionary(bills.map { ($0.displayTitle, 1) }, uniquingKeysWith: +)
@@ -45,7 +47,7 @@ public struct Folder: Sendable, Hashable, Identifiable {
     public var folders: [Folder]
     /// 按文件名排序，顺序同 Finder。
     public var bills: [Bill]
-    /// 列不出内容时为 false。文件夹仍然列出，但没有子项，它和上层文件夹的合计为 nil。
+    /// 列不出内容时为 false。文件夹仍然列出，但没有子项。
     public var isReadable: Bool
 
     public var id: URL { url }
@@ -61,9 +63,7 @@ public enum Library {
     ///
     /// - Throws: `root` 自己列不出来。子文件夹列不出来时不抛错，只把它标成 `isReadable == false`，
     ///   一个没权限的子目录不该让整个资料库打不开。
-    public static func scan(
-        _ root: URL, precision: Int, rates: ExchangeRates, symbolPosition: CurrencySymbolPosition = .before
-    ) throws -> Folder {
+    public static func scan(_ root: URL, precision: Int, rates: ExchangeRates) throws -> Folder {
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey,
         ]
@@ -78,7 +78,7 @@ public enum Library {
             if values.isDirectory == true {
                 if values.isPackage != true {
                     folders.append(
-                        (try? scan(item, precision: precision, rates: rates, symbolPosition: symbolPosition))
+                        (try? scan(item, precision: precision, rates: rates))
                             ?? Folder(
                                 url: item, name: item.lastPathComponent, folders: [], bills: [], isReadable: false))
                 }
@@ -86,8 +86,7 @@ public enum Library {
                 bills.append(
                     bill(
                         at: item, created: values.creationDate ?? .distantPast,
-                        modified: values.contentModificationDate ?? .distantPast, precision: precision, rates: rates,
-                        symbolPosition: symbolPosition))
+                        modified: values.contentModificationDate ?? .distantPast, precision: precision, rates: rates))
             }
         }
         folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -96,21 +95,21 @@ public enum Library {
     }
 
     private static func bill(
-        at url: URL, created: Date, modified: Date, precision: Int, rates: ExchangeRates,
-        symbolPosition: CurrencySymbolPosition
+        at url: URL, created: Date, modified: Date, precision: Int, rates: ExchangeRates
     ) -> Bill {
         // 列目录之后文件被删掉，或文件不是 UTF-8，都保留在列表里但没有合计；前一种情况由下一次 watcher 事件重新扫描。
         guard let text = try? read(url) else {
             return Bill(
-                url: url, title: url.deletingPathExtension().lastPathComponent, preview: "", created: created,
-                modified: modified, total: nil, isReadable: false)
+                url: url, title: url.deletingPathExtension().lastPathComponent, preview: "", text: "",
+                created: created, modified: modified, total: nil, isReadable: false)
         }
         let preview = text.split(separator: "\n", omittingEmptySubsequences: false).dropFirst().lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .first { !$0.isEmpty }
         return Bill(
-            url: url, title: BillText.title(of: text), preview: preview ?? "", created: created, modified: modified,
-            total: Calculator.evaluate(text, precision: precision, rates: rates, symbolPosition: symbolPosition).total,
+            url: url, title: BillText.title(of: text), preview: preview ?? "", text: text, created: created,
+            modified: modified,
+            total: Calculator.evaluate(text, precision: precision, rates: rates).total,
             isReadable: true)
     }
 }

@@ -5,6 +5,13 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(LibraryModel.self) private var model
+    @FocusState private var isSearchFocused: Bool
+    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+    /// 列表和画廊的分栏数不同，侧栏收起时的取值也不同，这里只记侧栏是否收起，切换视图时保持。
+    @State private var isSidebarHidden = false
+    /// 展开侧栏时先为 false，动画走完再显示新建文件夹按钮：显示按钮要重排工具栏，主线程会卡几十毫秒，
+    /// 落在动画中间时剩下的帧全部丢掉，侧栏直接跳到终点。收起时按钮随 isSidebarHidden 立即隐藏。
+    @State private var isSidebarSettled = true
 
     var body: some View {
         @Bindable var model = model
@@ -29,17 +36,22 @@ struct ContentView: View {
                     chooseFolderButton
                 }
             } else {
-                NavigationSplitView {
-                    Sidebar()
-                        .navigationSplitViewColumnWidth(min: 180, ideal: 230)
-                } content: {
-                    BillList()
-                        .navigationSplitViewColumnWidth(min: 240, ideal: 290)
-                } detail: {
-                    BillDetail()
-                }
-                // 标题和路径由 BillDetail 显示在编辑区工具栏里。
-                .toolbar(removing: .title)
+                splitView
+                    .task(id: isSidebarSettled) {
+                        guard !isSidebarSettled else { return }
+                        // 实测展开动画约 250ms，留出余量。
+                        try? await Task.sleep(for: .milliseconds(400))
+                        isSidebarSettled = true
+                    }
+                    .onChange(of: viewMode) { model.galleryDocument = nil }
+                    // 搜索全部账单，照备忘录放在编辑区工具栏右端。
+                    .searchable(text: $model.searchText, placement: .toolbar)
+                    .searchFocused($isSearchFocused)
+                    .onChange(of: model.isSearchFocusRequested, initial: true) { _, requested in
+                        guard requested else { return }
+                        isSearchFocused = true
+                        model.isSearchFocusRequested = false
+                    }
             }
         }
         .frame(minWidth: 760, minHeight: 480)
@@ -70,6 +82,48 @@ struct ContentView: View {
         }
     }
 
+    /// 列表视图三栏；画廊视图和备忘录一样没有编辑区，画廊占满内容区，双击卡片后编辑区替换画廊。
+    @ViewBuilder private var splitView: some View {
+        let sidebar = Sidebar(showsNewFolder: !isSidebarHidden && isSidebarSettled)
+            .navigationSplitViewColumnWidth(min: Sidebar.minWidth, ideal: 230)
+        switch viewMode {
+        case .list:
+            NavigationSplitView(columnVisibility: columnVisibility(sidebarHidden: .doubleColumn)) {
+                sidebar
+            } content: {
+                BillList()
+                    .navigationSplitViewColumnWidth(min: 240, ideal: 290)
+            } detail: {
+                BillDetail(isInGallery: false)
+            }
+        case .gallery:
+            NavigationSplitView(columnVisibility: columnVisibility(sidebarHidden: .detailOnly)) {
+                sidebar
+            } detail: {
+                if let document = model.document, model.galleryDocument == ObjectIdentifier(document) {
+                    BillDetail(isInGallery: true)
+                } else {
+                    BillList()
+                }
+            }
+        }
+    }
+
+    private func columnVisibility(
+        sidebarHidden: NavigationSplitViewVisibility
+    )
+        -> Binding<NavigationSplitViewVisibility>
+    {
+        Binding(
+            get: { isSidebarHidden ? sidebarHidden : .all },
+            set: { visibility in
+                let hidden = visibility != .all
+                // 和 isSidebarHidden 在同一次更新里改，展开动画的第一帧就不带按钮。
+                if isSidebarHidden, !hidden { isSidebarSettled = false }
+                isSidebarHidden = hidden
+            })
+    }
+
     private var chooseFolderButton: some View {
         Button("Choose Folder…") { model.isChoosingRoot = true }
             .buttonStyle(.borderedProminent)
@@ -77,48 +131,57 @@ struct ContentView: View {
 }
 
 struct Sidebar: View {
+    /// 侧栏上方的工具栏要放下红绿灯、新建文件夹和侧栏开关，约 186pt。放不下时工具栏会在溢出和不溢出之间
+    /// 来回重排，CPU 占满、搜索栏缩成按钮。
+    static let minWidth: CGFloat = 200
+
     @Environment(LibraryModel.self) private var model
+    /// 侧栏收起时新建文件夹按钮跟着隐藏，和备忘录一样；SwiftUI 放在侧栏里的工具栏项目不会自己隐藏。
+    let showsNewFolder: Bool
 
     var body: some View {
         @Bindable var model = model
         List(selection: $model.sidebarSelection) {
             Section {
-                Label("All Bills", systemImage: "doc.text")
+                Label("All Bills", systemImage: "folder")
                     .badge(model.allBills.count)
                     .tag(SidebarItem.allBills)
             }
             if let folders = model.tree?.folders, !folders.isEmpty {
                 Section("Folders") {
-                    ForEach(folders) { folder in
-                        if folder.folders.isEmpty {
-                            row(folder)
-                        } else {
-                            DisclosureGroup {
-                                ForEach(folder.folders) { row($0) }
-                            } label: {
-                                row(folder)
-                            }
-                        }
-                    }
+                    OutlineGroup(folders, children: \.subfolders) { row($0) }
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            Button("New Folder", systemImage: "plus.circle") { model.newFolder() }
-                .buttonStyle(.borderless)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
+        // 照备忘录放在侧边栏工具栏里，挨着侧边栏开关。
+        .toolbar {
+            if showsNewFolder {
+                ToolbarItem {
+                    Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
+                        .help("New Folder")
+                }
+            }
         }
         .focusedValue(\.libraryItem, model.selectedFolder.map(LibraryItem.folder))
     }
 
+    /// 数量只算直接放在文件夹里的账单，和点开后的列表一致。
     private func row(_ folder: Folder) -> some View {
         Label(folder.name, systemImage: "folder")
-            .badge(model.folderTotals[folder.url].map { Text($0.result) })
+            .badge(folder.bills.count)
             .tag(SidebarItem.folder(folder.url))
             .contextMenu { FolderMenu(folder: folder.url) }
     }
+}
+
+extension Folder {
+    /// 给 OutlineGroup 用：没有子文件夹时为 nil，行前不显示展开箭头。
+    fileprivate var subfolders: [Folder]? { folders.isEmpty ? nil : folders }
+}
+
+/// 内容列的显示方式，所有位置共用一个，见 docs/prd.md 3.3。
+enum BillViewMode: String {
+    case list, gallery
 }
 
 struct BillList: View {
@@ -127,40 +190,78 @@ struct BillList: View {
     /// 和备忘录一样。直接绑定 model 时只能拦住写入，List 内部仍是未选中，行的高亮会消失。
     @State private var selection: URL?
 
+    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+
     var body: some View {
         @Bindable var model = model
-        let groups = model.billGroups
-        let titles = Bill.listTitles(groups.flatMap(\.bills))
-        List(selection: $selection) {
-            ForEach(groups) { group in
-                if let name = group.name {
-                    Section {
-                        rows(group, titles: titles)
-                    } header: {
-                        HStack {
-                            Text(name)
-                            Spacer()
-                            if let total = group.total { Text(total.result).monospacedDigit() }
+        let sections = model.billSections
+        let bills = sections.flatMap(\.bills)
+        let titles = Bill.listTitles(bills)
+        let row = RowStyle(
+            sort: model.listSettings.effectiveSort,
+            showsFolder: model.isSearching || model.selectedFolder == nil)
+        Group {
+            switch viewMode {
+            // 扫描完成前不建列表：空列表建好后再插入的行按单行固定高度显示，第二、三行会被截掉。
+            case .list where model.tree != nil:
+                List(selection: $selection) {
+                    ForEach(sections) { section in
+                        Section {
+                            ForEach(section.bills) { bill in
+                                BillRow(
+                                    bill: bill, title: titles[bill.url, default: bill.displayTitle], style: row,
+                                    folder: model.displayPath(of: bill.url.deletingLastPathComponent())
+                                )
+                                .tag(bill.url)
+                                .contextMenu { BillMenu(bill: bill) }
+                                // 系统画在标题上的线会随标题吸顶，和吸顶标题自带的底线叠成深线，所以改画在每组第一行顶上。
+                                .overlay(alignment: .top) {
+                                    if bill.url == section.bills.first?.url, section.id != sections.first?.id,
+                                        selection != bill.url
+                                    {
+                                        Divider()
+                                    }
+                                }
+                            }
+                        } header: {
+                            if let group = section.group {
+                                Text(group.title)
+                                    .font(.title3.bold())
+                                    .foregroundStyle(.primary)
+                                    .padding(.bottom, 6)
+                                    .listRowSeparator(.hidden)
+                            }
                         }
-                        // 第三级及更深的文件夹不在侧栏，只能在这里操作。
-                        .contextMenu { FolderMenu(folder: group.id) }
                     }
-                } else {
-                    rows(group, titles: titles)
                 }
+                // 默认样式在分栏视图里按侧栏处理；inset 和备忘录的列表一样：行左右留白、圆角选中。
+                .listStyle(.inset)
+                // 同一个 List 换内容时沿用旧行高，标题被压扁、行被截断，所以换位置时重建。
+                .id(
+                    ListIdentity(
+                        location: model.sidebarSelection, isSearching: model.isSearching, isEmpty: bills.isEmpty))
+            case .list:
+                Color.clear
+            case .gallery:
+                BillGallery(sections: sections, titles: titles, style: row)
             }
         }
         .overlay {
-            if groups.isEmpty, model.tree != nil {
-                ContentUnavailableView {
-                    Label("No Bills", systemImage: "doc.text")
-                } description: {
-                    Text("This folder is empty.")
-                } actions: {
-                    Button("New Bill") { model.newBill() }
+            if bills.isEmpty, model.tree != nil {
+                if model.isSearching {
+                    ContentUnavailableView.search(text: model.searchText)
+                } else {
+                    ContentUnavailableView {
+                        Label("No Bills", systemImage: "doc.text")
+                    } actions: {
+                        Button("New Bill") { model.newBill() }
+                    }
                 }
             }
         }
+        // 分栏视图把内容列的标题和副标题显示在这一列上方，和备忘录一样。
+        .navigationTitle(locationName)
+        .navigationSubtitle("\(bills.count) bills")
         .safeAreaInset(edge: .bottom) {
             // 树是上一次成功扫描的结果；根目录没了时整个窗口换成「无法打开资料库」，走不到这里。
             if let error = model.scanError {
@@ -183,77 +284,230 @@ struct BillList: View {
         }
         .focusedValue(\.libraryItem, model.shownSelectedBill.map(LibraryItem.bill))
         .toolbar {
-            Menu("View", systemImage: "line.3.horizontal.decrease.circle") {
-                Picker("Sort By", selection: $model.sort) {
-                    Text("Name").tag(BillSort.name)
-                    Text("Amount").tag(BillSort.amount)
-                    Text("Date Created").tag(BillSort.created)
-                    Text("Date Modified").tag(BillSort.modified)
-                    Text("Manual").tag(BillSort.manual)
+            switch viewMode {
+            case .list:
+                ToolbarItem { viewOptions }
+            case .gallery:
+                // 画廊占满内容区时没有编辑区工具栏，新建和分享放在这里，排在右侧，和备忘录一样。
+                ToolbarSpacer(.flexible)
+                ToolbarItemGroup {
+                    viewOptions
+                    Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
                 }
-                .pickerStyle(.inline)
+                ToolbarSpacer(.fixed)
+                ToolbarItem { ShareButton(bill: model.shownSelectedBill) }
             }
-            // ⌘N 已在文件菜单项上，这里再设快捷键会有歧义。
-            Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
         }
     }
 
-    /// - Parameter titles: `Bill.listTitles` 对整个列表的结果，重名要跨分组判断。
-    private func rows(_ group: BillGroup, titles: [URL: String]) -> some View {
-        let sort = model.sort
-        return ForEach(group.bills) { bill in
-            BillRow(bill: bill, title: titles[bill.url, default: bill.displayTitle], sort: sort)
-                .tag(bill.url)
-                .contextMenu { BillMenu(bill: bill) }
+    private var viewOptions: some View {
+        @Bindable var model = model
+        return Menu("View Options", systemImage: "ellipsis") {
+            Picker("View", selection: $viewMode) {
+                Label("View as List", systemImage: "list.bullet").tag(BillViewMode.list)
+                Label("View as Gallery", systemImage: "square.grid.2x2").tag(BillViewMode.gallery)
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            ListSettingsMenus(settings: $model.listSettings)
         }
-        .onMove(
-            perform: sort == .manual
-                ? { source, destination in
-                    var bills = group.bills
-                    bills.move(fromOffsets: source, toOffset: destination)
-                    model.reorder(group.bills, to: bills)
-                } : nil)
+        .menuIndicator(.hidden)
+    }
+
+    private var locationName: String {
+        if model.isSearching { return String(localized: "Search Results") }
+        if let url = model.selectedFolder { return model.folder(at: url)?.name ?? url.lastPathComponent }
+        return String(localized: "All Bills")
+    }
+}
+
+private struct ListIdentity: Hashable {
+    var location: SidebarItem?
+    var isSearching: Bool
+    var isEmpty: Bool
+}
+
+/// `…` 菜单里的排序和分组，作用于当前位置，见 docs/prd.md 3.3。
+struct ListSettingsMenus: View {
+    @Binding var settings: ListSettings
+
+    var body: some View {
+        let sort = settings.effectiveSort
+        Menu("Sort By") {
+            Picker("Sort By", selection: $settings.sort) {
+                Text("Default (Date Edited)").tag(BillSort?.none)
+                Text("Date Edited").tag(BillSort?.some(.modified))
+                Text("Date Created").tag(BillSort?.some(.created))
+                Text("Title").tag(BillSort?.some(.title))
+                Text("Amount").tag(BillSort?.some(.amount))
+            }
+            .pickerStyle(.inline)
+            Divider()
+            Picker("Order", selection: $settings.reversed) {
+                switch sort {
+                case .modified, .created:
+                    Text("Newest First").tag(false)
+                    Text("Oldest First").tag(true)
+                case .title:
+                    Text("Ascending").tag(false)
+                    Text("Descending").tag(true)
+                case .amount:
+                    Text("Largest First").tag(false)
+                    Text("Smallest First").tag(true)
+                }
+            }
+            .pickerStyle(.inline)
+        }
+        Menu("Group By Date") {
+            Picker("Group By Date", selection: $settings.groupsByDate) {
+                Text("Default (On)").tag(Bool?.none)
+                Text("On").tag(Bool?.some(true))
+                Text("Off").tag(Bool?.some(false))
+            }
+            .pickerStyle(.inline)
+        }
+        // 和备忘录一样，按标题或金额排序时不分组。
+        .disabled(!sort.groupsByDate)
+    }
+}
+
+/// 列表行和画廊卡片共用的显示方式。
+struct RowStyle {
+    /// 行上显示这个排序用的日期；按标题或金额排序时显示编辑日期。
+    var sort: BillSort
+    /// 「全部账单」和搜索结果的账单来自不同文件夹，行上标出所在文件夹。
+    var showsFolder: Bool
+
+    func date(of bill: Bill) -> String {
+        let date = sort.date(of: bill)
+        let today = Calendar.current.isDateInToday(date)
+        return date.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+    }
+}
+
+extension DateGroup {
+    var title: String {
+        switch self {
+        case .today: String(localized: "Today")
+        case .yesterday: String(localized: "Yesterday")
+        case .previous7Days: String(localized: "Previous 7 Days")
+        case .previous30Days: String(localized: "Previous 30 Days")
+        case .month(let month): Calendar.current.standaloneMonthSymbols[month - 1]
+        case .year(let year):
+            Calendar.current.date(from: DateComponents(year: year)).map { $0.formatted(.dateTime.year()) }
+                ?? "\(year)"
+        }
     }
 }
 
 struct BillRow: View {
     let bill: Bill
     let title: String
-    let sort: BillSort
+    let style: RowStyle
+    let folder: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
-                    .fontWeight(.semibold)
+                    .font(.headline)
                     .lineLimit(1)
                 Spacer()
                 if let total = bill.total {
                     Text(total.result)
                         .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 6) {
-                if let date {
-                    Text(date)
+                Text(style.date(of: bill))
+                    .layoutPriority(1)
+                Group {
+                    if style.showsFolder {
+                        Label(folder, systemImage: "folder")
+                    } else {
+                        Text(bill.preview)
+                    }
                 }
-                Text(bill.preview)
-                    .lineLimit(1)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            .foregroundStyle(.secondary)
+            .font(.subheadline)
         }
-        .padding(.vertical, 3)
+        // 不指定时系统取 Label 的文字起点，行间线跟着文件夹名缩进，长短不一。
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .padding(.vertical, 7)
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+    }
+}
+
+/// 画廊视图：卡片上是正文开头几行的缩略，下面是标题和日期，和备忘录一样。
+struct BillGallery: View {
+    @Environment(LibraryModel.self) private var model
+    let sections: [BillSection]
+    let titles: [URL: String]
+    let style: RowStyle
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 200, maximum: 260), spacing: 20, alignment: .top)],
+                alignment: .leading, spacing: 24
+            ) {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.bills) { bill in
+                            card(bill)
+                        }
+                    } header: {
+                        if let group = section.group {
+                            Text(group.title)
+                                .font(.title2.bold())
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                        }
+                    }
+                }
+            }
+            .padding()
+        }
+        // 能拿到键盘焦点，菜单栏的移到废纸篓等命令才作用于选中的卡片。
+        .focusable()
+        .focusEffectDisabled()
     }
 
-    private var date: String? {
-        let date: Date
-        switch sort {
-        case .created: date = bill.created
-        case .modified: date = bill.modified
-        case .name, .amount, .manual: return nil
+    private func card(_ bill: Bill) -> some View {
+        let isSelected = model.selectedBill?.path == bill.url.path
+        return VStack(spacing: 4) {
+            Text(bill.text.split(separator: "\n", omittingEmptySubsequences: false).prefix(14).joined(separator: "\n"))
+                .font(.system(size: 9, design: .monospaced))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(12)
+                .aspectRatio(4 / 3, contentMode: .fit)
+                .clipped()
+                .background(.background, in: .rect(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(
+                            isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isSelected ? 3 : 1
+                        )
+                }
+                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+                .padding(.bottom, 4)
+            Text(titles[bill.url, default: bill.displayTitle])
+                .font(.title3)
+                .lineLimit(1)
+            // 和备忘录的画廊一样只有标题和日期，不标所在文件夹。
+            Text(style.date(of: bill))
+                .foregroundStyle(.secondary)
         }
-        let today = Calendar.current.isDateInToday(date)
-        return date.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+        .contentShape(.rect)
+        // 单击立即选中，不等双击判定；双击打开，和备忘录一样。
+        .onTapGesture(count: 2) { model.openInGallery(bill.url) }
+        .simultaneousGesture(TapGesture().onEnded { model.selectedBill = bill.url })
+        .contextMenu { BillMenu(bill: bill) }
     }
 }
 
@@ -295,7 +549,6 @@ struct ItemActions: View {
             Button("Rename…") { model.beginRename(folder) }
         }
         MoveToMenu(model: model, item: item.url)
-        Button("Show in Finder") { model.showInFinder(item.url) }
         Button("Export…") { model.exportItem(item.url) }
         Divider()
         Button("Move to Trash", role: .destructive) { model.trash(item.url) }
@@ -324,10 +577,25 @@ extension FocusedValues {
     @Entry var libraryItem: LibraryItem?
 }
 
-/// 编辑区。有无账单都保留工具栏，没有账单时置灰，和备忘录一样。如果这一列没有工具栏项，
-/// 内容列的「新建账单」按钮会移到窗口右边缘。
+/// 编辑区。有无账单都保留工具栏，没有账单时置灰，和备忘录一样。
+/// 编辑区和画廊共用的分享按钮，没有账单时置灰。
+struct ShareButton: View {
+    let bill: URL?
+
+    var body: some View {
+        if let bill {
+            ShareLink(item: bill)
+        } else {
+            Button("Share", systemImage: "square.and.arrow.up") {}
+                .disabled(true)
+        }
+    }
+}
+
 struct BillDetail: View {
     @Environment(LibraryModel.self) private var model
+    /// 从画廊打开时编辑区占满内容区，左上角有返回画廊的按钮。
+    let isInGallery: Bool
 
     var body: some View {
         let document = model.document
@@ -337,44 +605,34 @@ struct BillDetail: View {
                     // 每个账单使用新的编辑器，撤销历史、滚动位置和压住的提示都不会带到别的账单。
                     .id(ObjectIdentifier(document))
             } else {
-                ContentUnavailableView(
-                    "No Bill Selected", systemImage: "doc.text",
-                    description: Text("Select a bill, or press ⌘N to create one."))
+                Color.clear
             }
         }
-        // 只用于窗口菜单和调度中心；分栏视图会把它从工具栏里去掉。
-        .navigationTitle(document?.displayTitle ?? "Sumfold")
+        // 画廊打开账单时这一列是唯一的详情列，否则工具栏会显示应用名。
+        .navigationTitle("")
         .toolbar {
-            // 分栏视图的系统标题和 .navigation 项不论由哪一列设置，都显示在内容列上方，
-            // 会变成另一个文件夹列表的标题；docs/prd.md 3 要求标题和路径在编辑区上方，
-            // 而这一列的第一个自动放置项正好在那里。
-            ToolbarItem {
-                if let document {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(document.displayTitle)
-                            .font(.headline)
-                        Text(model.displayPath(of: document.url.deletingLastPathComponent()))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .lineLimit(1)
-                    .padding(.horizontal, 8)
+            if isInGallery {
+                ToolbarItem(placement: .navigation) {
+                    Button("Back", systemImage: "chevron.left") { model.galleryDocument = nil }
+                        .help("Back to Gallery")
                 }
             }
-            .sharedBackgroundVisibility(.hidden)
-            ToolbarSpacer(.flexible)
+            // 这一列的第一个自动放置项在编辑区左端，和备忘录的新建按钮一样。
+            // ⌘N 已在文件菜单项上，这里再设快捷键会有歧义。
+            ToolbarItem {
+                Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
+                    .disabled(model.tree == nil)
+            }
+            // 分享和更多跟在新建按钮后面靠左。三栏时搜索栏前面总有一段弹性空白，靠右会被它隔在中间。
+            ToolbarSpacer(.fixed)
             ToolbarItemGroup {
-                if let document {
-                    ShareLink(item: document.url)
-                } else {
-                    Button("Share", systemImage: "square.and.arrow.up") {}
-                        .disabled(true)
-                }
-                Menu("More", systemImage: "ellipsis.circle") {
+                ShareButton(bill: document?.url)
+                Menu("More", systemImage: "ellipsis") {
                     if let document {
                         BillEditorMenu(document: document)
                     }
                 }
+                .menuIndicator(.hidden)
                 .disabled(document == nil)
             }
         }
@@ -386,7 +644,6 @@ struct BillEditorMenu: View {
     let document: BillDocument
 
     var body: some View {
-        Button("Show in Finder") { model.showInFinder(document.url) }
         if let total = document.evaluation.total {
             Button("Copy Total \(total.result)") { model.copy(total.result) }
         } else {

@@ -48,19 +48,6 @@ struct BillDocumentTests {
         }
     }
 
-    @Test func symbolPositionChangeReevaluates() async throws {
-        try await withTemporaryDirectory { root in
-            let url = root.appending(path: "a.sumfold")
-            try write("# a\n¥4800", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn, symbolPosition: .after)
-            #expect(document.evaluation.total?.result == "4,800.00 ¥")
-
-            document.symbolPosition = .before
-
-            #expect(document.evaluation.total?.result == "¥4,800.00")
-        }
-    }
-
     @Test func saveWritesOnlyEdits() async throws {
         try await withTemporaryDirectory { root in
             // 首行就是文件名，保存后不会改名。

@@ -24,10 +24,6 @@ public final class BillDocument {
         didSet { evaluation = evaluate(text) }
     }
 
-    public var symbolPosition: CurrencySymbolPosition {
-        didSet { evaluation = evaluate(text) }
-    }
-
     /// 保存后文件名随首行标题更新时调用，参数是改名前后的 URL。资料库模型据此更新选中项，
     /// 否则下一次扫描找不到旧路径，会关掉这个文档。
     @ObservationIgnored public var onRename: ((_ old: URL, _ new: URL) -> Void)?
@@ -39,21 +35,18 @@ public final class BillDocument {
     /// shortcut: 只记最近一次改名，菜单打开期间连续改名两次时更早的路径认不出来；出现这种情况再改成记全部旧路径。
     private var renamedFrom: URL?
 
-    public init(
-        url: URL, precision: Int, rates: ExchangeRates, symbolPosition: CurrencySymbolPosition = .before
-    ) throws {
+    public init(url: URL, precision: Int, rates: ExchangeRates) throws {
         self.url = url
         self.precision = precision
         self.rates = rates
-        self.symbolPosition = symbolPosition
         let text = try Library.read(url)
         self.text = text
         savedText = text
-        evaluation = Calculator.evaluate(text, precision: precision, rates: rates, symbolPosition: symbolPosition)
+        evaluation = Calculator.evaluate(text, precision: precision, rates: rates)
     }
 
     private func evaluate(_ text: String) -> Evaluation {
-        Calculator.evaluate(text, precision: precision, rates: rates, symbolPosition: symbolPosition)
+        Calculator.evaluate(text, precision: precision, rates: rates)
     }
 
     public var hasUnsavedEdits: Bool { text != savedText }

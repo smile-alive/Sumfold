@@ -58,8 +58,7 @@ extension Library {
     }
 
     /// 让文件名随首行标题更新，把账单改名为 `<标题>.sumfold`，同一文件夹里重名时依次加 ` 2`、` 3`。
-    /// 自己当前占用的名字算空闲，所以算出来就是当前名字时什么都不做。改名后把所在文件夹 `.sumfold-order`
-    /// 里的旧文件名换成新的，手动排序不变。
+    /// 自己当前占用的名字算空闲，所以算出来就是当前名字时什么都不做。
     ///
     /// - Parameter title: 账单标题，即引擎从首行取出的标题。清洗规则见 `fileName(fromTitle:)`。
     /// - Returns: 改名后的 URL；标题清洗后为空或不用改名时就是 `url`。
@@ -72,15 +71,7 @@ extension Library {
             guard candidate.lastPathComponent != url.lastPathComponent else { return }
             try FileManager.default.moveItem(at: url, to: candidate)
         }
-        guard renamed.lastPathComponent != url.lastPathComponent else { return url }
-        var order = manualOrder(in: folder)
-        if let index = order.firstIndex(of: url.lastPathComponent) {
-            order[index] = renamed.lastPathComponent
-            // 文件已经改好名，顺序文件写不进去只会让这张账单在手动排序里排到最后；这时抛错，调用方会以为
-            // 文件还在旧路径上，下一次保存就写不到它了。
-            try? saveManualOrder(order, in: folder)
-        }
-        return renamed
+        return renamed.lastPathComponent == url.lastPathComponent ? url : renamed
     }
 
     /// 将标题转换为不含扩展名的文件名。把 `/` 和 `:` 换成 `-`，去掉首尾空白和开头的 `.` 以免被资料库当作隐藏文件跳过，
@@ -119,10 +110,10 @@ extension Library {
     }
 
     /// 判断侧栏选中 `selected` 时，`folder` 里的账单是否出现在账单列表里。选中「全部账单」即 `selected` 为 nil 时都出现，
-    /// 选中文件夹时出现它自己和子孙文件夹里的账单。
+    /// 选中文件夹时只出现直接放在它里面的账单，和备忘录一样，见 docs/prd.md 第 3 节。
     public static func listShowsBills(in folder: URL, whenSelected selected: URL?) -> Bool {
         guard let selected else { return true }
-        return folder.path == selected.path || folder.path.hasPrefix(selected.path + "/")
+        return folder.standardizedFileURL.path == selected.standardizedFileURL.path
     }
 
     public static func isCurrentFolder(_ folder: URL, of item: URL) -> Bool {

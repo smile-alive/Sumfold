@@ -40,19 +40,12 @@ struct UnsavedSwitch {
     var message: String
 }
 
-nonisolated struct LibrarySnapshot: Sendable {
-    var tree: Folder
-    var totals: [URL: FolderTotal]
-    /// 文件夹 `path` 到 `.sumfold-order` 内容的映射，只包含存在这个文件的文件夹。
-    var manualOrders: [String: [String]]
-}
-
-struct BillGroup: Identifiable {
-    var id: URL
-    /// nil 表示选中文件夹自己的账单，不显示组标题。
-    var name: String?
-    var total: FolderTotal?
+/// 内容列的一段。不按日期分组时只有一段，`group` 为 nil，不显示段标题。
+struct BillSection: Identifiable {
+    var group: DateGroup?
     var bills: [Bill]
+
+    var id: String { group.map { "\($0)" } ?? "all" }
 }
 
 @Observable
@@ -61,25 +54,37 @@ final class LibraryModel {
     private static let precisionKey = "Precision"
     static let defaultPrecision = 2
     static let precisionRange = 0...10
-    private static let symbolPositionKey = "CurrencySymbolPosition"
     private static let currencyKey = "DisplayCurrency"
-    private static let sortKey = "BillSort"
+    private static let listSettingsKey = "ListSettings"
     // 文件夹的键是相对资料库根目录的路径；文件名不能含「/」，所以单独一个「/」不会和任何文件夹冲突。
-    private static let allBillsSortKey = "/"
+    private static let allBillsKey = "/"
     private static let bundleID = Bundle.main.bundleIdentifier ?? "app.sumfold.Sumfold"
     // 只为下一次检查是否到期而醒来，真正的刷新间隔由 RatesStatus.shouldRefresh 决定。
     private static let ratesCheckInterval = Duration.seconds(60)
 
     private(set) var root: URL?
     private(set) var tree: Folder?
-    private(set) var folderTotals: [URL: FolderTotal] = [:]
-    private(set) var manualOrders: [String: [String]] = [:]
-    /// 相对路径到 `BillSort.rawValue` 的映射，镜像偏好里的 `BillSort`。在应用内改名或移动文件夹时键跟着改；
-    /// 在 Finder 里改名或移动的文件夹查不到，回到默认排序（docs/prd.md 3.3）。
-    private var sorts: [String: String]
+    /// 相对路径到这个位置 `…` 菜单设置的映射，镜像偏好里的 `ListSettings`。在应用内改名或移动文件夹时键跟着改；
+    /// 在 Finder 里改名或移动的文件夹查不到，回到默认（docs/prd.md 3.3）。
+    private var allListSettings: [String: ListSettings] {
+        didSet {
+            UserDefaults.standard.set(try? JSONEncoder().encode(allListSettings), forKey: Self.listSettingsKey)
+        }
+    }
     private(set) var scanError: String?
 
-    var sidebarSelection: SidebarItem? = .allBills
+    var sidebarSelection: SidebarItem? = .allBills {
+        didSet { galleryDocument = nil }
+    }
+    /// 非空时内容列显示全部账单里的搜索结果，见 docs/prd.md 3.3。
+    var searchText = "" {
+        didSet { if !searchText.isEmpty { galleryDocument = nil } }
+    }
+    /// 画廊视图里打开的账单。它是当前文档时编辑区占满内容区，回到画廊或切换位置后清掉，和备忘录一样。
+    /// 记文档而不是路径，改标题让文件改名时编辑区不会被关掉。
+    var galleryDocument: ObjectIdentifier?
+    /// 菜单栏的「搜索」命令设为 true，主窗口把焦点移到搜索栏后改回 false。
+    var isSearchFocusRequested = false
     var selectedBill: URL? {
         didSet { openSelectedBill() }
     }
@@ -92,23 +97,14 @@ final class LibraryModel {
     var errorMessage: String?
     var unsavedSwitch: UnsavedSwitch?
 
+    /// 只用于金额排序，排序在读取列表时现算，所以改了不用重新扫描。
     var currency: String {
-        didSet {
-            UserDefaults.standard.set(currency, forKey: Self.currencyKey)
-            Task { await rescan() }
-        }
+        didSet { UserDefaults.standard.set(currency, forKey: Self.currencyKey) }
     }
     var precision: Int {
         didSet {
             UserDefaults.standard.set(precision, forKey: Self.precisionKey)
             document?.precision = precision
-            Task { await rescan() }
-        }
-    }
-    var symbolPosition: CurrencySymbolPosition {
-        didSet {
-            UserDefaults.standard.set(symbolPosition.rawValue, forKey: Self.symbolPositionKey)
-            document?.symbolPosition = symbolPosition
             Task { await rescan() }
         }
     }
@@ -135,10 +131,11 @@ final class LibraryModel {
             defaults.object(forKey: Self.precisionKey) == nil
             ? Self.defaultPrecision : defaults.integer(forKey: Self.precisionKey)
         precision = min(max(saved, Self.precisionRange.lowerBound), Self.precisionRange.upperBound)
-        symbolPosition =
-            defaults.string(forKey: Self.symbolPositionKey).flatMap(CurrencySymbolPosition.init(rawValue:)) ?? .before
         currency = defaults.string(forKey: Self.currencyKey) ?? Locale.current.currency?.identifier ?? "USD"
-        sorts = defaults.dictionary(forKey: Self.sortKey) as? [String: String] ?? [:]
+        allListSettings =
+            defaults.data(forKey: Self.listSettingsKey).flatMap {
+                try? JSONDecoder().decode([String: ListSettings].self, from: $0)
+            } ?? [:]
         ratesStatus = RatesStatus(snapshot: RatesCache.load(from: ratesCacheDirectory))
         do {
             apiKey = try keyStore.read()
@@ -169,10 +166,9 @@ final class LibraryModel {
     private func open(_ url: URL) -> String? {
         root = url
         tree = nil
-        folderTotals = [:]
-        manualOrders = [:]
         scanError = nil
         sidebarSelection = .allBills
+        searchText = ""
         selectedBill = nil
         watchTask?.cancel()
         // 先开始监听再首次扫描，扫描期间发生的变化会再触发一次扫描。
@@ -198,20 +194,17 @@ final class LibraryModel {
         guard let root else { return }
         scanGeneration += 1
         let generation = scanGeneration
-        let result: Result<LibrarySnapshot, any Error>
+        let result: Result<Folder, any Error>
         do {
             result = .success(
-                try await Self.load(
-                    root, currency: currency, precision: precision, symbolPosition: symbolPosition, rates: rates))
+                try await Self.load(root, precision: precision, rates: rates))
         } catch {
             result = .failure(error)
         }
         guard generation == scanGeneration, root == self.root else { return }
         switch result {
-        case .success(let snapshot):
-            tree = snapshot.tree
-            folderTotals = snapshot.totals
-            manualOrders = snapshot.manualOrders
+        case .success(let scanned):
+            tree = scanned
             scanError = nil
             pruneSelection()
         case .failure(let error):
@@ -219,8 +212,6 @@ final class LibraryModel {
             // 根目录没了还显示旧树，编辑会一直静默写不进去；清掉树，界面显示「无法打开资料库」。
             if !FileManager.default.fileExists(atPath: root.path) {
                 tree = nil
-                folderTotals = [:]
-                manualOrders = [:]
                 selectedBill = nil
             }
         }
@@ -235,20 +226,9 @@ final class LibraryModel {
 
     @concurrent
     private nonisolated static func load(
-        _ root: URL, currency: String, precision: Int, symbolPosition: CurrencySymbolPosition, rates: ExchangeRates
-    ) async throws -> LibrarySnapshot {
-        let tree = try Library.scan(root, precision: precision, rates: rates, symbolPosition: symbolPosition)
-        var totals: [URL: FolderTotal] = [:]
-        var orders: [String: [String]] = [:]
-        func collect(_ folder: Folder) {
-            totals[folder.url] = folder.total(
-                in: currency, rates: rates, precision: precision, symbolPosition: symbolPosition)
-            let order = Library.manualOrder(in: folder.url)
-            if !order.isEmpty { orders[folder.url.path] = order }
-            for child in folder.folders { collect(child) }
-        }
-        collect(tree)
-        return LibrarySnapshot(tree: tree, totals: totals, manualOrders: orders)
+        _ root: URL, precision: Int, rates: ExchangeRates
+    ) async throws -> Folder {
+        try Library.scan(root, precision: precision, rates: rates)
     }
 
     /// 把选中项指向扫描得到的 URL，项目已不存在则清空。按路径比较，因为文件操作构造的 URL
@@ -290,10 +270,11 @@ final class LibraryModel {
         document = nil
         // 释放后的地址会被新文档复用，不清掉的话点开别的账单也会抢走焦点。
         newBillDocument = nil
+        galleryDocument = nil
         guard let selectedBill else { return }
         do {
             let document = try BillDocument(
-                url: selectedBill, precision: precision, rates: rates, symbolPosition: symbolPosition)
+                url: selectedBill, precision: precision, rates: rates)
             document.onRename = { [weak self] old, new in self?.billDidRename(from: old, to: new) }
             self.document = document
         } catch {
@@ -397,44 +378,37 @@ final class LibraryModel {
         allFolders.first { $0.url.path == url.path }
     }
 
-    var billGroups: [BillGroup] {
+    var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// 内容列当前位置的账单，未排序：搜索时是全部账单里的匹配项，选中文件夹时是直接放在里面的账单。
+    private var listedBills: [Bill] {
         guard let tree else { return [] }
-        var groups: [BillGroup] = []
-        if case .folder(let url) = sidebarSelection, let folder = folder(at: url) {
-            if !folder.bills.isEmpty {
-                groups.append(BillGroup(id: folder.url, bills: folder.bills))
-            }
-            for child in folder.folders {
-                groups.append(
-                    BillGroup(
-                        id: child.url, name: child.name, total: folderTotals[child.url],
-                        bills: Self.bills(under: child)))
-            }
-        } else {
-            let bills = Self.bills(under: tree)
-            if !bills.isEmpty { groups.append(BillGroup(id: tree.url, bills: bills)) }
-        }
-        // 名称排序比行上显示的文字，重名要跨分组判断，所以对整个列表算一次，和 BillList 显示的一致。
-        let titles = Bill.listTitles(groups.flatMap(\.bills))
-        let sort = sort
-        return groups.map { group in
-            var group = group
-            group.bills = sort.sorted(
-                group.bills, currency: currency, rates: rates, manualOrders: manualOrders, titles: titles)
-            return group
-        }
+        if isSearching { return Self.bills(under: tree).filter { $0.matches(searchText) } }
+        if case .folder(let url) = sidebarSelection { return folder(at: url)?.bills ?? [] }
+        return Self.bills(under: tree)
     }
 
-    var sort: BillSort {
-        get { sorts[sortKey].flatMap(BillSort.init(rawValue:)) ?? .name }
-        set {
-            sorts[sortKey] = newValue.rawValue
-            UserDefaults.standard.set(sorts, forKey: Self.sortKey)
-        }
+    /// 内容列显示的账单，按当前位置的设置排序并按日期分组，见 docs/prd.md 3.3。
+    var billSections: [BillSection] {
+        let settings = listSettings
+        let sort = settings.effectiveSort
+        let bills = listedBills
+        let sorted = sort.sorted(
+            bills, reversed: settings.reversed, currency: currency, rates: rates, titles: Bill.listTitles(bills))
+        guard !sorted.isEmpty else { return [] }
+        guard settings.effectiveGroupsByDate else { return [BillSection(bills: sorted)] }
+        return DateGroup.grouping(sorted, by: sort, now: .now, calendar: .current)
+            .map { BillSection(group: $0.group, bills: $0.bills) }
     }
 
-    private var sortKey: String {
-        guard case .folder(let url) = sidebarSelection, let root else { return Self.allBillsSortKey }
+    /// 当前位置 `…` 菜单的设置。搜索结果用「全部账单」的设置。
+    var listSettings: ListSettings {
+        get { allListSettings[listSettingsKey] ?? ListSettings() }
+        set { allListSettings[listSettingsKey] = newValue.isDefault ? nil : newValue }
+    }
+
+    private var listSettingsKey: String {
+        guard !isSearching, case .folder(let url) = sidebarSelection, let root else { return Self.allBillsKey }
         return Self.relativePath(of: url, in: root)
     }
 
@@ -443,37 +417,12 @@ final class LibraryModel {
             .joined(separator: "/")
     }
 
-    func reorder(_ old: [Bill], to bills: [Bill]) {
-        // 打开的账单跟着标题改名后、重新扫描完成前，分组里还是改名前的文件名；照写会冲掉改名时写进顺序文件的新名字。
-        func current(_ bills: [Bill]) -> [Bill] {
-            bills.map { bill in
-                var bill = bill
-                if let url = document?.currentURL(of: bill.url) { bill.url = url }
-                return bill
-            }
-        }
-        let changed = Library.manualOrderChanges(from: current(old), to: current(bills))
-        guard !changed.isEmpty else { return }
-        // 在途的扫描读的是拖动前的顺序文件，套用它列表会跳回去。
-        scanGeneration += 1
-        // 先改内存里的顺序，列表不用等重新扫描完才动，松手时不会先跳回原位。
-        manualOrders.merge(changed) { $1 }
-        do {
-            for (folder, order) in changed {
-                try Library.saveManualOrder(order, in: URL(filePath: folder, directoryHint: .isDirectory))
-            }
-        } catch {
-            errorMessage = Self.message(for: error)
-        }
-        // 写失败时重新扫描会把内存里的顺序换回磁盘上的。
-        Task { await rescan() }
-    }
-
     func displayPath(of folder: URL) -> String {
         guard let root else { return folder.lastPathComponent }
         let components = folder.standardizedFileURL.pathComponents.dropFirst(
             root.standardizedFileURL.pathComponents.count)
-        return components.isEmpty ? root.lastPathComponent : components.joined(separator: " / ")
+        // 根目录在 iCloud 容器里叫 Documents，对用户显示成应用名，见 docs/prd.md 3.5。
+        return components.isEmpty ? "Sumfold" : components.joined(separator: " / ")
     }
 
     private static func bills(under folder: Folder) -> [Bill] {
@@ -498,19 +447,30 @@ final class LibraryModel {
         perform {
             selectedBill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
             newBillDocument = document.map(ObjectIdentifier.init)
-            // 新账单在当前列表里看得到时不切换侧栏，例如放在深层文件夹分组里。
-            if !isShown(folder) { sidebarSelection = .folder(folder) }
+            // 新账单是空的，搜不到；退出搜索，在它所在的文件夹里显示。
+            searchText = ""
+            // 新账单在当前列表里看得到时不切换侧栏，例如选着「全部账单」。
+            if !Library.listShowsBills(in: folder, whenSelected: selectedFolder) { sidebarSelection = .folder(folder) }
+            // 画廊视图里新建的账单直接打开，否则没有地方打字。
+            galleryDocument = newBillDocument
         }
     }
 
-    private func isShown(_ folder: URL) -> Bool {
-        Library.listShowsBills(in: folder, whenSelected: selectedFolder)
+    /// 画廊视图里双击卡片：选中并占满内容区打开。
+    func openInGallery(_ bill: URL) {
+        selectedBill = bill
+        // 当前账单存不了盘时不会切换，留在画廊里显示提示。
+        guard let document, document.url.path == bill.path else { return }
+        galleryDocument = ObjectIdentifier(document)
     }
 
-    /// 出现在当前列表里的选中账单。切换侧栏不会清掉选中账单，它可能已经不在当前列表里，
+    /// 出现在当前列表里的选中账单。切换侧栏或搜索不会清掉选中账单，它可能已经不在当前列表里，
     /// 这时新建账单不该放到它旁边，⌘⌫ 也不该把看不到的它移到废纸篓。
     var shownSelectedBill: URL? {
-        selectedBill.flatMap { isShown($0.deletingLastPathComponent()) ? $0 : nil }
+        guard let selectedBill else { return nil }
+        if isSearching { return listedBills.contains { $0.url.path == selectedBill.path } ? selectedBill : nil }
+        return Library.listShowsBills(in: selectedBill.deletingLastPathComponent(), whenSelected: selectedFolder)
+            ? selectedBill : nil
     }
 
     func newFolder(in folder: URL? = nil) {
@@ -534,10 +494,6 @@ final class LibraryModel {
 
     func trash(_ url: URL) {
         perform(on: url) { _ = try Library.trash($0) }
-    }
-
-    func showInFinder(_ url: URL) {
-        NSWorkspace.shared.activateFileViewerSelecting([document?.currentURL(of: url) ?? url])
     }
 
     func importItems() {
@@ -611,12 +567,9 @@ final class LibraryModel {
         if let selected = selectedBill, let url = moved(selected) { selectedBill = url }
         if case .folder(let folder) = sidebarSelection, let url = moved(folder) { sidebarSelection = .folder(url) }
         if let root {
-            let relocated = BillSort.relocatingKeys(
-                sorts, from: Self.relativePath(of: old, in: root), to: Self.relativePath(of: new, in: root))
-            if relocated != sorts {
-                sorts = relocated
-                UserDefaults.standard.set(sorts, forKey: Self.sortKey)
-            }
+            let relocated = Library.relocatingKeys(
+                allListSettings, from: Self.relativePath(of: old, in: root), to: Self.relativePath(of: new, in: root))
+            if relocated != allListSettings { allListSettings = relocated }
         }
     }
 

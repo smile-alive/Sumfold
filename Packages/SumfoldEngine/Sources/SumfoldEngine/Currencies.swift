@@ -1,12 +1,12 @@
 import Foundation
 
-/// 币种的全部数据：认得出哪些写法，显示成什么样，保留几位小数。规则见 docs/rules.md 2.2。
-/// 识别和显示共用 `symbols`，加一个符号两边同时生效。全角 `￥` 在扫描前已换成 `¥`，不在这里。
+/// 币种的全部数据：认得出哪些写法，保留几位小数。结果只显示代码。规则见 docs/rules.md 2.2。
+/// 全角 `￥` 在扫描前已换成 `¥`，不在这里。
 enum Currencies {
     /// 全部 ISO 4217 大写代码，加上 Open Exchange Rates 汇率表里不在 ISO 4217 中的几个代码，让 `1 BTC in USD` 也能计算。
     static let codes = Locale.Currency.isoCurrencies.map(\.identifier) + ["BTC", "GGP", "IMP", "JEP"]
 
-    /// 货币符号，既用来识别，也用来显示。不在这里的代码显示成 `100.00 AED`，日元另见 `CurrencyFormat`。
+    /// 输入里认得的货币符号。
     static let symbols: [String: String] = [
         "USD": "$", "EUR": "€", "CNY": "¥", "GBP": "£", "KRW": "₩", "INR": "₹", "RUB": "₽", "THB": "฿",
         "HKD": "HK$", "TWD": "NT$", "AUD": "A$", "CAD": "C$", "SGD": "S$",

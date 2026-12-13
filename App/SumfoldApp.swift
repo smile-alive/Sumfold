@@ -25,6 +25,15 @@ struct SumfoldApp: App {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(library.document == nil)
             }
+            // ⌘F 留给编辑区的查找栏，搜索全部账单用备忘录的 ⌥⌘F。
+            CommandGroup(after: .textEditing) {
+                Button("Search") {
+                    appDelegate.showMainWindow()
+                    library.isSearchFocusRequested = true
+                }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(library.tree == nil)
+            }
             TextEditingCommands()
             SidebarCommands()
         }
@@ -69,10 +78,6 @@ private struct LibraryCommands: Commands {
                 Button("Move To") {}
                     .disabled(true)
             }
-            Button("Show in Finder") {
-                if let item { library.showInFinder(item.url) }
-            }
-            .disabled(item == nil)
             Divider()
             Button("Import…") {
                 showMainWindow()

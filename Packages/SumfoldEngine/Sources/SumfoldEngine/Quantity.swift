@@ -99,38 +99,16 @@ extension Decimal {
     }
 }
 
-/// 货币符号写在数字前面还是后面，是一项设置。rawValue 存进偏好。
-public enum CurrencySymbolPosition: String, Sendable, Hashable {
-    case before, after
-}
-
-enum CurrencyFormat {
-    /// `number` 是不带符号的数字。负号总在最前面：`-$8.00`、`-8.00 $`。
-    static func format(_ number: String, negative: Bool, code: String, position: CurrencySymbolPosition) -> String {
-        let sign = negative ? "-" : ""
-        // 日元的「日元」和没有符号的代码都写在后面，不随设置变。
-        if code == "JPY" { return sign + number + "日元" }
-        guard let symbol = Currencies.symbols[code] else { return sign + number + " " + code }
-        return position == .before ? sign + symbol + number : sign + number + " " + symbol
-    }
-}
-
 extension Quantity {
-    func formatted(precision: Int, symbolPosition: CurrencySymbolPosition) -> String {
+    func formatted(precision: Int) -> String {
         switch unit {
-        case nil: Self.format(value, digits: precision, minimumDigits: nil)
-        case .percent: Self.format(value, digits: precision, minimumDigits: nil) + "%"
+        case nil: return Self.format(value, digits: precision, minimumDigits: nil)
+        case .percent: return Self.format(value, digits: precision, minimumDigits: nil) + "%"
+        // 结果一律写 ISO 4217 代码：`$`、`¥` 这类符号由多种货币共用，代码不会认错。
         case .currency(let code):
-            Self.formatCurrency(value, code: code, position: symbolPosition)
+            let digits = Currencies.digits(code)
+            return Self.format(value, digits: digits.maximum, minimumDigits: digits.minimum) + " " + code
         }
-    }
-
-    private static func formatCurrency(_ value: Decimal, code: String, position: CurrencySymbolPosition) -> String {
-        let digits = Currencies.digits(code)
-        let text = format(value, digits: digits.maximum, minimumDigits: digits.minimum)
-        let negative = text.hasPrefix("-")
-        return CurrencyFormat.format(
-            negative ? String(text.dropFirst()) : text, negative: negative, code: code, position: position)
     }
 
     /// 在 `digits` 位四舍五入，中点远离 0，整数部分每三位加 `,`。`minimumDigits` 为 nil 时整数不带小数，其他数补足到
