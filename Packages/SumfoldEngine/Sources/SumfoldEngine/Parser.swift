@@ -1,20 +1,16 @@
-/// 边解析边求值的 Pratt 解析器。一行必须正好是一个算式，两个值相邻、缺操作数、括号不成对或 `in` 左边没有值时都抛错，不猜测用户意图。
-/// 运算顺序按数学惯例，`^` 从右往左结合且比正负号先算，例如 `-2^2` 等于 -4，`2^3^2` 等于 512。
+/// Pratt 解析器在解析时求值，每行必须恰好包含一个完整表达式。
 struct Parser {
     private let tokens: [Token]
     private let arithmetic: Arithmetic
     private var position = 0
     private var depth = 0
 
-    /// `in` 最松，换算它左边的整个表达式。
+    /// `in` 优先级最低，换算左侧整个表达式。
     private static let convertPower = 1
-    /// 正负号低于 `^`、高于乘除：`-2^2` 是 -(2^2)，`-2 * 3` 是 (-2) * 3。
+    /// 正负号的优先级低于乘方，高于乘除。
     private static let signPower = Operator.multiply.bindingPower
-    /// `%` 附着在紧挨着的值上。
     private static let percentPower = Operator.power.bindingPower + 1
-    /// 每个 `(`、正负号和运算符的右边多嵌套一层 `expression`，顶层不算。不设上限的话，粘贴一行连字符或括号会栈溢出，
-    /// 后台任务只有 512 KB 栈；debug 构建下 `1+1*(` 每层三次递归，嵌套约 50 层就会溢出，所以运算符的右边也要计层。
-    /// 手写的表达式不会嵌套这么深。
+    /// 限制递归深度，防止粘贴长算式时后台线程栈溢出。括号、正负号和右操作数都占一层。
     private static let maximumDepth = 64
 
     init(tokens: [Token], arithmetic: Arithmetic) {
@@ -31,7 +27,7 @@ struct Parser {
     private mutating func expression(_ minimumPower: Int) throws -> Quantity {
         depth += 1
         defer { depth -= 1 }
-        // 顶层的 `expression` 是第 1 层，不计入上限。
+        // 顶层调用不计入嵌套深度。
         guard depth <= Self.maximumDepth + 1 else { throw EvaluationError() }
         var lhs = try prefix()
         while position < tokens.count {
@@ -40,7 +36,7 @@ struct Parser {
                 let power = op.bindingPower
                 guard power > minimumPower else { return lhs }
                 position += 1
-                // `^` 右结合，右边用低一级的优先级，让后面的 `^` 归右边。
+                // 降低右侧的优先级门槛，让连续乘方从右结合。
                 let rhs = try expression(op == .power ? power - 1 : power)
                 lhs = try arithmetic.apply(op, lhs, rhs)
             case .percent:
@@ -72,7 +68,6 @@ struct Parser {
             position += 1
             return inner
         case .op(let op) where op == .add || op == .subtract:
-            // 行首、运算符后和 `(` 后的 `+`、`-` 是正负号，不看空白：`10 -5` 是减法，`- 5` 是 -5。
             position += 1
             let operand = try expression(Self.signPower)
             return op == .subtract ? Quantity(value: -operand.value, unit: operand.unit) : operand

@@ -24,7 +24,7 @@ let package = Package(
             name: "SumfoldLibraryTests",
             dependencies: ["SumfoldLibrary", "SumfoldEngine"]
         ),
-        // docs/prd.md 5.12 的耗时预算，只有 release 构建下才有意义，用 `make bench` 运行。
+        // 用 `make bench` 在 Release 构建下验证耗时预算。
         .testTarget(
             name: "SumfoldEngineBenchmarks",
             dependencies: ["SumfoldEngine", "SumfoldLibrary"]

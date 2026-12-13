@@ -1,6 +1,6 @@
 import Foundation
 
-/// Open Exchange Rates 格式的汇率快照。`rates[code]` 是一单位基准货币能换多少该币种，直接解码供应商的 JSON。
+/// `rates[code]` 表示一单位基准货币可兑换的目标货币数量。
 public struct ExchangeRates: Sendable, Hashable, Decodable {
     public var timestamp: Date
     public var rates: [String: Decimal]
@@ -20,17 +20,15 @@ public struct ExchangeRates: Sendable, Hashable, Decodable {
         rates = try container.decode([String: Decimal].self, forKey: .rates)
     }
 
-    /// 按 `amount / rates[from] × rates[to]` 经基准货币换算。公式和哪种货币是基准无关，所以不存基准。公开给 app，把各账单的值
-    /// 换成显示币种后加成文件夹合计。
-    ///
-    /// - Parameters:
-    ///   - from: ISO 4217 代码，`FileTotal.Kind.currency` 的形式。
-    /// - Returns: 任一币种没有汇率，或结果超出 `Decimal` 范围时为 nil。
+    /// 跨币种换算缺少汇率或结果溢出时返回 nil。
+    /// 先乘后除，避免中间舍入让恰好半分的金额少进一分。
     public func convert(_ amount: Decimal, from: String, to: String) -> Decimal? {
         guard from != to else { return amount }
         guard let fromRate = rates[from], let toRate = rates[to], !fromRate.isZero else { return nil }
-        // 溢出得到 NaN，后面的步骤如 `NSDecimalNumber` 的整数转换可能把它变成一个数。
-        let value = amount.divided(by: fromRate).multiplied(by: toRate)
+        // 中间乘积可能溢出，即使最终结果仍在范围内。此时先除，接受中间舍入误差。
+        let product = amount.multiplied(by: toRate)
+        let value =
+            product.isFinite ? product.divided(by: fromRate) : amount.divided(by: fromRate).multiplied(by: toRate)
         return value.isFinite ? value : nil
     }
 }

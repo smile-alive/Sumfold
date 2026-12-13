@@ -69,7 +69,7 @@ struct FileOperationTests {
 
     // MARK: 文件名跟着首行标题走
 
-    // URL 里有特殊含义的字符也要原样进文件名，否则文档会指到错的路径。
+    // 文件名中的 URL 特殊字符必须原样保留。
     @Test(arguments: ["房租 12 月", "#房租", "## x", "a?b", "100%", "a%20b"])
     func renameToTitleUsesTheTitleAsTheFileName(title: String) async throws {
         try await withTemporaryDirectory { root in
@@ -149,18 +149,6 @@ struct FileOperationTests {
         }
     }
 
-    @Test func renameToTitleUpdatesTheManualOrder() async throws {
-        try await withTemporaryDirectory { root in
-            let bill = try newBill(in: root)
-            try Library.save("", to: root.appending(path: "b.sumfold"))
-            try Library.saveManualOrder(["b.sumfold", "Untitled.sumfold"], in: root)
-
-            let renamed = try Library.renameToTitle(bill, title: "房租")
-
-            #expect(Library.manualOrder(in: root) == ["b.sumfold", renamed.lastPathComponent])
-        }
-    }
-
     // MARK: 路径重映射和移动
 
     @Test func relocatedPathFollowsAMovedItemAndItsDescendants() {
@@ -186,12 +174,13 @@ struct FileOperationTests {
         }
     }
 
-    @Test func theListShowsBillsOfTheSelectedFolderAndItsDescendants() {
+    @Test func theListShowsOnlyTheBillsDirectlyInTheSelectedFolder() {
         let selected = URL(filePath: "/r/a", directoryHint: .isDirectory)
 
         #expect(Library.listShowsBills(in: URL(filePath: "/r/x"), whenSelected: nil))
         #expect(Library.listShowsBills(in: URL(filePath: "/r/a"), whenSelected: selected))
-        #expect(Library.listShowsBills(in: URL(filePath: "/r/a/b/c"), whenSelected: selected))
+        #expect(Library.listShowsBills(in: URL(filePath: "/r/a/", directoryHint: .isDirectory), whenSelected: selected))
+        #expect(!Library.listShowsBills(in: URL(filePath: "/r/a/b/c"), whenSelected: selected))
         #expect(!Library.listShowsBills(in: URL(filePath: "/r/ab"), whenSelected: selected))
         #expect(!Library.listShowsBills(in: URL(filePath: "/r"), whenSelected: selected))
     }
@@ -206,21 +195,6 @@ struct FileOperationTests {
         #expect(!Library.isCurrentFolder(root, of: bill))
         #expect(!Library.isCurrentFolder(folder, of: bill))
         #expect(!Library.isCurrentFolder(root.appending(path: "ab"), of: root.appending(path: "a/x.sumfold")))
-    }
-
-    @Test func movingOrRenamingAFolderKeepsItsManualOrder() async throws {
-        try await withTemporaryDirectory { root in
-            let folder = root.appending(path: "x")
-            try write("", to: folder.appending(path: "a.sumfold"))
-            try write("", to: folder.appending(path: "b.sumfold"))
-            try Library.saveManualOrder(["b.sumfold", "a.sumfold"], in: folder)
-            let target = try newFolder(in: root)
-
-            let moved = try Library.move(folder, into: target)
-            let renamed = try Library.rename(moved, to: "y")
-
-            #expect(Library.manualOrder(in: renamed) == ["b.sumfold", "a.sumfold"])
-        }
     }
 
     // MARK: 读取

@@ -61,14 +61,13 @@ struct IssueTests {
     @Test func issueLineHasNoResultAnywhere() {
         let evaluation = Calculator.evaluate("$5\n10 / 0\nsum\n\n$7\nx = 10 / 0\nx * 2").lines
 
-        #expect(evaluation.map(\.result) == ["$5.00", nil, nil, nil, "$7.00", nil, nil])
+        #expect(evaluation.map(\.result) == ["5.00 USD", nil, nil, nil, "7.00 USD", nil, nil])
         #expect(
             evaluation.map(\.issue) == [
                 nil, .cannotCalculate, .cannotCalculate, nil, nil, .cannotCalculate, .cannotCalculate,
             ])
         let total = Calculator.evaluate("$5\n10 / 0")
-        #expect(total.total == nil)
-        #expect(total.totalCannotCalculate)
+        #expect(total.total == .cannotCalculate)
     }
 
     @Test(

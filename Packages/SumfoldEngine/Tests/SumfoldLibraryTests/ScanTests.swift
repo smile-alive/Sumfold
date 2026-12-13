@@ -52,7 +52,7 @@ struct ScanTests {
             try write("¥3", to: root.appending(path: "Open/c.sumfold"))
             let locked = root.appending(path: "Locked")
             try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
-            // 不恢复权限，临时目录删不掉。
+            // 恢复权限后才能清理临时目录。
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
 
             let library = try Library.scan(root, precision: 2, rates: .builtIn)
@@ -111,7 +111,7 @@ struct ScanTests {
         }
     }
 
-    // 快照会随发布更新，所以只检查结构，不钉死某个汇率的值。
+    // 汇率随快照更新，这里只检查币种覆盖范围。
     @Test func builtInRatesCoverCommonCurrencies() {
         let rates = ExchangeRates.builtIn.rates
 
@@ -122,7 +122,7 @@ struct ScanTests {
         }
     }
 
-    // 汇率要按十进制原值解码，经过 Double 的话，8 位小数会带上二进制误差。
+    // 经 Double 转换会引入二进制舍入误差。
     @Test func ratesDecodeAsExactDecimals() throws {
         let json = #"{"base":"USD","timestamp":1796914800,"rates":{"JPY":161.64516667,"BTC":0.000020839029}}"#
 

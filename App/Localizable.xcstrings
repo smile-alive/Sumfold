@@ -21,20 +21,196 @@
     },
     "Date Created" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "创建时间" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "建立時間" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "创建日期" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "建立日期" } }
       }
     },
-    "Date Modified" : {
+    "Date Edited" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "修改时间" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "修改時間" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑日期" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯日期" } }
       }
     },
-    "Manual" : {
+    "Default (Date Edited)" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "手动" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "手動" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认（编辑日期）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設（編輯日期）" } }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标题" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "標題" } }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "顺序" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "順序" } }
+      }
+    },
+    "Newest First" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最新的排最前" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最新的排最前" } }
+      }
+    },
+    "Oldest First" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最旧的排最前" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最舊的排最前" } }
+      }
+    },
+    "Ascending" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "升序" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "遞增" } }
+      }
+    },
+    "Descending" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "降序" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "遞減" } }
+      }
+    },
+    "Largest First" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从大到小" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "從大到小" } }
+      }
+    },
+    "Smallest First" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从小到大" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "從小到大" } }
+      }
+    },
+    "Group By Date" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按日期分组" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依日期分組" } }
+      }
+    },
+    "Default (On)" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认（开）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設（開啟）" } }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟" } }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉" } }
+      }
+    },
+    "Cut" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "剪切" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "剪下" } }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝" } }
+      }
+    },
+    "Paste" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "粘贴" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貼上" } }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "返回" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "返回" } }
+      }
+    },
+    "Back to Gallery" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "返回画廊" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "返回畫廊" } }
+      }
+    },
+    "View Options" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示选项" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示選項" } }
+      }
+    },
+    "View as List" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "列表视图" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "列表檢視" } }
+      }
+    },
+    "View as Gallery" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "画廊视图" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "畫廊檢視" } }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "今天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "今天" } }
+      }
+    },
+    "Yesterday" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "昨天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "昨天" } }
+      }
+    },
+    "Previous 7 Days" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "过去 7 天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "過去 7 天" } }
+      }
+    },
+    "Previous 30 Days" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "过去 30 天" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "過去 30 天" } }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "搜索" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "搜尋" } }
+      }
+    },
+    "Search Results" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "搜索结果" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "搜尋結果" } }
+      }
+    },
+    "%lld bills" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld bill" } },
+              "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld bills" } }
+            }
+          }
+        },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 个账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "%lld 個帳單" } }
+      }
+    },
+    "Sorting by amount converts totals to this currency." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按金额排序时，合计换算成这个币种再比较。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依金額排序時，合計換算成這個幣別再比較。" } }
       }
     },
     "Sort By" : {
@@ -217,12 +393,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾" } }
       }
     },
-    "No Bill Selected" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有选中账单" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沒有選取帳單" } }
-      }
-    },
     "No Bills" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有账单" } },
@@ -253,18 +423,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結果" } }
       }
     },
-    "Select a bill, or press ⌘N to create one." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在左侧选一份，或按 ⌘N 新建。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在左側選一份，或按 ⌘N 新增。" } }
-      }
-    },
-    "Show in Finder" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 Finder 中显示" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在 Finder 中顯示" } }
-      }
-    },
     "Sumfold" : {
       "shouldTranslate" : false
     },
@@ -280,12 +438,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名稱「%@」。名稱不能為空，不能以句點開頭，也不能包含「/」或「:」。" } }
       }
     },
-    "This folder is empty." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个文件夹是空的。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這個檔案夾是空的。" } }
-      }
-    },
     "This list may be out of date: %@" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "列表可能不是最新的：%@" } },
@@ -296,24 +448,6 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "合计" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "合計" } }
-      }
-    },
-    "Currency Symbol Position" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "货币符号位置" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貨幣符號位置" } }
-      }
-    },
-    "Before Amount" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "前" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "前" } }
-      }
-    },
-    "After Amount" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "后" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "後" } }
       }
     },
     "Unknown error" : {
@@ -506,12 +640,6 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率未更新，货币换算使用内置汇率（%@）。" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率未更新，貨幣換算使用內建匯率（%@）。" } }
-      }
-    },
-    "Folder totals are shown in this currency." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹合计用这个币种显示。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾合計用這個幣別顯示。" } }
       }
     },
     "Applies to plain numbers and percentages. Currencies use their standard decimal places." : {

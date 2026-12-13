@@ -7,8 +7,7 @@ struct DirectoryWatcherTests {
         try await withTemporaryDirectory { root in
             let folder = root.appending(path: "Trip")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-            // 刚创建目录的事件还在路上，会在 stream 启动后才到达，没有写入测试也会通过。
-            // 实测空等一秒后不再有事件。
+            // 等创建目录的事件送达，避免把它误当成后续写入事件。
             try await Task.sleep(for: .seconds(1))
             let changes = try DirectoryWatcher.changes(of: root)
 
@@ -18,8 +17,7 @@ struct DirectoryWatcherTests {
         }
     }
 
-    /// 资料库所在的上层文件夹被移走后，消费者也要收到一次变动，重新扫描时才会发现资料库没了。
-    /// 移走根目录自己时文件事件就会报告，上层的变动只有 `WatchRoot` 才会报告。
+    /// 只有 WatchRoot 才会报告上级目录被移走的事件。
     @Test func reportsAnAncestorOfTheRootBeingMovedAway() async throws {
         try await withTemporaryDirectory { directory in
             let parent = directory.appending(path: "iCloud")

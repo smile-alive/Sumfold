@@ -2,8 +2,7 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 报错文案由 App/Localizable.xcstrings 提供（键是 App/BillEditor.swift 里的英文原文），docs/rules.md 10.1 的表格
-/// 是给人看的同一份文案。这里逐格比对，改了翻译或文档的任何一边，另一边没跟上就失败。
+/// 核对 docs/rules.md 第 10.1 节与 App/Localizable.xcstrings 中的错误文案。
 struct IssueTextTests {
     private struct Catalog: Decodable {
         struct Entry: Decodable {
@@ -20,7 +19,6 @@ struct IssueTextTests {
     private static let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
-    /// 表格第一列的写法。新增 LineIssue 时这里编译失败，提醒在 docs/rules.md 10.1 补一行。
     private static func caseName(_ issue: LineIssue) -> String {
         switch issue {
         case .unknownWord: "unknownWord(String)"

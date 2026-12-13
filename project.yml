@@ -19,13 +19,13 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_HARDENED_RUNTIME: YES
-    # Xcode 27 app 模板的默认值，XcodeGen 不会自动设置。
+    # XcodeGen 不会自动沿用 Xcode 27 模板的并发设置。
     SWIFT_APPROACHABLE_CONCURRENCY: YES
     SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
   configs:
     Release:
-      # 否则 Apple Development 签名会加上 get-task-allow，允许其他进程附加调试。
+      # 避免开发签名给 Release 构建加上 get-task-allow。
       CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 
 targets:
@@ -34,20 +34,18 @@ targets:
     platform: macOS
     sources:
       - App
-    # 数组和字典放不进 INFOPLIST_KEY_*，所以用 info 生成 plist 文件；GENERATE_INFOPLIST_FILE 仍会把其余键合并进来。
+    # INFOPLIST_KEY_* 不支持数组和字典，文件类型需在 info 中声明。
     info:
       path: Config/Info.plist
       properties:
-        # XcodeGen 默认写死 1.0 和 1，会盖掉 MARKETING_VERSION 和 CURRENT_PROJECT_VERSION。
+        # 避免 XcodeGen 的默认版本号覆盖构建设置。
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # 只声明类型，不声明 CFBundleDocumentTypes，暂不支持双击打开资料库外的账单文件。
-        # 扩展名 sumfold 与 Library.billExtension 是同一个值，改一处要改另一处。
+        # 只声明文件类型，不接管双击打开。扩展名须与 Library.billExtension 一致。
         UTExportedTypeDeclarations:
           - UTTypeIdentifier: app.sumfold.Sumfold.bill
-            # 中文翻译在 App/InfoPlist.xcstrings，键是这个英文原文，改一处要改另一处。
+            # App/InfoPlist.xcstrings 用这段英文作键。
             UTTypeDescription: Sumfold Bill
-            # 账单只读 UTF-8（Library.read），所以符合 utf8-plain-text，它本身已符合 plain-text。
             UTTypeConformsTo: [public.utf8-plain-text]
             UTTypeTagSpecification:
               public.filename-extension: [sumfold]
@@ -65,9 +63,8 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
-        # 代码里写英文源字符串，简体中文和繁体中文由 App/Localizable.xcstrings 提供；xcodegen 按其中的语言自动登记 knownRegions。
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         STRING_CATALOG_GENERATE_SYMBOLS: YES
-        # 不上 Mac App Store。开沙盒后账本目录要用 security-scoped bookmark；若改为上架则需开启。
+        # 若上架 Mac App Store，需启用沙盒并用 security-scoped bookmark 保留目录访问权限。
         ENABLE_APP_SANDBOX: NO

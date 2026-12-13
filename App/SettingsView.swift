@@ -23,7 +23,7 @@ enum Theme: String, CaseIterable {
     }
 }
 
-// 由资料库模型持有，编辑区横幅可以直接把设置窗口切到汇率页。
+// 编辑器横幅需要跨窗口选中汇率页。
 enum SettingsTab: Hashable {
     case general, calculation, appearance, rates
 }
@@ -45,8 +45,7 @@ struct SettingsView: View {
     }
 }
 
-/// 高度随内容的分组 Form。它的理想高度略小于内容，会冒出滚动条，所以窗口取到这个高度后关掉滚动。
-/// 内容仍比可见区域高约 1 pt，重排时滚动位置会在顶端和底端之间跳动，例如点「立即更新」时，所以固定贴着顶端。
+/// Form 的理想高度比内容少约 1 pt。禁用滚动并固定顶部，避免刷新时上下跳动。
 private struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -85,11 +84,13 @@ private struct GeneralSettings: View {
                             Text(verbatim: (root.path as NSString).abbreviatingWithTildeInPath)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
+                                .frame(maxWidth: 200, alignment: .trailing)
                                 .help(root.path)
                         } else {
                             Text("Not Chosen")
                         }
                         Button("Change…") { isChoosingRoot = true }
+                            .fixedSize()
                     }
                 }
             } footer: {
@@ -98,14 +99,14 @@ private struct GeneralSettings: View {
                 }
             }
         }
-        // 主窗口关着时它的 fileImporter 不在，设置窗口要有自己的；错误也留在这里显示，主窗口的弹窗这时看不到。
+        // 主窗口关闭后，设置窗口仍需独立选取目录并显示错误。
         .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url): chooseError = model.chooseRoot(url)
             case .failure(let error): chooseError = error.localizedDescription
             }
         }
-        // 用户可能去系统设置里批准或关掉了登录项，回到这里时重读一次。
+        // 用户可能在系统设置里更改了登录项。
         .onAppear { loginItem.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             loginItem.refresh()
@@ -118,7 +119,7 @@ private struct CalculationSettings: View {
 
     var body: some View {
         @Bindable var model = model
-        // 当前选择不在汇率里时也列出来，否则 Picker 没有对应的项。
+        // 汇率表缺少当前币种时，Picker 仍需对应的选项。
         let all = Set(model.rates.rates.keys).union([model.currency])
         let common = Self.commonCurrencies.filter(all.contains)
         let others = all.subtracting(common).sorted()
@@ -135,19 +136,13 @@ private struct CalculationSettings: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Picker("Currency Symbol Position", selection: $model.symbolPosition) {
-                    Text("Before Amount").tag(CurrencySymbolPosition.before)
-                    Text("After Amount").tag(CurrencySymbolPosition.after)
-                }
-            }
-            Section {
                 Picker("Display Currency", selection: $model.currency) {
                     ForEach(common, id: \.self) { code in Self.currencyItem(code) }
                     Divider()
                     ForEach(others, id: \.self) { code in Self.currencyItem(code) }
                 }
             } footer: {
-                Text("Folder totals are shown in this currency.")
+                Text("Sorting by amount converts totals to this currency.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -192,7 +187,6 @@ private struct AppearanceSettings: View {
         .onChange(of: theme) { NSApp.appearance = theme.appearance }
     }
 
-    /// 固定档位的字号和编辑区宽度无关，数值只在 `EditorFontSize` 里写一次。
     private static func points(_ size: EditorFontSize) -> Int {
         Int(size.pointSize(forWidth: 0))
     }
@@ -206,9 +200,11 @@ private struct RatesSettings: View {
         return url
     }()
 
-    @Environment(LibraryModel.self) private var model
+    @Environment(LibraryModel.self) private var library
     @State private var apiKey = ""
     @State private var saveError: String?
+
+    private var model: RatesModel { library.ratesModel }
 
     var body: some View {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -216,7 +212,6 @@ private struct RatesSettings: View {
             Section {
                 LabeledContent("App ID") {
                     HStack {
-                        // 只在提交时保存，避免每输入一个字符就用未完整的 App ID 请求接口。
                         SecureField("App ID", text: $apiKey, prompt: Text("Paste your App ID"))
                             .labelsHidden()
                             .onSubmit(save)
@@ -234,7 +229,7 @@ private struct RatesSettings: View {
                 }
             }
             Section {
-                switch model.ratesSource {
+                switch model.source {
                 case .builtIn:
                     LabeledContent("Source", value: String(localized: "Built-in rates"))
                     LabeledContent("Date") {
@@ -247,17 +242,17 @@ private struct RatesSettings: View {
                     }
                 }
                 LabeledContent {
-                    Button("Refresh Now") { Task { await model.refreshRates() } }
-                        .disabled(model.apiKey == nil || model.isRefreshingRates)
+                    Button("Refresh Now") { Task { await model.refresh() } }
+                        .disabled(model.apiKey == nil || model.isRefreshing)
                 } label: {
-                    // 一直占位、只切换透明度，刷新开始和结束时这一行的高度和按钮位置都不变。
+                    // 保留进度条的位置，避免刷新时按钮移动。
                     ProgressView()
                         .controlSize(.small)
-                        .opacity(model.isRefreshingRates ? 1 : 0)
-                        .accessibilityHidden(!model.isRefreshingRates)
+                        .opacity(model.isRefreshing ? 1 : 0)
+                        .accessibilityHidden(!model.isRefreshing)
                 }
             } footer: {
-                if model.apiKey != nil, let error = model.ratesStatus.lastError {
+                if model.apiKey != nil, let error = model.status.lastError {
                     Text(Self.message(for: error))
                         .foregroundStyle(.secondary)
                 }
@@ -271,7 +266,7 @@ private struct RatesSettings: View {
             try model.saveAPIKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
             saveError = nil
         } catch {
-            saveError = LibraryModel.message(for: error)
+            saveError = RatesModel.message(for: error)
         }
     }
 

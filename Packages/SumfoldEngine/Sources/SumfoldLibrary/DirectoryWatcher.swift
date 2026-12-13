@@ -6,13 +6,9 @@ public enum DirectoryWatcherError: Error, Hashable {
 }
 
 public enum DirectoryWatcher {
-    /// `root` 下任何位置的一阵变动只产出一次。FSEvents 以 0.2 秒归并事件，stream 只保留最新的一个待处理元素，
-    /// 所以还在重新扫描的消费者只会多收到一个元素，不会积压。元素不带路径，由消费者重新扫描。
-    /// `root` 自己或它的上层文件夹被移走、改名或删除时也产出一次，消费者重新扫描时才会发现资料库没了。
-    ///
-    /// 返回前就开始监视；stream 终止时停止，取消迭代它的 task 即可。
-    ///
-    /// - Throws: 事件流创建或启动失败。静默返回一个永远不产出的 stream 会让界面一直停在旧内容上。
+    /// 返回前开始监听。目录树或根路径变化时，调用方需重新扫描。
+    /// 扫描期间只保留最新通知。取消迭代任务即可停止监听。
+    /// 无法创建或启动事件流时抛错。
     public static func changes(of root: URL) throws(DirectoryWatcherError) -> AsyncStream<Void> {
         let (changes, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         let box = Unmanaged.passRetained(ContinuationBox(continuation))
@@ -37,13 +33,12 @@ public enum DirectoryWatcher {
         let queue = DispatchQueue(label: "app.sumfold.DirectoryWatcher")
         FSEventStreamSetDispatchQueue(stream, queue)
         guard FSEventStreamStart(stream) else {
-            // 没启动就不会有回调，可以直接在这里释放。
             FSEventStreamInvalidate(stream)
             FSEventStreamRelease(stream)
             box.release()
             throw .unavailable
         }
-        // 此后只在 stream 自己的 queue 上操作它，到那时不会再有回调在运行。
+        // 在事件队列上释放资源，确保最后一个回调已经结束。
         nonisolated(unsafe) let unsafeStream = stream
         continuation.onTermination = { _ in
             queue.async {

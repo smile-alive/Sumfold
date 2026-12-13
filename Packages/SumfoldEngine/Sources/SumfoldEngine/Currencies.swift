@@ -1,60 +1,104 @@
 import Foundation
 
-/// 币种的全部数据：认得出哪些写法，显示成什么样，保留几位小数。规则见 docs/rules.md 2.2。
-/// 识别和显示共用 `symbols`，加一个符号两边同时生效。全角 `￥` 在扫描前已换成 `¥`，不在这里。
+struct Currency: Sendable {
+    let code: String
+    /// 只有前置符号与数字之间允许多个空白。
+    let symbols: [String]
+    let chinese: [String]
+    /// 区分大小写，词间空格匹配一段空白。
+    let english: [String]
+    /// 小写和混合大小写的代码只在数字后或 `in` 右侧生效。
+    let lowercase: [String]
+
+    init(
+        _ code: String, symbols: [String] = [], chinese: [String] = [], english: [String] = [],
+        lowercase: [String] = []
+    ) {
+        self.code = code
+        self.symbols = symbols
+        self.chinese = chinese
+        self.english = english
+        self.lowercase = lowercase
+    }
+
+    var spellings: [String] { symbols + chinese + english }
+}
+
 enum Currencies {
-    /// 全部 ISO 4217 大写代码，加上 Open Exchange Rates 汇率表里不在 ISO 4217 中的几个代码，让 `1 BTC in USD` 也能计算。
+    /// 固定常用中文名，避免 macOS 更新译名后改变旧账单的含义。
+    static let table: [Currency] = [
+        Currency(
+            "CNY", symbols: ["¥"], chinese: ["人民币", "元"],
+            english: ["RMB", "yuan", "yuans", "Chinese Yuan", "Chinese Yuans"], lowercase: ["cny", "rmb"]),
+        Currency("USD", symbols: ["$"], chinese: ["美元", "美金"], english: ["dollar", "dollars"], lowercase: ["usd"]),
+        Currency("EUR", symbols: ["€"], chinese: ["欧元"], english: ["euro", "euros"], lowercase: ["eur"]),
+        Currency("JPY", chinese: ["日元", "円"], english: ["yen"], lowercase: ["jpy"]),
+        Currency("GBP", symbols: ["£"], chinese: ["英镑"], lowercase: ["gbp"]),
+        Currency("HKD", symbols: ["HK$"], chinese: ["港元", "港币"], lowercase: ["hkd"]),
+        Currency("TWD", symbols: ["NT$"], chinese: ["新台币", "台币"], lowercase: ["twd"]),
+        Currency("KRW", symbols: ["₩"], chinese: ["韩元"], lowercase: ["krw"]),
+        Currency("AUD", symbols: ["A$"], chinese: ["澳大利亚元", "澳元"], lowercase: ["aud"]),
+        Currency("CAD", symbols: ["C$"], chinese: ["加拿大元", "加元"], lowercase: ["cad"]),
+        Currency("SGD", symbols: ["S$"], chinese: ["新加坡元", "新币"], lowercase: ["sgd"]),
+        Currency("CHF", chinese: ["瑞士法郎"], lowercase: ["chf"]),
+        Currency("NZD", chinese: ["新西兰元"], lowercase: ["nzd"]),
+        Currency("THB", symbols: ["฿"], chinese: ["泰铢"], lowercase: ["thb"]),
+        Currency("MYR", chinese: ["马来西亚林吉特"], lowercase: ["myr"]),
+        Currency("INR", symbols: ["₹"], chinese: ["印度卢比", "卢比"], lowercase: ["inr"]),
+        Currency("RUB", symbols: ["₽"], chinese: ["俄罗斯卢布", "卢布"]),
+        Currency("BTC", chinese: ["比特币"], lowercase: ["btc"]),
+    ]
+
+    /// 补充 Open Exchange Rates 使用的非 ISO 4217 代码。
     static let codes = Locale.Currency.isoCurrencies.map(\.identifier) + ["BTC", "GGP", "IMP", "JEP"]
 
-    /// 货币符号，既用来识别，也用来显示。不在这里的代码显示成 `100.00 AED`，日元另见 `CurrencyFormat`。
-    static let symbols: [String: String] = [
-        "USD": "$", "EUR": "€", "CNY": "¥", "GBP": "£", "KRW": "₩", "INR": "₹", "RUB": "₽", "THB": "฿",
-        "HKD": "HK$", "TWD": "NT$", "AUD": "A$", "CAD": "C$", "SGD": "S$",
-    ]
-
-    /// 系统中文名和符号之外的英文名和中文口语叫法，区分大小写。
-    static let names: [(code: String, words: [String])] = [
-        ("USD", ["美金", "dollar", "dollars"]),
-        ("EUR", ["euro", "euros"]),
-        ("CNY", ["元", "RMB", "yuan", "yuans", "Chinese Yuan", "Chinese Yuans"]),
-        ("JPY", ["円", "yen"]),
-        ("INR", ["卢比"]),
-        ("RUB", ["卢布"]),
-        ("HKD", ["港币"]),
-        ("TWD", ["台币"]),
-        ("AUD", ["澳元"]),
-        ("CAD", ["加元"]),
-        ("SGD", ["新币"]),
-        ("BTC", ["比特币"]),
-    ]
-
-    /// 系统的简体中文币种名，如 `美元`、`阿联酋迪拉姆`。只收纯汉字的名字，因为带年份或括号的是旧币或同一币种的变体，
-    /// 如 `人民币（离岸）`，且括号会和算式冲突。
-    static let chineseNames: [(name: String, code: String)] = {
+    /// 其余币种只取纯汉字名称，排除含年份或括号的旧币和变体。
+    static let systemChineseNames: [(name: String, code: String)] = {
         let chinese = Locale(identifier: "zh_Hans")
+        let listed = Set(table.map(\.code))
         return Locale.Currency.isoCurrencies.map(\.identifier).compactMap { code in
-            guard !notMoney.contains(code), let name = chinese.localizedString(forCurrencyCode: code),
+            guard !listed.contains(code), !notMoney.contains(code),
+                let name = chinese.localizedString(forCurrencyCode: code),
                 name.unicodeScalars.allSatisfy(\.properties.isIdeographic)
             else { return nil }
             return (name, code)
         }
     }()
 
-    /// 贵金属、测试和记账单位不是钱，不收它们的中文名。`黄金`、`银` 这类常用词留给变量。
+    /// 将黄金、银等常用词留作变量名。
     private static let notMoney: Set = [
         "XAG", "XAU", "XPD", "XPT", "XTS", "XXX", "XDR", "XBA", "XBB", "XBC", "XBD", "XEU", "XFO", "XFU", "XRE",
         "XSU", "XUA",
     ]
 
-    /// 小写和混合大小写只认这份常用清单，`all`、`top`、`try` 这类词不在里面，永远是词。键是小写。
-    static let lowercaseCodes: [String: String] = [
-        "usd": "USD", "eur": "EUR", "cny": "CNY", "rmb": "CNY", "jpy": "JPY", "gbp": "GBP", "hkd": "HKD", "twd": "TWD",
-        "krw": "KRW", "aud": "AUD", "cad": "CAD", "sgd": "SGD", "chf": "CHF", "nzd": "NZD", "thb": "THB", "myr": "MYR",
-        "inr": "INR", "btc": "BTC",
-    ]
+    /// 只对 `lowercase` 中的写法忽略大小写，保留 `all`、`top`、`try` 等变量名。
+    static let lowercaseCodes: [String: String] = Dictionary(
+        table.flatMap { currency in currency.lowercase.map { ($0, currency.code) } },
+        uniquingKeysWith: { first, _ in first })
 
-    /// 最多几位小数和至少补足到几位。ISO 4217 的币种两者相同，总是补足；BTC 不在 ISO 4217 里，最多 8 位、至少 2 位，
-    /// 去掉末尾的零。不在下面三张表里的代码按 2 位。
+    /// 别名不能与货币代码重名，否则会覆盖原有映射。
+    static var tableProblems: [String] {
+        var owners = Dictionary(codes.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
+        var lowercaseOwners: [String: String] = [:]
+        var found: [String] = []
+        for currency in table {
+            for spelling in currency.spellings {
+                if let other = owners.updateValue(currency.code, forKey: spelling) {
+                    found.append("\(spelling): \(other), \(currency.code)")
+                }
+            }
+            for spelling in currency.lowercase {
+                if spelling.utf8.count != 3 || !spelling.utf8.allSatisfy({ $0 &- 0x61 < 26 }) {
+                    found.append("\(spelling): 小写代码要写成三个小写字母")
+                }
+                if let other = lowercaseOwners.updateValue(currency.code, forKey: spelling) {
+                    found.append("\(spelling): \(other), \(currency.code)")
+                }
+            }
+        }
+        return found
+    }
+
     static func digits(_ code: String) -> (maximum: Int, minimum: Int) {
         if code == "BTC" { return (8, 2) }
         if noMinorUnits.contains(code) { return (0, 0) }

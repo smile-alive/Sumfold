@@ -17,7 +17,7 @@ struct BillDocumentTests {
             let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
 
             #expect(document.text == "# 房租\n¥4800\n")
-            #expect(document.evaluation.total?.value == 4800)
+            #expect(document.evaluation.total.fileTotal?.value == 4800)
             #expect(document.displayTitle == "房租")
             #expect(!document.hasUnsavedEdits)
             #expect(try BillDocument(url: empty, precision: 2, rates: .builtIn).displayTitle == "Untitled")
@@ -48,22 +48,9 @@ struct BillDocumentTests {
         }
     }
 
-    @Test func symbolPositionChangeReevaluates() async throws {
-        try await withTemporaryDirectory { root in
-            let url = root.appending(path: "a.sumfold")
-            try write("# a\n¥4800", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn, symbolPosition: .after)
-            #expect(document.evaluation.total?.result == "4,800.00 ¥")
-
-            document.symbolPosition = .before
-
-            #expect(document.evaluation.total?.result == "¥4,800.00")
-        }
-    }
-
     @Test func saveWritesOnlyEdits() async throws {
         try await withTemporaryDirectory { root in
-            // 首行就是文件名，保存后不会改名。
+            // 首行与文件名一致，避免保存时改名。
             let url = root.appending(path: "a.sumfold")
             try write("a\n$1", to: url)
             let past = Date(timeIntervalSince1970: 1_000_000_000)
@@ -111,6 +98,36 @@ struct BillDocumentTests {
         }
     }
 
+    @Test func saveThrowsWhenItCannotTellWhetherTheFileExists() async throws {
+        try await withTemporaryDirectory { root in
+            let folder = root.appending(path: "Locked")
+            let url = folder.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+
+            document.edit("a\n2") { _ in }
+            try fileManager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+
+            #expect(throws: (any Error).self) { try document.save() }
+            #expect(document.hasUnsavedEdits)
+        }
+    }
+
+    /// 两种写法在 Swift 中相等，但 UTF-16 长度不同，会影响高亮位置。
+    @Test func editKeepsTheEditorsUnicodeForm() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("# caf\u{E9}", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            document.edit("# cafe\u{301}") { _ in }
+
+            #expect(document.text.utf16.count == 7)
+            #expect(document.hasUnsavedEdits)
+        }
+    }
+
     @Test func reloadTakesOutsideChangesWhenThereAreNoEdits() async throws {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
@@ -124,7 +141,7 @@ struct BillDocumentTests {
             try document.reloadFromDisk()
 
             #expect(document.text == "# a\n$5")
-            #expect(document.evaluation.total?.value == 5)
+            #expect(document.evaluation.total.fileTotal?.value == 5)
             #expect(document.reloadCount == 1)
             #expect(!document.hasUnsavedEdits)
         }
@@ -203,7 +220,7 @@ struct BillDocumentTests {
         }
     }
 
-    /// 导出面板开着时自动保存改了名，面板关上后拿着的旧 URL 仍要指向这个账单。
+    /// 导出面板打开期间，自动保存可能触发改名。
     @Test func theURLBeforeARenameResolvesToTheCurrentOne() async throws {
         try await withTemporaryDirectory { root in
             let old = root.appending(path: "Library").appending(path: "年度.sumfold")

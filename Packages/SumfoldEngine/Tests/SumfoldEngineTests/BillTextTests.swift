@@ -17,7 +17,7 @@ struct BillTextTests {
         #expect(!once.contains("\u{FEFF}"))
     }
 
-    /// 粘贴带进来的 BOM 看不见，留着的话标题行不是标题，算式报引号里什么都看不见的 不认识。
+    /// 不可见的 BOM 会干扰标题和算式识别。
     @Test func editorTextDropsByteOrderMark() {
         let text = BillText.editorText("\u{FEFF}# 标题\n\u{FEFF}5")
 
@@ -37,7 +37,6 @@ struct BillTextTests {
         let text = BillText.normalizingLineBreaks("1\r2\r\n3\u{2028}4\u{2029}5\u{85}6\n\r\n7")
 
         #expect(text == "1\n2\n3\n4\n5\n6\n\n7")
-        // 编辑器显示几行就有几个结果，结果不会落到错的行上。
         #expect(Calculator.evaluate(BillText.normalizingLineBreaks("1\r2\n3")).lines.map(\.result) == ["1", "2", "3"])
     }
 
@@ -55,7 +54,7 @@ struct BillTextTests {
         ("# 餐饮  ", "餐饮"),
         ("# a//b", "a//b"),
         ("#  双空格", "双空格"),
-        // `# ` 后面紧跟的组合符留在标题里，不随空格一起去掉。
+        // 去掉空格时保留后面的组合符。
         ("# \u{301}x", "\u{301}x"),
         ("", ""),
     ])

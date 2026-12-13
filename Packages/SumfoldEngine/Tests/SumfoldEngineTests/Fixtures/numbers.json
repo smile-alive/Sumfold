@@ -24,7 +24,7 @@
   {
     "name": "magnitude-chinese",
     "input": "3.5万\n2亿\n¥3.5万\n3.5万元\n100萬\n2億",
-    "expected": ["35,000", "200,000,000", "¥35,000.00", "¥35,000.00", "1,000,000", "200,000,000"]
+    "expected": ["35,000", "200,000,000", "35,000.00 CNY", "35,000.00 CNY", "1,000,000", "200,000,000"]
   },
   {
     "name": "digits-after-letters-belong-to-word",
@@ -48,14 +48,14 @@
   {
     "name": "precision-does-not-change-currency",
     "input": "$8\n4800 CNY\n1000 JPY\n1/3\n10%\n$1/3",
-    "expected": ["$8.00", "¥4,800.00", "1,000日元", "0.3333", "10%", "$0.33"],
+    "expected": ["8.00 USD", "4,800.00 CNY", "1,000 JPY", "0.3333", "10%", "0.33 USD"],
     "precision": 4,
     "note": "精度只作用于纯数字和百分比。"
   },
   {
     "name": "precision-0-currency-keeps-decimals",
     "input": "$1234.5\n2.5\n12.5%",
-    "expected": ["$1,234.50", "3", "13%"],
+    "expected": ["1,234.50 USD", "3", "13%"],
     "precision": 0
   },
   {
@@ -68,7 +68,7 @@
   {
     "name": "full-width-digits-and-separators",
     "input": "１００元\n¥1，000\n＄５ + ＄１０\n１２．５元\n¥35 + ￥１０",
-    "expected": ["¥100.00", "¥1,000.00", "$15.00", "¥12.50", "¥45.00"],
+    "expected": ["100.00 CNY", "1,000.00 CNY", "15.00 USD", "12.50 CNY", "45.00 CNY"],
     "note": "全角数字、＄、，、．、￥ 先换成半角。"
   },
   {

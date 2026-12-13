@@ -1,6 +1,6 @@
 import Foundation
 
-/// `isolation` 让 `body` 留在调用方的 actor 上，`@MainActor` 的测试可以在里面直接用 `BillDocument`。
+/// 继承调用方的 actor 隔离，便于测试直接访问 BillDocument。
 func withTemporaryDirectory<Result>(
     isolation: isolated (any Actor)? = #isolation, _ body: (URL) async throws -> Result
 ) async throws -> Result {

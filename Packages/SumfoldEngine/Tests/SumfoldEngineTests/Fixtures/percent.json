@@ -1,5 +1,5 @@
 [
-  { "name": "subtract-percent", "input": "$10 - 40%", "expected": ["$6.00"] },
+  { "name": "subtract-percent", "input": "$10 - 40%", "expected": ["6.00 USD"] },
   { "name": "percent-divided", "input": "10% / 2\n2 / 10%", "expected": ["5%", "20"] },
   { "name": "negative-percent", "input": "-5%", "expected": ["-5%"] },
   {

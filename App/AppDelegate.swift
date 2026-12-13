@@ -1,13 +1,12 @@
 import AppKit
 import SumfoldLibrary
 
-/// 持有资料库，退出时才能保存打开的账单，保存失败时中止退出。
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     static let showsStatusItemKey = "ShowsMenuBarIcon"
     static let showsStatusItemDefault = true
 
     let library = LibraryModel()
-    // SwiftUI 只在视图里提供 openWindow / openSettings，由主窗口根视图出现时交过来；窗口关闭后仍可调用。
+    // 主窗口关闭后，菜单栏仍需调用 SwiftUI 提供的窗口操作。
     var openMainWindow: (() -> Void)?
     var openSettingsWindow: (() -> Void)?
     private var statusItem: NSStatusItem?
@@ -30,15 +29,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.appearance = Theme.saved.appearance
     }
 
-    // 只有一个 Window 场景时 SwiftUI 默认在最后一个窗口关闭后退出。最后关掉的可能是设置窗口，关设置窗口
-    // 不该退出，所以这里不按最后一个窗口判断。是否退出只看主窗口，见 mainWindowDidClose。
+    // 最后关闭的可能是设置窗口。只有主窗口关闭时才判断是否退出。
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
 
     func mainWindowDidClose() {
         guard WindowClosing.quitsApp(closingMainWindow: true, showsStatusItem: statusItem != nil) else { return }
-        // 等这次关窗口走完再退出。
+        // 等主窗口关闭后再退出。
         Task { NSApp.terminate(nil) }
     }
 
@@ -47,7 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let alert = NSAlert()
         alert.messageText = String(localized: "Your latest changes to this bill couldn't be saved.")
         alert.informativeText = library.errorMessage ?? ""
-        // 清掉，免得窗口自己的错误弹窗在这个之后重复同一条信息。
+        // 避免主窗口重复报告同一错误。
         library.errorMessage = nil
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Quit Anyway"))
@@ -55,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
 
-    // 按设置创建或移除，不用 isVisible，因为它会把可见性另写一份进偏好，和设置项分叉。
+    // isVisible 会另存一份偏好，可能与应用设置冲突。
     func setStatusItemVisible(_ visible: Bool) {
         if visible, statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -74,7 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         // 辅助功能的 AXPress 没有 currentEvent，按左键处理。
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
-            // 只在右键时挂上菜单，因为挂着菜单的状态栏按钮左键也只会弹菜单。
+            // 常驻菜单会接管左键点击。
             statusItem?.menu = statusMenu
             statusItem?.button?.performClick(nil)
         } else {

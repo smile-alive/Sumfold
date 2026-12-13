@@ -14,7 +14,7 @@
     "note": "上一页的 scopeprobe 在这里没定义，变量从定义的那一行往下才有效。"
   },
   { "name": "comment-whole-line", "input": "// 注释", "expected": [null] },
-  { "name": "comment-trailing", "input": "$10 + $5 // 午饭", "expected": ["$15.00"] },
+  { "name": "comment-trailing", "input": "$10 + $5 // 午饭", "expected": ["15.00 USD"] },
   {
     "name": "double-slash-without-space-is-not-a-comment",
     "input": "10//2",
@@ -22,7 +22,7 @@
     "issues": ["cannotCalculate"],
     "note": "前面不是空白的 // 是两个除号，第二个缺左操作数。"
   },
-  { "name": "sum-definition", "input": "$10\n$20\n小计 = sum", "expected": ["$10.00", "$20.00", "$30.00"] },
+  { "name": "sum-definition", "input": "$10\n$20\n小计 = sum", "expected": ["10.00 USD", "20.00 USD", "30.00 USD"] },
   { "name": "assign-equals", "input": "a = 5\na * 2", "expected": ["5", "10"] },
   {
     "name": "equal-word-does-not-define",
@@ -62,7 +62,7 @@
     "input": "$ = 1\n€ = 1\n¥ = 1\nNT$ = 1\nCNY = 1\nBTC = 1\nRMB = 1\nTRY = 1\n元 = 1\n美元 = 1\n美金 = 1\n円 = 1\n比特币 = 1\nyuan = 1\nyen = 1\neuros = 1\nChinese   Yuans = 1\ncny = 1\nRmb = 1\nbTC = 1\nbtc = 1\n元\n100 元",
     "expected": [
       null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-      null, null, null, "¥100.00"
+      null, null, null, "100.00 CNY"
     ],
     "issues": [
       "nameIsReserved:$", "nameIsReserved:€", "nameIsReserved:¥", "nameIsReserved:NT$", "nameIsReserved:CNY",
@@ -99,20 +99,20 @@
     "input": "午饭 = 30\n午饭 * 2\n午饭 = 40\n午饭 * 2",
     "expected": ["30", "60", "40", "80"]
   },
-  { "name": "chinese-variable", "input": "房租 = ¥4800\n房租 * 2", "expected": ["¥4,800.00", "¥9,600.00"] },
-  { "name": "chinese-variable-jpy", "input": "房租 = 4800 JPY\n房租 * 2", "expected": ["4,800日元", "9,600日元"] },
+  { "name": "chinese-variable", "input": "房租 = ¥4800\n房租 * 2", "expected": ["4,800.00 CNY", "9,600.00 CNY"] },
+  { "name": "chinese-variable-jpy", "input": "房租 = 4800 JPY\n房租 * 2", "expected": ["4,800 JPY", "9,600 JPY"] },
   {
     "name": "variables-page",
     "input": "房租 = 4800 JPY\n房租 * 2\nmy_rent = 5\nmy_rent * 2\nx_y = 7\nx_y * 2\n小计 = sum",
-    "expected": ["4,800日元", "9,600日元", "5", "10", "7", "14", null],
+    "expected": ["4,800 JPY", "9,600 JPY", "5", "10", "7", "14", null],
     "issues": [null, null, null, null, null, null, "sumMixesNumbers:3"]
   },
   {
     "name": "definition-without-value-replaces-old",
     "input": "房租 = ¥4800\n房租 = 待定\n房租 * 12\nx = 5\n\nx = sum\nx * 2",
-    "expected": ["¥4,800.00", null, null, "5", null, null, null],
+    "expected": ["4,800.00 CNY", null, null, "5", null, null, null],
     "issues": [null, "unknownWord:待定", "cannotCalculate", null, null, "cannotCalculate", "cannotCalculate"],
-    "note": "报错的定义（包括右边用了空 sum 的）也让名字指向这一次定义，引用它算不出，不沿用更早的 ¥4,800 或 5。"
+    "note": "报错的定义（包括右边用了空 sum 的）也让名字指向这一次定义，引用它算不出，不沿用更早的 4,800.00 CNY 或 5。"
   },
   {
     "name": "malformed-definition-keeps-old-value",
@@ -145,7 +145,7 @@
   {
     "name": "variable-starting-with-currency-name",
     "input": "人民币2025 = ¥1000\n人民币2025 * 2\n港币1 = 3\n港币1\n美元1 = 7\n美元1 * 2\n元2 = 5\n元2 + 1\n元 2\n元2\n人民币房租 = ¥4800\n人民币房租 / 2",
-    "expected": ["¥1,000.00", "¥2,000.00", "3", "3", "7", "14", "5", "6", "¥2.00", "5", "¥4,800.00", "¥2,400.00"],
+    "expected": ["1,000.00 CNY", "2,000.00 CNY", "3", "3", "7", "14", "5", "6", "2.00 CNY", "5", "4,800.00 CNY", "2,400.00 CNY"],
     "note": "以币种名开头、比它长的整词是已定义的变量时按变量处理；隔了空白的 元 2 是币种加数字。"
   },
   {
@@ -165,14 +165,14 @@
   {
     "name": "defined-currency-name-variable-takes-the-whole-word",
     "input": "美元1.50\n美元1,000\n美元1 = 7\n美元1.50\n美元1,000\n美元 1.50",
-    "expected": ["$1.50", "$1,000.00", "7", null, null, "$1.50"],
+    "expected": ["1.50 USD", "1,000.00 USD", "7", null, null, "1.50 USD"],
     "issues": [null, null, null, "cannotCalculate", "unknownWord:,", null],
     "note": "定义 美元1 之后整词 美元1 是变量，词在 . 和 , 处结束：美元1.50 是变量加 .50，美元1,000 剩下 ,。"
   },
   {
     "name": "undefined-currency-name-in-own-definition-is-an-amount",
     "input": "美元1 = 美元1 + 1\n美元1",
-    "expected": ["$2.00", "$2.00"],
-    "note": "右边的 美元1 还没定义，是 $1.00。"
+    "expected": ["2.00 USD", "2.00 USD"],
+    "note": "右边的 美元1 还没定义，是 1.00 USD。"
   }
 ]

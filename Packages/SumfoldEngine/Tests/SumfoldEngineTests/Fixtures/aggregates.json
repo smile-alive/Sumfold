@@ -2,42 +2,42 @@
   {
     "name": "aggregates-page",
     "input": "$2\n# 标题\n$5\na = $3\nsum\n\n$7\n// 注释\n$11\nsum",
-    "expected": ["$2.00", null, "$5.00", "$3.00", "$8.00", null, "$7.00", null, "$11.00", "$18.00"],
+    "expected": ["2.00 USD", null, "5.00 USD", "3.00 USD", "8.00 USD", null, "7.00 USD", null, "11.00 USD", "18.00 USD"],
     "note": "标题和空行结束统计范围；只有注释的行等于这一行不存在，不结束范围。"
   },
   {
     "name": "sum-mixed-currency-uses-topmost",
     "input": "$10\n100 CNY\nsum",
-    "expected": ["$10.00", "¥100.00", "$24.99"],
+    "expected": ["10.00 USD", "100.00 CNY", "24.99 USD"],
     "rates": "rates-2026-12-10",
     "note": "跟最上面那个金额行的币种：10 + 100 / 6.672。"
   },
   {
     "name": "sum-mixed-currency-without-rates",
     "input": "$10\n100 CNY\nsum",
-    "expected": ["$10.00", "¥100.00", null],
+    "expected": ["10.00 USD", "100.00 CNY", null],
     "issues": [null, null, "cannotCalculate"]
   },
   {
     "name": "issue-line-breaks-sum-until-next-block",
     "input": "$1\n10 / 0\n$2\nsum\n\n$3\nsum",
-    "expected": ["$1.00", null, "$2.00", null, null, "$3.00", "$3.00"],
+    "expected": ["1.00 USD", null, "2.00 USD", null, null, "3.00 USD", "3.00 USD"],
     "issues": [null, "cannotCalculate", null, "cannotCalculate", null, null, null],
     "note": "范围里有报错的行时 sum 报 无法计算，不悄悄少算；空行之后的新段照常。"
   },
   {
     "name": "sum-definition-is-skipped",
     "input": "$5\n$3\n小计 = sum\n$2\nsum",
-    "expected": ["$5.00", "$3.00", "$8.00", "$2.00", "$10.00"],
+    "expected": ["5.00 USD", "3.00 USD", "8.00 USD", "2.00 USD", "10.00 USD"],
     "note": "sum 行不计入后面的 sum。"
   },
   {
     "name": "reference-to-sum-counts",
     "input": "房租 = ¥4800\n小计 = sum\n小计\nsum",
-    "expected": ["¥4,800.00", "¥4,800.00", "¥4,800.00", "¥9,600.00"],
+    "expected": ["4,800.00 CNY", "4,800.00 CNY", "4,800.00 CNY", "9,600.00 CNY"],
     "note": "引用 sum 结果的变量行不是 sum 行，照常计入。"
   },
-  { "name": "blank-line-stops-sum", "input": "$1\n\n$2\n$3\nsum", "expected": ["$1.00", null, "$2.00", "$3.00", "$5.00"] },
+  { "name": "blank-line-stops-sum", "input": "$1\n\n$2\n$3\nsum", "expected": ["1.00 USD", null, "2.00 USD", "3.00 USD", "5.00 USD"] },
   {
     "name": "sum-of-percents-only",
     "input": "8%\n10%\nsum",
@@ -47,14 +47,14 @@
   {
     "name": "empty-sum-in-expression",
     "input": "sum + 1\n$5",
-    "expected": [null, "$5.00"],
+    "expected": [null, "5.00 USD"],
     "issues": ["cannotCalculate", null],
     "note": "范围里没有可加的行时，sum 参与运算报 无法计算；后面的行照常算。"
   },
   {
     "name": "sum-mixes-numbers-reports-first-number-line",
     "input": "$5\n3\n4\nsum",
-    "expected": ["$5.00", "3", "4", null],
+    "expected": ["5.00 USD", "3", "4", null],
     "issues": [null, null, null, "sumMixesNumbers:2"]
   },
   {
@@ -76,14 +76,14 @@
   {
     "name": "empty-sum-definition-fails",
     "input": "a = 5\n\na = sum\na\n\n小计 = sum\n$5\n小计 + 1",
-    "expected": ["5", null, null, null, null, null, "$5.00", null],
+    "expected": ["5", null, null, null, null, null, "5.00 USD", null],
     "issues": [null, null, "cannotCalculate", "cannotCalculate", null, "cannotCalculate", null, "cannotCalculate"],
     "note": "右边用了空 sum 的定义报 无法计算，名字记为定义失败，之后引用报 无法计算，不用更早的值。"
   },
   {
     "name": "empty-sum-errors-fail-later-sums",
     "input": "sum / 0\n$3\nsum\n\na = sum\n$4\nsum\n\nsum\n$5\nsum",
-    "expected": [null, "$3.00", null, null, null, "$4.00", null, null, null, "$5.00", "$5.00"],
+    "expected": [null, "3.00 USD", null, null, null, "4.00 USD", null, null, null, "5.00 USD", "5.00 USD"],
     "issues": [
       "cannotCalculate", null, "cannotCalculate", null, "cannotCalculate", null, "cannotCalculate", null, null, null, null
     ],
@@ -92,6 +92,6 @@
   {
     "name": "sum-in-expression",
     "input": "$4\n$6\nsum / 2\nsum * 10%",
-    "expected": ["$4.00", "$6.00", "$5.00", "$1.00"]
+    "expected": ["4.00 USD", "6.00 USD", "5.00 USD", "1.00 USD"]
   }
 ]

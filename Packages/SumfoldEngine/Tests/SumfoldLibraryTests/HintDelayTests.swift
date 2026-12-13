@@ -28,7 +28,7 @@ struct HintDelayTests {
         let held = HintDelay.heldLine(
             afterEditOn: line, hasIssue: new.lines[line].issue != nil, wasShown: old.lines[line].issue != nil)
         return HintDelay.holdsTotalIssue(
-            heldLine: held, cannotCalculate: new.totalCannotCalculate, wasShown: old.totalCannotCalculate)
+            heldLine: held, cannotCalculate: new.total == .cannotCalculate, wasShown: old.total == .cannotCalculate)
     }
 
     @Test func totalIssueWaitsForTheHeldHint() {

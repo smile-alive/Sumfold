@@ -3,7 +3,7 @@ import SumfoldEngine
 import SumfoldLibrary
 import Testing
 
-/// 按请求里的 `app_id` 决定返回什么，不用共享的可变状态，测试可以并行跑。只要 session 里装的是它，请求就不会出网。
+/// 按 app_id 返回本地响应，避免并行测试共享可变状态。
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
     static let ratesJSON = #"{"base":"USD","timestamp":1796889601,"rates":{"CNY":6.672,"EUR":0.920332}}"#
 
@@ -104,17 +104,25 @@ struct LiveRatesTests {
         #expect(failedLater.shouldRefresh(atLaunch: false, now: now.addingTimeInterval(10_800)))
     }
 
+    private func refreshed(
+        _ status: RatesStatus, apiKey: String, cacheDirectory: URL, now: Date
+    ) async -> RatesStatus {
+        status.committing(
+            await RatesStatus.fetch(apiKey: apiKey, session: session, now: now), attemptedAt: now,
+            cacheDirectory: cacheDirectory)
+    }
+
     @Test func failedRefreshKeepsTheCachedRates() async throws {
         try await withTemporaryDirectory { directory in
-            let status = await RatesStatus(snapshot: nil)
-                .refreshed(apiKey: "good", session: session, cacheDirectory: directory, now: now)
+            let status = await refreshed(
+                RatesStatus(snapshot: nil), apiKey: "good", cacheDirectory: directory, now: now)
 
             #expect(status.source == .cached(fetchedAt: now))
             #expect(status.lastError == nil)
             #expect(RatesCache.load(from: directory) == status.snapshot)
 
             let later = now.addingTimeInterval(3600)
-            let failed = await status.refreshed(apiKey: "bad", session: session, cacheDirectory: directory, now: later)
+            let failed = await refreshed(status, apiKey: "bad", cacheDirectory: directory, now: later)
 
             #expect(failed.source == .cached(fetchedAt: now))
             #expect(failed.snapshot == status.snapshot)
@@ -122,8 +130,7 @@ struct LiveRatesTests {
             #expect(failed.lastAttemptAt == later)
             #expect(RatesCache.load(from: directory)?.fetchedAt == now)
 
-            let recovered = await failed.refreshed(
-                apiKey: "good", session: session, cacheDirectory: directory, now: later)
+            let recovered = await refreshed(failed, apiKey: "good", cacheDirectory: directory, now: later)
             #expect(recovered.lastError == nil)
             #expect(recovered.source == .cached(fetchedAt: later))
         }
@@ -134,8 +141,7 @@ struct LiveRatesTests {
             let blocker = directory.appending(path: "file")
             try write("", to: blocker)
 
-            let status = await RatesStatus(snapshot: nil)
-                .refreshed(apiKey: "good", session: session, cacheDirectory: blocker, now: now)
+            let status = await refreshed(RatesStatus(snapshot: nil), apiKey: "good", cacheDirectory: blocker, now: now)
 
             #expect(status.source == .cached(fetchedAt: now))
             #expect(status.lastError == .cacheNotSaved)

@@ -1,4 +1,4 @@
-/// `runs` 次调用 `body` 的墙钟时间中位数。取中位数，机器繁忙时偶尔一次慢的运行不会让预算失败。
+/// 取中位数，减少偶发的系统负载对测试的影响。
 func medianDuration<Result>(runs: Int, _ body: () -> Result) -> Duration {
     let clock = ContinuousClock()
     var samples: [Duration] = []
