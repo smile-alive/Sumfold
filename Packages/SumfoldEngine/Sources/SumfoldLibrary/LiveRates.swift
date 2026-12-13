@@ -141,19 +141,23 @@ public struct RatesStatus: Sendable, Hashable {
         return status
     }
 
-    public func refreshed(
-        apiKey: String, session: URLSession, cacheDirectory: URL, now: Date = Date()
-    ) async
-        -> RatesStatus
-    {
-        let result: Result<RatesSnapshot, RatesError>
+    /// 请求最新汇率，不改任何状态。调用方确认这次请求没有过期（期间没换 key、没发起更新的请求）后再用
+    /// `committing(_:attemptedAt:cacheDirectory:)` 提交，过期的结果不会盖掉内存和缓存里更新的汇率。
+    public static func fetch(
+        apiKey: String, session: URLSession, now: Date = Date()
+    ) async -> Result<RatesSnapshot, RatesError> {
         do throws(RatesError) {
-            let snapshot = try await OpenExchangeRates.latest(apiKey: apiKey, session: session, now: now)
-            result = .success(snapshot)
+            return .success(try await OpenExchangeRates.latest(apiKey: apiKey, session: session, now: now))
         } catch {
-            result = .failure(error)
+            return .failure(error)
         }
-        var status = applying(result, attemptedAt: now)
+    }
+
+    /// 记下 `fetch` 的结果，成功时同时写进缓存。缓存写不进去时照样用新汇率，错误记为 `.cacheNotSaved`。
+    public func committing(
+        _ result: Result<RatesSnapshot, RatesError>, attemptedAt: Date, cacheDirectory: URL
+    ) -> RatesStatus {
+        var status = applying(result, attemptedAt: attemptedAt)
         if case .success(let snapshot) = result {
             do {
                 try RatesCache.save(snapshot, to: cacheDirectory)

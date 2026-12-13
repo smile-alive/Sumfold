@@ -204,9 +204,11 @@ private struct RatesSettings: View {
         return url
     }()
 
-    @Environment(LibraryModel.self) private var model
+    @Environment(LibraryModel.self) private var library
     @State private var apiKey = ""
     @State private var saveError: String?
+
+    private var model: RatesModel { library.ratesModel }
 
     var body: some View {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -232,7 +234,7 @@ private struct RatesSettings: View {
                 }
             }
             Section {
-                switch model.ratesSource {
+                switch model.source {
                 case .builtIn:
                     LabeledContent("Source", value: String(localized: "Built-in rates"))
                     LabeledContent("Date") {
@@ -245,17 +247,17 @@ private struct RatesSettings: View {
                     }
                 }
                 LabeledContent {
-                    Button("Refresh Now") { Task { await model.refreshRates() } }
-                        .disabled(model.apiKey == nil || model.isRefreshingRates)
+                    Button("Refresh Now") { Task { await model.refresh() } }
+                        .disabled(model.apiKey == nil || model.isRefreshing)
                 } label: {
                     // 一直占位、只切换透明度，刷新开始和结束时这一行的高度和按钮位置都不变。
                     ProgressView()
                         .controlSize(.small)
-                        .opacity(model.isRefreshingRates ? 1 : 0)
-                        .accessibilityHidden(!model.isRefreshingRates)
+                        .opacity(model.isRefreshing ? 1 : 0)
+                        .accessibilityHidden(!model.isRefreshing)
                 }
             } footer: {
-                if model.apiKey != nil, let error = model.ratesStatus.lastError {
+                if model.apiKey != nil, let error = model.status.lastError {
                     Text(Self.message(for: error))
                         .foregroundStyle(.secondary)
                 }
@@ -269,7 +271,7 @@ private struct RatesSettings: View {
             try model.saveAPIKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
             saveError = nil
         } catch {
-            saveError = LibraryModel.message(for: error)
+            saveError = RatesModel.message(for: error)
         }
     }
 

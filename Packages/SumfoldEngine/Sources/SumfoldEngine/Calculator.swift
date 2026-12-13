@@ -54,13 +54,23 @@ public struct FileTotal: Sendable, Hashable {
     public var kind: Kind
 }
 
+/// 账单的值，规则见 docs/rules.md 第 9 节。
+public enum BillTotal: Sendable, Hashable {
+    /// 没有可加的行。
+    case empty
+    case value(FileTotal)
+    /// 有报错的行，或金额换算缺汇率。合计栏显示「无法计算」。
+    case cannotCalculate
+
+    public var fileTotal: FileTotal? {
+        if case .value(let total) = self { total } else { nil }
+    }
+}
+
 public struct Evaluation: Sendable, Hashable {
     /// 按 LF 切分，每行一项。
     public var lines: [LineEvaluation]
-    /// 账单的值；账单里有报错的行、加总缺汇率，或没有可加的行时为 nil。
-    public var total: FileTotal?
-    /// 当账单因为有报错的行或金额换算缺汇率而算不出时为 true，合计栏这时显示「无法计算」；没有可加的行时为 false。
-    public var totalCannotCalculate: Bool
+    public var total: BillTotal
 }
 
 public enum Calculator {
@@ -145,9 +155,9 @@ private struct DocumentEvaluator {
     mutating func finish() -> Evaluation {
         switch bill.billValue {
         case .empty:
-            return Evaluation(lines: lines, total: nil, totalCannotCalculate: false)
+            return Evaluation(lines: lines, total: .empty)
         case .issue:
-            return Evaluation(lines: lines, total: nil, totalCannotCalculate: true)
+            return Evaluation(lines: lines, total: .cannotCalculate)
         case .value(let value):
             let kind: FileTotal.Kind
             switch value.unit {
@@ -157,9 +167,7 @@ private struct DocumentEvaluator {
             }
             return Evaluation(
                 lines: lines,
-                total: FileTotal(
-                    result: value.formatted(precision: precision), value: value.value, kind: kind),
-                totalCannotCalculate: false)
+                total: .value(FileTotal(result: value.formatted(precision: precision), value: value.value, kind: kind)))
         }
     }
 
@@ -370,27 +378,33 @@ private struct Block {
     /// 第一个纯数字行的行号，从 1 开始。
     private var firstNumberLine: Int?
     private var hasAmounts = false
-    /// 有一笔金额或一个数加不进来，比如没有汇率的另一种货币。那一行照常显示；这一段之后的 `sum` 都算不出。
-    private var failed = false
+    /// 有一笔金额加不进来，比如没有汇率的另一种货币，或者和溢出了。那一行照常显示；金额的和从此算不出。
+    /// 金额和纯数字分开记，账单的值不计纯数字时，纯数字溢出不该拖累金额。
+    private var amountsFailed = false
+    private var numbersFailed = false
     /// 这一段有报错的行。跳过它会让 `sum` 悄悄少算，所以之后的 `sum` 都算不出。
     private var hasError = false
 
     mutating func add(_ value: Quantity, line: Int, _ arithmetic: Arithmetic) {
-        do {
-            switch value.unit {
-            case .percent:
-                return
-            case .currency:
-                hasAmounts = true
-                guard !failed else { return }
+        switch value.unit {
+        case .percent:
+            return
+        case .currency:
+            hasAmounts = true
+            guard !amountsFailed else { return }
+            do {
                 amounts = try amounts.map { try arithmetic.apply(.add, $0, value) } ?? value
-            case nil:
-                firstNumberLine = firstNumberLine ?? line
-                guard !failed else { return }
-                numbers = try numbers.map { try arithmetic.apply(.add, $0, value) } ?? value
+            } catch {
+                amountsFailed = true
             }
-        } catch {
-            failed = true
+        case nil:
+            firstNumberLine = firstNumberLine ?? line
+            guard !numbersFailed else { return }
+            do {
+                numbers = try numbers.map { try arithmetic.apply(.add, $0, value) } ?? value
+            } catch {
+                numbersFailed = true
+            }
         }
     }
 
@@ -401,15 +415,18 @@ private struct Block {
     var sum: SumValue {
         if hasError { return .issue(.cannotCalculate) }
         if hasAmounts, let firstNumberLine { return .issue(.sumMixesNumbers(line: firstNumberLine)) }
-        if failed { return .issue(.cannotCalculate) }
-        if let total = amounts ?? numbers { return .value(total) }
-        return .empty
+        return total
     }
 
     /// 账单的值，规则见 docs/rules.md 第 9 节。和 `sum` 不同，金额和纯数字可以同在，有金额时纯数字不计入。
     var billValue: SumValue {
-        if hasError || failed { return .issue(.cannotCalculate) }
-        if let total = amounts ?? numbers { return .value(total) }
-        return .empty
+        hasError ? .issue(.cannotCalculate) : total
+    }
+
+    /// 有金额时是金额的和，否则是纯数字的和。
+    private var total: SumValue {
+        let (value, failed) = hasAmounts ? (amounts, amountsFailed) : (numbers, numbersFailed)
+        if failed { return .issue(.cannotCalculate) }
+        return value.map(SumValue.value) ?? .empty
     }
 }

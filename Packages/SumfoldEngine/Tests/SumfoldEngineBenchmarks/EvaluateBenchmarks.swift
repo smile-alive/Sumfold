@@ -92,18 +92,19 @@ struct EvaluateBenchmarks {
         #expect(median < .milliseconds(10))
     }
 
-    /// 粘贴进来的超长行：很长的名字后面跟 `=`，很长的名字定义成一长串加法，以及一长段文字。检查名字或扫描文字时
-    /// 每个位置都从行首重来就会变成平方复杂度。
+    /// 粘贴进来的超长行：很长的名字后面跟 `=`，很长的名字定义成一长串加法，一长段文字，以及连写的币种和数字。检查名字、
+    /// 扫描文字或判断币种开头的词是不是变量时，每个位置都扫到词尾就会变成平方复杂度。
     @Test func longPastedLines() {
         let lines = [
             String(repeating: "a", count: 30_000) + " = 5",
             String(repeating: "午", count: 10_000) + " = " + String(repeating: "5 + ", count: 5_000) + "5",
             String(repeating: "x what is ", count: 10_000),
+            String(repeating: "美元1元", count: 8_000),
         ]
 
         for line in lines {
             let median = medianDuration(runs: 5) { Calculator.evaluate(line) }
-            // M 系列 Mac 的 release 构建实测 0.2 到 1.2 ms；平方复杂度时第一行要 200 ms。
+            // M 系列 Mac 的 release 构建实测 0.2 到 3 ms；平方复杂度时第一行要 200 ms，最后一行要 240 ms。
             print("longPastedLines median: \(median)")
             #expect(median < .milliseconds(6))
         }

@@ -76,7 +76,7 @@
 
 ## 汇率快照
 
-快照和 Open Exchange Rates 的返回格式一致。`base` 为 USD，`rates` 是每美元能换多少该币种，换算为 `amount / rates[from] × rates[to]`。
+快照和 Open Exchange Rates 的返回格式一致。`base` 为 USD，`rates` 是每美元能换多少该币种，换算为 `amount × rates[to] / rates[from]`，先乘后除。
 
 - `rates-2026-12-10.json` 包含 CNY `6.672`、EUR `0.920332`、JPY `161.0661`。
 - `rates-builtin.json` 从 app 内置汇率 `BuiltInRates.json` 里取了几项，`spec.json` 和 `totals.json` 里跨币种的用例用它。`BuiltInRatesTests` 校验每一项都和内置汇率相同，内置汇率更新后先改这里，再按 docs/rules.md 第 13 节核对例子。

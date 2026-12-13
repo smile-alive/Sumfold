@@ -81,7 +81,8 @@ struct CommentInvariantTests {
                     }
                 return "\(line.result ?? "-") \(issue)"
             },
-            total: evaluation.total?.result ?? (evaluation.totalCannotCalculate ? "cannotCalculate" : nil))
+            total: evaluation.total.fileTotal?.result
+                ?? (evaluation.total == .cannotCalculate ? "cannotCalculate" : nil))
     }
 
     /// 删掉注释后的结果。整份都是注释时删完没有行，而空字符串仍算一行，所以单独处理。

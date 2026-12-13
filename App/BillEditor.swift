@@ -12,7 +12,7 @@ struct BillEditor: View {
     var body: some View {
         let evaluation = document.evaluation
         VStack(spacing: 0) {
-            if model.ratesSource == .builtIn {
+            if model.ratesModel.source == .builtIn {
                 BuiltInRatesBanner()
                 Divider()
             }
@@ -26,13 +26,16 @@ struct BillEditor: View {
                 Text("Total")
                     .foregroundStyle(.secondary)
                 Spacer()
-                if let total = evaluation.total {
+                switch evaluation.total {
+                case .value(let total):
                     Text(total.result)
                         .monospacedDigit()
                         .textSelection(.enabled)
-                } else if evaluation.totalCannotCalculate, !totalIssueHeld {
+                case .cannotCalculate where !totalIssueHeld:
                     Text(LineIssue.cannotCalculate.hint)
                         .foregroundStyle(.secondary)
+                case .cannotCalculate, .empty:
+                    EmptyView()
                 }
             }
             .font(.system(size: 13))
@@ -304,7 +307,7 @@ final class EditorTextView: NSTextView {
         evaluatedLineStarts = lineStarts
         let cursorLine = lineIndex(at: selectedRange().location)
         let totalIssueWasShown = totalCannotCalculate && !totalIssueHeld
-        totalCannotCalculate = evaluation.totalCannotCalculate
+        totalCannotCalculate = evaluation.total == .cannotCalculate
         // shortcut: 按行号对比编辑前后的提示，在有提示的行首回车或退格并行时行号错开，已显示的提示会空半秒；
         // 用户觉得闪时改成按编辑范围换算编辑前的行号。
         holdHint(
@@ -355,6 +358,11 @@ final class EditorTextView: NSTextView {
         }
     }
 
+    // makeNSView 写入正文会同步输入上下文，输入法停用旧会话时嵌套运行 run loop，SwiftUI 布局因此重入而崩溃。
+    override var inputContext: NSTextInputContext? {
+        window == nil ? nil : super.inputContext
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard takesFocusWhenShown, let window else { return }
@@ -363,7 +371,6 @@ final class EditorTextView: NSTextView {
     }
 
     // MARK: Accessibility
-
     override func accessibilityChildren() -> [Any]? {
         (super.accessibilityChildren() ?? []) + resultsView.resultElements
     }
@@ -565,9 +572,11 @@ final class EditorTextView: NSTextView {
     private func boldHeaders() {
         guard let storage = textStorage else { return }
         var headers = IndexSet()
+        // 和高亮一样只用落在 storage 里的范围：越界的 addAttribute 会抛 NSRangeException 直接崩溃。
+        let length = storage.length
         for line in lines {
             for span in line.spans where span.category == .header {
-                headers.insert(integersIn: span.range)
+                headers.insert(integersIn: span.range.clamped(to: 0..<length))
             }
         }
         var bold = IndexSet()

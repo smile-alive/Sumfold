@@ -109,7 +109,7 @@ public enum Library {
         return Bill(
             url: url, title: BillText.title(of: text), preview: preview ?? "", text: text, created: created,
             modified: modified,
-            total: Calculator.evaluate(text, precision: precision, rates: rates).total,
+            total: Calculator.evaluate(text, precision: precision, rates: rates).total.fileTotal,
             isReadable: true)
     }
 }

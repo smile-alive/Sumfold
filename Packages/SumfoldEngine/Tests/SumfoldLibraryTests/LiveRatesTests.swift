@@ -104,17 +104,25 @@ struct LiveRatesTests {
         #expect(failedLater.shouldRefresh(atLaunch: false, now: now.addingTimeInterval(10_800)))
     }
 
+    private func refreshed(
+        _ status: RatesStatus, apiKey: String, cacheDirectory: URL, now: Date
+    ) async -> RatesStatus {
+        status.committing(
+            await RatesStatus.fetch(apiKey: apiKey, session: session, now: now), attemptedAt: now,
+            cacheDirectory: cacheDirectory)
+    }
+
     @Test func failedRefreshKeepsTheCachedRates() async throws {
         try await withTemporaryDirectory { directory in
-            let status = await RatesStatus(snapshot: nil)
-                .refreshed(apiKey: "good", session: session, cacheDirectory: directory, now: now)
+            let status = await refreshed(
+                RatesStatus(snapshot: nil), apiKey: "good", cacheDirectory: directory, now: now)
 
             #expect(status.source == .cached(fetchedAt: now))
             #expect(status.lastError == nil)
             #expect(RatesCache.load(from: directory) == status.snapshot)
 
             let later = now.addingTimeInterval(3600)
-            let failed = await status.refreshed(apiKey: "bad", session: session, cacheDirectory: directory, now: later)
+            let failed = await refreshed(status, apiKey: "bad", cacheDirectory: directory, now: later)
 
             #expect(failed.source == .cached(fetchedAt: now))
             #expect(failed.snapshot == status.snapshot)
@@ -122,8 +130,7 @@ struct LiveRatesTests {
             #expect(failed.lastAttemptAt == later)
             #expect(RatesCache.load(from: directory)?.fetchedAt == now)
 
-            let recovered = await failed.refreshed(
-                apiKey: "good", session: session, cacheDirectory: directory, now: later)
+            let recovered = await refreshed(failed, apiKey: "good", cacheDirectory: directory, now: later)
             #expect(recovered.lastError == nil)
             #expect(recovered.source == .cached(fetchedAt: later))
         }
@@ -134,8 +141,7 @@ struct LiveRatesTests {
             let blocker = directory.appending(path: "file")
             try write("", to: blocker)
 
-            let status = await RatesStatus(snapshot: nil)
-                .refreshed(apiKey: "good", session: session, cacheDirectory: blocker, now: now)
+            let status = await refreshed(RatesStatus(snapshot: nil), apiKey: "good", cacheDirectory: blocker, now: now)
 
             #expect(status.source == .cached(fetchedAt: now))
             #expect(status.lastError == .cacheNotSaved)

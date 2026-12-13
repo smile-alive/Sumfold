@@ -45,8 +45,8 @@ struct FixtureCase: Decodable, Sendable, CustomTestStringConvertible {
     }
 
     func expectTotal(_ evaluation: Evaluation) {
-        #expect(evaluation.total?.result == expectedTotal)
-        #expect(evaluation.totalCannotCalculate == (totalCannotCalculate ?? false))
+        #expect(evaluation.total.fileTotal?.result == expectedTotal)
+        #expect((evaluation.total == .cannotCalculate) == (totalCannotCalculate ?? false))
     }
 }
 

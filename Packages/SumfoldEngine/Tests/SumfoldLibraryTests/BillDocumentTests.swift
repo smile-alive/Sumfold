@@ -17,7 +17,7 @@ struct BillDocumentTests {
             let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
 
             #expect(document.text == "# 房租\n¥4800\n")
-            #expect(document.evaluation.total?.value == 4800)
+            #expect(document.evaluation.total.fileTotal?.value == 4800)
             #expect(document.displayTitle == "房租")
             #expect(!document.hasUnsavedEdits)
             #expect(try BillDocument(url: empty, precision: 2, rates: .builtIn).displayTitle == "Untitled")
@@ -98,6 +98,37 @@ struct BillDocumentTests {
         }
     }
 
+    /// 没有权限时 `fileExists` 也是 false。当成文件已删除的话，切换账单会悄悄丢掉编辑。
+    @Test func saveThrowsWhenItCannotTellWhetherTheFileExists() async throws {
+        try await withTemporaryDirectory { root in
+            let folder = root.appending(path: "Locked")
+            let url = folder.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
+
+            document.edit("a\n2") { _ in }
+            try fileManager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
+
+            #expect(throws: (any Error).self) { try document.save() }
+            #expect(document.hasUnsavedEdits)
+        }
+    }
+
+    /// `==` 认为合成和分解的 `é` 相等，编辑器的 UTF-16 长度却不同；文档要换上编辑器的写法，高亮的偏移才对得上。
+    @Test func editKeepsTheEditorsUnicodeForm() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("# caf\u{E9}", to: url)
+            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+
+            document.edit("# cafe\u{301}") { _ in }
+
+            #expect(document.text.utf16.count == 7)
+            #expect(document.hasUnsavedEdits)
+        }
+    }
+
     @Test func reloadTakesOutsideChangesWhenThereAreNoEdits() async throws {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
@@ -111,7 +142,7 @@ struct BillDocumentTests {
             try document.reloadFromDisk()
 
             #expect(document.text == "# a\n$5")
-            #expect(document.evaluation.total?.value == 5)
+            #expect(document.evaluation.total.fileTotal?.value == 5)
             #expect(document.reloadCount == 1)
             #expect(!document.hasUnsavedEdits)
         }

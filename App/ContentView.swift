@@ -276,11 +276,10 @@ struct BillList: View {
         .onAppear { selection = model.selectedBill }
         .onChange(of: model.selectedBill) { _, bill in selection = bill }
         .onChange(of: selection) { _, url in
-            if let url {
-                if url != model.selectedBill { model.selectedBill = url }
-            } else if model.selectedBill != nil {
-                selection = model.selectedBill
-            }
+            if let url, url != model.selectedBill { model.selectedBill = url }
+            // 当前账单存不了盘时模型不切换，selectedBill 在同一次更新里改了又改回，上面的 onChange 看不到变化，
+            // 所以在这里让高亮回到实际打开的账单。点空白处取消选中也一样回去。
+            if selection != model.selectedBill { selection = model.selectedBill }
         }
         .focusedValue(\.libraryItem, model.shownSelectedBill.map(LibraryItem.bill))
         .toolbar {
@@ -476,6 +475,12 @@ struct BillGallery: View {
         // 能拿到键盘焦点，菜单栏的移到废纸篓等命令才作用于选中的卡片。
         .focusable()
         .focusEffectDisabled()
+        // 双击之外，键盘用回车打开选中的卡片。
+        .onKeyPress(.return) {
+            guard let bill = model.shownSelectedBill else { return .ignored }
+            model.openInGallery(bill)
+            return .handled
+        }
     }
 
     private func card(_ bill: Bill) -> some View {
@@ -507,6 +512,10 @@ struct BillGallery: View {
         // 单击立即选中，不等双击判定；双击打开，和备忘录一样。
         .onTapGesture(count: 2) { model.openInGallery(bill.url) }
         .simultaneousGesture(TapGesture().onEnded { model.selectedBill = bill.url })
+        // 手势对 VoiceOver 不可见：整张卡片读成一个按钮，默认动作打开。
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.openInGallery(bill.url) }
         .contextMenu { BillMenu(bill: bill) }
     }
 }
@@ -644,7 +653,7 @@ struct BillEditorMenu: View {
     let document: BillDocument
 
     var body: some View {
-        if let total = document.evaluation.total {
+        if let total = document.evaluation.total.fileTotal {
             Button("Copy Total \(total.result)") { model.copy(total.result) }
         } else {
             Button("Copy Total") {}

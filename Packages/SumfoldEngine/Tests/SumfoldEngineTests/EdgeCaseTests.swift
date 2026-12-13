@@ -168,7 +168,7 @@ struct EdgeCaseTests {
 
         #expect(evaluation.lines.map(\.result) == [nil, nil, nil])
         #expect(evaluation.lines.map(\.issue) == Array(repeating: .cannotCalculate, count: 3))
-        #expect(evaluation.total == nil)
+        #expect(evaluation.total == .cannotCalculate)
     }
 
     @Test func fractionalPowerHasNoFloatingPointNoise() {

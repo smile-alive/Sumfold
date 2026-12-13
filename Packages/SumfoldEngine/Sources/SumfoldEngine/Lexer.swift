@@ -84,19 +84,18 @@ private struct CurrencyTrie: Sendable {
     private var codes: [String] = []
 
     static let shared: CurrencyTrie = {
+        assert(Currencies.tableProblems.isEmpty, "货币表写错了：\(Currencies.tableProblems)")
         var trie = CurrencyTrie()
         for code in Currencies.codes {
             trie.insert(code, code)
         }
-        for (name, code) in Currencies.chineseNames {
+        for (name, code) in Currencies.systemChineseNames {
             trie.insert(name, code)
         }
-        for (code, symbol) in Currencies.symbols {
-            trie.insert(symbol, code)
-        }
-        for (code, words) in Currencies.names {
-            for word in words {
-                trie.insert(word, code)
+        // 表最后写入，系统升级后哪个中文名和表里的写法撞了，仍按表认。
+        for currency in Currencies.table {
+            for spelling in currency.spellings {
+                trie.insert(spelling, currency.code)
             }
         }
         return trie
@@ -166,19 +165,28 @@ private struct CurrencyTrie: Sendable {
     }
 }
 
-/// 本文件里已定义的变量。名字是单个词，整词精确匹配，区分大小写。值为 nil 的名字定义失败了，引用它的行算不出结果，
-/// 而不是退回更早的定义。
+/// 本文件里已定义的变量。名字是单个词，整词精确匹配，区分大小写。
 struct Variables {
-    private var values: [String: Quantity?] = [:]
-
-    mutating func set(_ name: String, to value: Quantity?) {
-        values[name] = .some(value)
+    enum Binding {
+        case value(Quantity)
+        /// 定义这一行算不出。引用它的行也算不出，而不是退回更早的定义。
+        case failed
     }
 
-    /// 外层 nil 是没定义，内层 nil 是定义失败。
-    func lookup(_ bytes: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> Quantity?? {
-        guard !values.isEmpty else { return nil }
-        return values[String(decoding: UnsafeBufferPointer(rebasing: bytes[range]), as: UTF8.self)]
+    private var bindings: [String: Binding] = [:]
+    /// 能匹配上某个名字的词最多几个字节，比它长的词不用查。字典按 Unicode 规范等价比较，`café` 的合成和分解写法字节数不同；
+    /// 等价写法的标量数不超过规范分解后的标量数，每个标量最多 4 字节。
+    private(set) var longestName = 0
+
+    mutating func set(_ name: String, to value: Quantity?) {
+        bindings[name] = value.map(Binding.value) ?? .failed
+        longestName = max(longestName, 4 * name.decomposedStringWithCanonicalMapping.unicodeScalars.count)
+    }
+
+    /// - Returns: 没定义时为 nil。
+    func lookup(_ bytes: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> Binding? {
+        guard range.count <= longestName else { return nil }
+        return bindings[String(decoding: UnsafeBufferPointer(rebasing: bytes[range]), as: UTF8.self)]
     }
 }
 
@@ -249,10 +257,9 @@ enum Lexer {
             }
             if let binding = variables.lookup(bytes, wordStart..<end) {
                 spans.append(RawSpan(range: wordStart..<end, category: .variable))
-                if let value = binding {
-                    tokens.append(.value(value))
-                } else {
-                    facts.broken = true
+                switch binding {
+                case .value(let value): tokens.append(.value(value))
+                case .failed: facts.broken = true
                 }
                 return end
             }
@@ -354,7 +361,8 @@ enum Lexer {
     private static func isLongerVariable(
         _ bytes: UnsafeBufferPointer<UInt8>, _ start: Int, _ currencyEnd: Int, _ variables: Variables
     ) -> Bool {
-        let end = wordEnd(bytes, from: start)
+        // 只扫到最长变量名再多一个字节：词更长就不可能是变量，不必扫完整个词。否则一长串连写的币种和数字会变成平方复杂度。
+        let end = wordEnd(bytes, from: start, limit: start + variables.longestName + 1)
         return end > currencyEnd && variables.lookup(bytes, start..<end) != nil
     }
 
@@ -539,12 +547,13 @@ enum Lexer {
 
     /// 返回从 `start` 起一个词的结尾。词以字母、中文、数字 0 到 9 或 `_` 开头，后面接着这些字符和组合符。`start` 不能开始
     /// 一个词时返回 `start`。
-    static func wordEnd(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int {
+    /// - Parameter limit: 扫到这里就停，返回值可能超过它一个字符以内。
+    static func wordEnd(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int, limit: Int = .max) -> Int {
         guard start < bytes.count, Byte.isDigit(bytes[start]) || letterLength(bytes, at: start) != nil else {
             return start
         }
         var index = start
-        while index < bytes.count, let length = continuationLength(bytes, at: index) {
+        while index < bytes.count, index < limit, let length = continuationLength(bytes, at: index) {
             index += length
         }
         return index

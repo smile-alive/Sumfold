@@ -59,8 +59,6 @@ final class LibraryModel {
     // 文件夹的键是相对资料库根目录的路径；文件名不能含「/」，所以单独一个「/」不会和任何文件夹冲突。
     private static let allBillsKey = "/"
     private static let bundleID = Bundle.main.bundleIdentifier ?? "app.sumfold.Sumfold"
-    // 只为下一次检查是否到期而醒来，真正的刷新间隔由 RatesStatus.shouldRefresh 决定。
-    private static let ratesCheckInterval = Duration.seconds(60)
 
     private(set) var root: URL?
     private(set) var tree: Folder?
@@ -108,20 +106,13 @@ final class LibraryModel {
             Task { await rescan() }
         }
     }
-    private(set) var rates = ExchangeRates.builtIn
-    private(set) var ratesStatus: RatesStatus
-    private(set) var apiKey: String?
-    private(set) var apiKeyError: String?
-    private(set) var isRefreshingRates = false
+    let ratesModel = RatesModel(bundleID: bundleID)
+    var rates: ExchangeRates { ratesModel.rates }
 
     var settingsTab = SettingsTab.general
 
     private var watchTask: Task<Void, Never>?
     private var scanGeneration = 0
-    private let keyStore = APIKeyStore(service: bundleID)
-    private let ratesCacheDirectory = URL.cachesDirectory.appending(path: bundleID, directoryHint: .isDirectory)
-    private var refreshTask: Task<Void, Never>?
-    private var ratesGeneration = 0
 
     init() {
         // 只读一次，和下面的 root 一样，因为启动参数在整个运行期间覆盖已保存的值。
@@ -136,14 +127,10 @@ final class LibraryModel {
             defaults.data(forKey: Self.listSettingsKey).flatMap {
                 try? JSONDecoder().decode([String: ListSettings].self, from: $0)
             } ?? [:]
-        ratesStatus = RatesStatus(snapshot: RatesCache.load(from: ratesCacheDirectory))
-        do {
-            apiKey = try keyStore.read()
-        } catch {
-            apiKeyError = Self.message(for: error)
+        ratesModel.onChange = { [weak self] rates in
+            self?.document?.rates = rates
+            Task { await self?.rescan() }
         }
-        updateRates()
-        startRefreshing()
         // 只读一次。`-LibraryRootPath` 启动参数在整个运行期间覆盖已保存的值，
         // `chooseRoot` 之后再读会撤销用户的选择。
         if let path = UserDefaults.standard.string(forKey: Self.rootKey), !path.isEmpty {
@@ -239,7 +226,7 @@ final class LibraryModel {
             if match != selected { selectedBill = match }
         }
         if case .folder(let url) = sidebarSelection {
-            let match = folder(at: url).map { SidebarItem.folder($0.url) } ?? .allBills
+            let match = folder(at: url).map { sidebarItem(for: $0.url) } ?? .allBills
             if match != sidebarSelection { sidebarSelection = match }
         }
     }
@@ -308,64 +295,6 @@ final class LibraryModel {
 
     func reportSaveError(_ error: any Error) {
         errorMessage = Self.message(for: error)
-    }
-
-    // MARK: Exchange rates
-
-    var ratesSource: RatesSource {
-        apiKey == nil ? .builtIn : ratesStatus.source
-    }
-
-    func saveAPIKey(_ key: String) throws(KeychainError) {
-        if key.isEmpty {
-            try keyStore.delete()
-        } else {
-            try keyStore.save(key)
-        }
-        apiKey = key.isEmpty ? nil : key
-        apiKeyError = nil
-        // 旧 key 还在途中的刷新结果作废。
-        ratesGeneration += 1
-        isRefreshingRates = false
-        updateRates()
-        startRefreshing()
-    }
-
-    func refreshRates() async {
-        guard let apiKey else { return }
-        ratesGeneration += 1
-        let generation = ratesGeneration
-        isRefreshingRates = true
-        let status = await ratesStatus.refreshed(
-            apiKey: apiKey, session: .shared, cacheDirectory: ratesCacheDirectory)
-        // 失败不提示，状态里留着原因给设置页。
-        guard generation == ratesGeneration else { return }
-        isRefreshingRates = false
-        ratesStatus = status
-        updateRates()
-    }
-
-    private func startRefreshing() {
-        refreshTask?.cancel()
-        guard apiKey != nil else { return }
-        refreshTask = Task { [weak self] in
-            var atLaunch = true
-            while !Task.isCancelled {
-                if let self, ratesStatus.shouldRefresh(atLaunch: atLaunch, now: .now) {
-                    await refreshRates()
-                }
-                atLaunch = false
-                try? await Task.sleep(for: Self.ratesCheckInterval)
-            }
-        }
-    }
-
-    private func updateRates() {
-        let rates = apiKey == nil ? ExchangeRates.builtIn : ratesStatus.snapshot?.rates ?? .builtIn
-        guard rates != self.rates else { return }
-        self.rates = rates
-        document?.rates = rates
-        Task { await rescan() }
     }
 
     // MARK: Reading the tree
@@ -442,6 +371,15 @@ final class LibraryModel {
 
     private var targetFolder: URL? { selectedFolder ?? root }
 
+    private func isRoot(_ url: URL) -> Bool {
+        root?.standardizedFileURL.path == url.standardizedFileURL.path
+    }
+
+    /// 侧栏里资料库根目录就是「全部账单」，没有自己的一项。选中项写成根目录的话，菜单的改名、移到废纸篓会作用于整个资料库。
+    private func sidebarItem(for folder: URL) -> SidebarItem {
+        isRoot(folder) ? .allBills : .folder(folder)
+    }
+
     func newBill(in folder: URL? = nil) {
         guard let folder = folder ?? shownSelectedBill?.deletingLastPathComponent() ?? targetFolder else { return }
         perform {
@@ -450,7 +388,9 @@ final class LibraryModel {
             // 新账单是空的，搜不到；退出搜索，在它所在的文件夹里显示。
             searchText = ""
             // 新账单在当前列表里看得到时不切换侧栏，例如选着「全部账单」。
-            if !Library.listShowsBills(in: folder, whenSelected: selectedFolder) { sidebarSelection = .folder(folder) }
+            if !Library.listShowsBills(in: folder, whenSelected: selectedFolder) {
+                sidebarSelection = sidebarItem(for: folder)
+            }
             // 画廊视图里新建的账单直接打开，否则没有地方打字。
             galleryDocument = newBillDocument
         }
@@ -485,6 +425,7 @@ final class LibraryModel {
 
     func commitRename(_ url: URL) {
         renaming = nil
+        guard !isRoot(url) else { return assertionFailure("renaming the library root") }
         perform { relocate(url, to: try Library.rename(url, to: renameText)) }
     }
 
@@ -554,7 +495,9 @@ final class LibraryModel {
 
     /// 同 `perform`，操作对象是 `url`。保存可能让打开的账单跟着标题改名，菜单或导出面板开着时自动保存
     /// 也可能已经改过名。如果 `url` 指向打开的账单，包括改名前的路径，`operation` 会拿到保存之后的路径。
+    /// 移动、移到废纸篓、导出都经过这里。界面上选不中根目录，万一传进来也不动整个资料库。
     private func perform(on url: URL, _ operation: (URL) throws -> Void) {
+        guard !isRoot(url) else { return assertionFailure("operating on the library root") }
         perform { try operation(document?.currentURL(of: url) ?? url) }
     }
 
@@ -595,15 +538,8 @@ final class LibraryModel {
                 localized:
                     "Sumfold can't watch the library folder, so changes made outside Sumfold won't appear automatically."
             )
-        case let error as KeychainError:
-            message(for: error)
         default:
             error.localizedDescription
         }
-    }
-
-    static func message(for error: KeychainError) -> String {
-        let detail = error.systemMessage ?? String(localized: "Unknown error")
-        return String(localized: "Keychain error \(error.status): \(detail)")
     }
 }

@@ -25,7 +25,7 @@ public enum HintDelay {
     ///
     /// - Parameters:
     ///   - heldLine: 这次编辑后被压住提示的行，见 `heldLine(afterEditOn:hasIssue:wasShown:)`。
-    ///   - cannotCalculate: 编辑后账单算不出，即 `Evaluation.totalCannotCalculate`。
+    ///   - cannotCalculate: 编辑后账单算不出，即 `Evaluation.total` 为 `.cannotCalculate`。
     ///   - wasShown: 合计栏编辑前是否正显示着「无法计算」，被压住的不算。
     public static func holdsTotalIssue(heldLine: Int?, cannotCalculate: Bool, wasShown: Bool) -> Bool {
         heldLine != nil && cannotCalculate && !wasShown

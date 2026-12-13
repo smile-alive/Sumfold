@@ -49,7 +49,7 @@ public final class BillDocument {
         Calculator.evaluate(text, precision: precision, rates: rates)
     }
 
-    public var hasUnsavedEdits: Bool { text != savedText }
+    public var hasUnsavedEdits: Bool { !text.utf16.elementsEqual(savedText.utf16) }
 
     public var displayTitle: String {
         let title = BillText.title(of: text)
@@ -64,7 +64,8 @@ public final class BillDocument {
     /// - Parameter onError: 自动保存失败时调用。连续失败只调用一次，因为每次停顿都弹同一个错误会打断输入，
     ///   保存成功后再失败才会再次调用。
     public func edit(_ text: String, onError: @escaping (any Error) -> Void) {
-        guard text != self.text else { return }
+        // 按 UTF-16 比较：`==` 认为 `café` 的合成和分解写法相等，但编辑器的高亮按 UTF-16 偏移，两种写法长度不同。
+        guard !text.utf16.elementsEqual(self.text.utf16) else { return }
         self.text = text
         evaluation = evaluate(text)
         saveTask?.cancel()
@@ -82,13 +83,25 @@ public final class BillDocument {
 
     /// 立即写入未保存的编辑，成功后让文件名随首行标题更新。没有未保存编辑或文件已不存在时什么都不做，因为
     /// 原子写入会把已删除或已移走的账单写回来，所以删除、移走前最后半秒内的编辑会丢失。
+    ///
+    /// - Throws: 判断不了文件在不在（例如没有权限）时抛出，不当成文件已不存在：调用方据此留住未保存的文本。
     public func save() throws {
         saveTask?.cancel()
-        guard hasUnsavedEdits, FileManager.default.fileExists(atPath: url.path) else { return }
+        guard hasUnsavedEdits, try Self.exists(url) else { return }
         try Library.save(text, to: url)
         savedText = text
         isFailingToSave = false
         renameToTitle()
+    }
+
+    /// `fileExists` 在没有权限时也返回 false，分不出文件被删了还是读不到。
+    private static func exists(_ url: URL) throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: url.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile {
+            return false
+        }
     }
 
     /// 只在保存成功后改名，扫描资料库时不批量改名。改名失败只是文件名没变，内容已经存好，
@@ -116,7 +129,7 @@ public final class BillDocument {
     /// 采用后写者胜策略。文件和编辑器都改过时，用编辑器文本覆盖文件，因为用户正看着编辑器，且计算器笔记没有合理的合并方式。
     public func reloadFromDisk() throws {
         // 文件已不存在或读不出来时保留当前文本，选中项随重新扫描处理。
-        guard let disk = try? Library.read(url), disk != savedText else { return }
+        guard let disk = try? Library.read(url), !disk.utf16.elementsEqual(savedText.utf16) else { return }
         if hasUnsavedEdits {
             try save()
         } else {

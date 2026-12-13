@@ -67,8 +67,7 @@ struct IssueTests {
                 nil, .cannotCalculate, .cannotCalculate, nil, nil, .cannotCalculate, .cannotCalculate,
             ])
         let total = Calculator.evaluate("$5\n10 / 0")
-        #expect(total.total == nil)
-        #expect(total.totalCannotCalculate)
+        #expect(total.total == .cannotCalculate)
     }
 
     @Test(
