@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SumfoldEngine
 import SumfoldLibrary
 import SwiftUI
@@ -38,14 +39,13 @@ struct SettingsView: View {
             Tab("Calculation", systemImage: "function", value: .calculation) { CalculationSettings() }
             Tab("Appearance", systemImage: "circle.lefthalf.filled", value: .appearance) { AppearanceSettings() }
             Tab("Exchange Rates", systemImage: "dollarsign.arrow.circlepath", value: SettingsTab.rates) {
-                RatesSettings()
+                RatesFormLayout { RatesSettings() }
             }
         }
         .frame(width: 460)
     }
 }
 
-/// Form 的理想高度比内容少约 1 pt。禁用滚动并固定顶部，避免刷新时上下跳动。
 private struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -64,6 +64,8 @@ private struct GeneralSettings: View {
     @State private var isChoosingRoot = false
     @State private var chooseError: String?
     @AppStorage(AppDelegate.showsStatusItemKey) private var showsStatusItem = AppDelegate.showsStatusItemDefault
+    @AppStorage(FormatSettings.autoFormatKey) private var formatsAutomatically = false
+    @AppStorage(FormatSettings.shortcutKey) private var formatShortcut: String?
 
     var body: some View {
         SettingsForm {
@@ -98,6 +100,26 @@ private struct GeneralSettings: View {
                     Text(chooseError).foregroundStyle(.secondary)
                 }
             }
+            Section {
+                KeyboardShortcuts.Recorder(
+                    "Shortcut",
+                    shortcut: Binding(
+                        get: { FormatSettings.shortcut(from: formatShortcut) },
+                        set: { formatShortcut = FormatSettings.stored($0) })
+                )
+                // 菜单项只接受 SwiftUI 能表示的按键，小键盘等按键存下来也不会生效。
+                .shortcutValidation { shortcut in
+                    shortcut.toSwiftUI == nil
+                        ? .disallow(reason: String(localized: "This key can't be used for menu shortcuts."))
+                        : .allow
+                }
+                // 参考 JetBrains 和 Xcode：冲突时说明被谁占用，由用户决定是否仍然使用。
+                // 主菜单含系统「服务」项，默认的拦截会挡掉很多可用组合。
+                .keyboardShortcutsConflictPolicy(KeyboardShortcuts.ConflictPolicy(menuItem: .warn))
+                Toggle("Format Automatically", isOn: $formatsAutomatically)
+            } header: {
+                Text("Format Bill")
+            }
         }
         // 主窗口关闭后，设置窗口仍需独立选取目录并显示错误。
         .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
@@ -125,10 +147,9 @@ private struct CalculationSettings: View {
         let others = all.subtracting(common).sorted()
         SettingsForm {
             Section {
-                LabeledContent("Decimal Places") {
-                    Stepper(value: $model.precision, in: LibraryModel.precisionRange) {
-                        Text(model.precision, format: .number)
-                            .monospacedDigit()
+                Picker("Decimal Places", selection: $model.precision) {
+                    ForEach(LibraryModel.precisionRange, id: \.self) { places in
+                        Text(places, format: .number).tag(places)
                     }
                 }
             } footer: {
@@ -189,6 +210,18 @@ private struct AppearanceSettings: View {
 
     private static func points(_ size: EditorFontSize) -> Int {
         Int(size.pointSize(forWidth: 0))
+    }
+}
+
+/// 表单高度带 0.5 pt 时，刷新按钮重新启用会让整页下移 1 pt。
+private struct RatesFormLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(.init(width: proposal.width, height: nil))
+        return CGSize(width: size.width, height: size.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(bounds.size))
     }
 }
 

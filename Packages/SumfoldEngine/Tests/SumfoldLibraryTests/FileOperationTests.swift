@@ -45,13 +45,26 @@ struct FileOperationTests {
         }
     }
 
-    @Test(arguments: ["", "a/b", "a:b", ".hidden"])
+    static let invalidNames = [
+        "", "a/b", "a:b", ".hidden", ".\u{301}hidden", "A/\u{301}B", "a:\u{301}b", "Expenses.app", "Folder.bundle",
+    ]
+
+    @Test(arguments: invalidNames)
     func renameRefusesInvalidNames(name: String) async throws {
         try await withTemporaryDirectory { root in
             let folder = try newFolder(in: root)
 
             #expect(throws: LibraryError.invalidName(name)) { try Library.rename(folder, to: name) }
             #expect(fileManager.fileExists(atPath: folder.path))
+        }
+    }
+
+    @Test(arguments: invalidNames)
+    func createFolderRefusesInvalidNames(name: String) async throws {
+        try await withTemporaryDirectory { root in
+            #expect(throws: LibraryError.invalidName(name)) { try Library.createFolder(in: root, base: name) }
+            let contents = try fileManager.contentsOfDirectory(atPath: root.path)
+            #expect(contents.isEmpty)
         }
     }
 

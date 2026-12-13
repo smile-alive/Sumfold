@@ -29,6 +29,12 @@ struct RawSpan {
     var category: SyntaxCategory
 }
 
+/// 范围同 `RawSpan`。
+struct RawSymbol {
+    var range: Range<Int>
+    var kind: Symbol
+}
+
 enum SumValue {
     case empty
     case value(Quantity)
@@ -47,6 +53,11 @@ struct LineFacts {
 enum Byte {
     static func isSpace(_ byte: UInt8) -> Bool {
         byte == 0x20 || byte == 0x09 || byte == 0x0D
+    }
+
+    /// 原文里的空白。归一化把 U+00A0 和 U+3000 换成空格，所以比 `isSpace(_:)` 多这两个。
+    static func isSpace(utf16 unit: UInt16) -> Bool {
+        unit == 0x20 || unit == 0x09 || unit == 0x0D || unit == 0xA0 || unit == 0x3000
     }
 
     static func isDigit(_ byte: UInt8) -> Bool {
@@ -187,7 +198,7 @@ enum Lexer {
     /// 只报告第一个未知词，继续扫描以保留后续高亮。
     static func scan(
         _ bytes: UnsafeBufferPointer<UInt8>, from start: Int, variables: Variables, sum: SumValue,
-        tokens: inout [Token], spans: inout [RawSpan]
+        tokens: inout [Token], spans: inout [RawSpan], symbols: inout [RawSymbol]
     ) -> LineFacts {
         tokens.removeAll(keepingCapacity: true)
         var facts = LineFacts()
@@ -230,6 +241,7 @@ enum Lexer {
         func word(at wordStart: Int) -> Int {
             let end = wordEnd(bytes, from: wordStart)
             if equalsIgnoringCase(bytes, wordStart..<end, "in") {
+                symbols.append(RawSymbol(range: wordStart..<end, kind: .convert))
                 return convert(after: end)
             }
             if equalsIgnoringCase(bytes, wordStart..<end, "sum") {
@@ -312,10 +324,12 @@ enum Lexer {
                 default: nil
                 }
             if let token {
+                symbols.append(RawSymbol(range: index..<index + 1, kind: symbol(for: token, after: tokens.last)))
                 tokens.append(token)
                 index += 1
             } else if byte == 0xC3, index + 1 < bytes.count, bytes[index + 1] == 0x97 || bytes[index + 1] == 0xB7 {
                 // × 和 ÷。
+                symbols.append(RawSymbol(range: index..<index + 2, kind: .binaryOperator))
                 tokens.append(.op(bytes[index + 1] == 0x97 ? .multiply : .divide))
                 index += 2
             } else if letterLength(bytes, at: index) != nil {
@@ -329,6 +343,22 @@ enum Lexer {
             }
         }
         return facts
+    }
+
+    /// `Parser.prefix` 在行首、运算符和左括号之后读值，那里的加减号是正负号。
+    private static func symbol(for token: Token, after previous: Token?) -> Symbol {
+        switch token {
+        case .op(.add), .op(.subtract):
+            switch previous {
+            case nil, .op, .leftParen: .sign
+            case .value, .percent, .rightParen, .convert: .binaryOperator
+            }
+        case .op: .binaryOperator
+        case .percent: .percent
+        case .leftParen: .openParen
+        case .rightParen: .closeParen
+        case .value, .convert: preconditionFailure("Only punctuation tokens are symbols")
+        }
     }
 
     private static func startsNumber(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int) -> Bool {

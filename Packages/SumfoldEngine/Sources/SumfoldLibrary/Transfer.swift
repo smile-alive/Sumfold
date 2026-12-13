@@ -30,10 +30,12 @@ extension Library {
     private static func importItem(_ source: URL, into folder: URL, libraryRoot root: URL) throws -> URL {
         let name = source.lastPathComponent
         // 以点开头的项导入后不会出现在资料库中。
-        if name.hasPrefix(".") { throw LibraryError.invalidName(name) }
+        if name.unicodeScalars.first == "." { throw LibraryError.invalidName(name) }
         if isInside(source, root) { throw LibraryError.alreadyInLibrary(name) }
         if isInside(folder, source) { throw LibraryError.copyIntoItself(name) }
-        let isFolder = try isFolder(source)
+        // 文件包（如 `.app`）在扫描时被跳过，按普通文件处理。
+        let isPackage = try source.resolvingSymlinksInPath().resourceValues(forKeys: [.isPackageKey]).isPackage == true
+        let isFolder = try isFolder(source) && !isPackage
         if !isFolder, source.pathExtension != billExtension { throw LibraryError.notABill(name) }
         return try copyUnique(source, isFolder: isFolder, into: folder)
     }

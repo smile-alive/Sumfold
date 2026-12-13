@@ -9,8 +9,9 @@ struct ContentView: View {
     @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
     /// 列表和画廊用不同的分栏值隐藏侧栏，切换视图时只保留显隐状态。
     @State private var isSidebarHidden = false
-    /// 等侧栏展开后再显示新建按钮，避免工具栏重排打断动画。
-    @State private var isSidebarSettled = true
+    /// 新建文件夹按钮缩到 0 后才从工具栏移除，展开侧栏时先放回再放大。
+    @State private var newFolderScale: CGFloat = 1
+    @State private var isNewFolderHidden = false
 
     var body: some View {
         @Bindable var model = model
@@ -36,11 +37,13 @@ struct ContentView: View {
                 }
             } else {
                 splitView
-                    .task(id: isSidebarSettled) {
-                        guard !isSidebarSettled else { return }
-                        // 侧栏展开约需 250 ms，预留动画结束的时间。
-                        try? await Task.sleep(for: .milliseconds(400))
-                        isSidebarSettled = true
+                    .task(id: isSidebarHidden) {
+                        guard !isSidebarHidden, isNewFolderHidden else { return }
+                        // 侧栏还没展开时放回按钮，工具栏会因宽度不足重排。展开约需 250 ms。
+                        try? await Task.sleep(for: .milliseconds(300))
+                        guard !Task.isCancelled else { return }
+                        isNewFolderHidden = false
+                        withAnimation(.spring(duration: 0.3, bounce: 0.25)) { newFolderScale = 1 }
                     }
                     .onChange(of: viewMode) { model.galleryDocument = nil }
                     .searchable(text: $model.searchText, placement: .toolbar)
@@ -61,9 +64,12 @@ struct ContentView: View {
             case .failure(let error): model.errorMessage = error.localizedDescription
             }
         }
-        .alert("Rename", item: $model.renaming) { folder in
-            TextField("Name", text: $model.renameText)
-            Button("Rename") { model.commitRename(folder) }
+        .alert(folderNamingTitle, item: $model.folderNaming) { naming in
+            TextField("Name", text: $model.folderName)
+            switch naming {
+            case .create: Button("Create") { model.commitFolderName(naming) }
+            case .rename: Button("Rename") { model.commitFolderName(naming) }
+            }
             Button("Cancel", role: .cancel) {}
         }
         .alert("Couldn't Complete the Action", item: $model.errorMessage) { _ in
@@ -80,7 +86,7 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var splitView: some View {
-        let sidebar = Sidebar(showsNewFolder: !isSidebarHidden && isSidebarSettled)
+        let sidebar = Sidebar(newFolderScale: newFolderScale, isNewFolderHidden: isNewFolderHidden)
             .navigationSplitViewColumnWidth(min: Sidebar.minWidth, ideal: 230)
         switch viewMode {
         case .list:
@@ -114,9 +120,19 @@ struct ContentView: View {
             get: { isSidebarHidden ? sidebarHidden : .all },
             set: { visibility in
                 let hidden = visibility != .all
-                if isSidebarHidden, !hidden { isSidebarSettled = false }
+                guard hidden != isSidebarHidden else { return }
                 isSidebarHidden = hidden
+                guard hidden else { return }
+                withAnimation(.easeIn(duration: 0.12)) {
+                    newFolderScale = 0
+                } completion: {
+                    if isSidebarHidden { isNewFolderHidden = true }
+                }
             })
+    }
+
+    private var folderNamingTitle: LocalizedStringKey {
+        if case .create = model.folderNaming { "New Folder" } else { "Rename" }
     }
 
     private var chooseFolderButton: some View {
@@ -130,8 +146,10 @@ struct Sidebar: View {
     static let minWidth: CGFloat = 200
 
     @Environment(LibraryModel.self) private var model
+    @Environment(\.appearsActive) private var appearsActive
     /// SwiftUI 收起侧栏时不会自动隐藏工具栏按钮。
-    let showsNewFolder: Bool
+    let newFolderScale: CGFloat
+    let isNewFolderHidden: Bool
 
     var body: some View {
         @Bindable var model = model
@@ -148,12 +166,24 @@ struct Sidebar: View {
             }
         }
         .toolbar {
-            if showsNewFolder {
-                ToolbarItem {
-                    Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
-                        .help("New Folder")
-                }
+            ToolbarItem {
+                Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
+                    .help("New Folder")
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 15))
+                    // 自绘按钮不会跟系统工具栏一样在窗口失焦时变灰。
+                    .foregroundStyle(appearsActive ? .primary : .tertiary)
+                    // 与工具栏里边栏按钮的玻璃圆底同尺寸。
+                    .frame(width: 36, height: 36)
+                    .contentShape(.circle)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .scaleEffect(newFolderScale)
+                    .opacity(newFolderScale)
             }
+            // 工具栏共享的玻璃底不随 scaleEffect 缩放，改由按钮自己画。
+            .sharedBackgroundVisibility(.hidden)
+            .hidden(isNewFolderHidden)
         }
         .focusedValue(\.libraryItem, model.selectedFolder.map(LibraryItem.folder))
     }
@@ -188,13 +218,17 @@ struct BillList: View {
         let bills = sections.flatMap(\.bills)
         let titles = Bill.listTitles(bills)
         let row = RowStyle(
-            sort: model.listSettings.effectiveSort,
+            sort: model.listSettings.sort,
             showsFolder: model.isSearching || model.selectedFolder == nil)
         Group {
             switch viewMode {
             // 空列表首次插入多行内容时会沿用单行高度，截掉后两行。
             case .list where model.tree != nil:
                 List(selection: $selection) {
+                    // 占位行放进 List 本身，尺寸和缩进才与真实账单行一致。
+                    if bills.isEmpty, !model.isSearching {
+                        EmptyBillRows(folderName: emptyFolderName)
+                    }
                     ForEach(sections) { section in
                         Section {
                             ForEach(section.bills) { bill in
@@ -239,11 +273,10 @@ struct BillList: View {
             if bills.isEmpty, model.tree != nil {
                 if model.isSearching {
                     ContentUnavailableView.search(text: model.searchText)
-                } else {
-                    ContentUnavailableView {
-                        Label("No Bills", systemImage: "doc.text")
-                    } actions: {
-                        Button("New Bill") { model.newBill() }
+                } else if viewMode == .gallery {
+                    VStack(spacing: 28) {
+                        EmptyCardStack()
+                        EmptyBillMessage(folderName: emptyFolderName)
                     }
                 }
             }
@@ -305,6 +338,118 @@ struct BillList: View {
         if let url = model.selectedFolder { return model.folder(at: url)?.name ?? url.lastPathComponent }
         return String(localized: "All Bills")
     }
+
+    /// nil 表示「全部账单」。
+    private var emptyFolderName: String? {
+        model.selectedFolder.map { _ in locationName }
+    }
+}
+
+/// 淡化的占位行提示账单会出现在哪里，比单个图标更像列表本身。
+private struct EmptyBillRows: View {
+    let folderName: String?
+
+    /// 占位样式对中文只量出部分字宽，示例文字用拉丁字符。
+    private static let samples = [
+        (title: "Monthly bills", amount: "5,123.45 CNY", detail: "Rent = ¥4800"),
+        (title: "Coffee", amount: "39.80 USD", detail: "Latte $5.20 × 2"),
+        (title: "Year-end trip", amount: "12,400.00 CNY", detail: "Flights ¥2380"),
+    ]
+
+    var body: some View {
+        let date = Date.now.formatted(date: .numeric, time: .omitted)
+        ForEach(Self.samples.indices, id: \.self) { index in
+            let sample = Self.samples[index]
+            BillRowLayout(title: sample.title, amount: sample.amount, date: date) {
+                Text(verbatim: sample.detail)
+            }
+            .redacted(reason: .placeholder)
+            .opacity([1, 0.6, 0.3][index])
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .listRowSeparator(.hidden)
+            .listRowBackground(
+                index == 0
+                    ? RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .padding(.horizontal, 10) : nil)
+        }
+        EmptyBillMessage(folderName: folderName)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 32)
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// 画廊为空时的插图：一叠错开的空白账单卡片。
+private struct EmptyCardStack: View {
+    var body: some View {
+        ZStack {
+            card.rotationEffect(.degrees(-8)).opacity(0.55)
+            card.rotationEffect(.degrees(7)).opacity(0.75)
+            card
+                .overlay(alignment: .topLeading) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        line(70)
+                        line(100)
+                        line(84)
+                        Capsule().fill(.tint.opacity(0.2)).frame(width: 46, height: 5)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 12)
+                }
+                .shadow(color: .black.opacity(0.08), radius: 6, y: 4)
+                .offset(y: 4)
+        }
+        .frame(width: 200, height: 130)
+        .accessibilityHidden(true)
+    }
+
+    private var card: some View {
+        RoundedRectangle(cornerRadius: 9)
+            .fill(.background)
+            .strokeBorder(.separator)
+            .frame(width: 140, height: 105)
+    }
+
+    private func line(_ width: CGFloat) -> some View {
+        Capsule().fill(.quaternary).frame(width: width, height: 5)
+    }
+}
+
+private struct EmptyBillMessage: View {
+    @Environment(LibraryModel.self) private var model
+    /// nil 表示「全部账单」。
+    let folderName: String?
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 4) {
+                Group {
+                    if let folderName {
+                        Text("No bills in “\(folderName)” yet")
+                    } else {
+                        Text("No bills yet")
+                    }
+                }
+                .font(.headline)
+                Text("New bills will appear here.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.center)
+            Button {
+                model.newBill()
+            } label: {
+                HStack(spacing: 6) {
+                    Label("New Bill", systemImage: "plus")
+                    // 快捷键由菜单里的「新建账单」提供，这里只做提示。
+                    Text(verbatim: "⌘N").foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(.horizontal, 24)
+    }
 }
 
 private struct ListIdentity: Hashable {
@@ -317,14 +462,13 @@ struct ListSettingsMenus: View {
     @Binding var settings: ListSettings
 
     var body: some View {
-        let sort = settings.effectiveSort
+        let sort = settings.sort
         Menu("Sort By") {
             Picker("Sort By", selection: $settings.sort) {
-                Text("Default (Date Edited)").tag(BillSort?.none)
-                Text("Date Edited").tag(BillSort?.some(.modified))
-                Text("Date Created").tag(BillSort?.some(.created))
-                Text("Title").tag(BillSort?.some(.title))
-                Text("Amount").tag(BillSort?.some(.amount))
+                Text("Date Edited").tag(BillSort.modified)
+                Text("Date Created").tag(BillSort.created)
+                Text("Title").tag(BillSort.title)
+                Text("Amount").tag(BillSort.amount)
             }
             .pickerStyle(.inline)
             Divider()
@@ -345,9 +489,8 @@ struct ListSettingsMenus: View {
         }
         Menu("Group By Date") {
             Picker("Group By Date", selection: $settings.groupsByDate) {
-                Text("Default (On)").tag(Bool?.none)
-                Text("On").tag(Bool?.some(true))
-                Text("Off").tag(Bool?.some(false))
+                Text("On").tag(true)
+                Text("Off").tag(false)
             }
             .pickerStyle(.inline)
         }
@@ -388,30 +531,42 @@ struct BillRow: View {
     let folder: String
 
     var body: some View {
+        BillRowLayout(title: title, amount: bill.total?.result, date: style.date(of: bill)) {
+            if style.showsFolder {
+                Label(folder, systemImage: "folder")
+            } else {
+                Text(bill.preview)
+            }
+        }
+    }
+}
+
+/// 空列表的占位行也用这套布局，保证和真实账单行一样大。
+struct BillRowLayout<Detail: View>: View {
+    let title: String
+    let amount: String?
+    let date: String
+    @ViewBuilder let detail: Detail
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title)
                     .font(.headline)
                     .lineLimit(1)
                 Spacer()
-                if let total = bill.total {
-                    Text(total.result)
+                if let amount {
+                    Text(amount)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 6) {
-                Text(style.date(of: bill))
+                Text(date)
                     .layoutPriority(1)
-                Group {
-                    if style.showsFolder {
-                        Label(folder, systemImage: "folder")
-                    } else {
-                        Text(bill.preview)
-                    }
-                }
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                detail
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
             .font(.subheadline)
         }
@@ -432,7 +587,7 @@ struct BillGallery: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 200, maximum: 260), spacing: 20, alignment: .top)],
+                columns: [GridItem(.adaptive(minimum: 220, maximum: 220), spacing: 20, alignment: .top)],
                 alignment: .leading, spacing: 24
             ) {
                 ForEach(sections) { section in

@@ -1,3 +1,4 @@
+import KeyboardShortcuts
 import SwiftUI
 
 @main
@@ -18,13 +19,7 @@ struct SumfoldApp: App {
         .onChange(of: showsStatusItem, initial: true) { appDelegate.setStatusItemVisible(showsStatusItem) }
         .commands {
             LibraryCommands(library: library, showMainWindow: appDelegate.showMainWindow)
-            CommandGroup(after: .pasteboard) {
-                Button("Copy Line Result") {
-                    NSApp.sendAction(#selector(EditorTextView.copyLineResult(_:)), to: nil, from: nil)
-                }
-                .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(library.document == nil)
-            }
+            EditorCommands()
             // Cmd+F 留给编辑器内的查找。
             CommandGroup(after: .textEditing) {
                 Button("Search") {
@@ -41,6 +36,27 @@ struct SumfoldApp: App {
         Settings {
             SettingsView()
                 .environment(library)
+        }
+    }
+}
+
+/// 只作用于编辑区，焦点不在编辑区时置灰。
+private struct EditorCommands: Commands {
+    @AppStorage(FormatSettings.shortcutKey) private var formatShortcut: String?
+    @FocusedValue(\.isEditingBill) private var isEditingBill
+
+    var body: some Commands {
+        CommandGroup(after: .pasteboard) {
+            Button("Copy Line Result") {
+                NSApp.sendAction(#selector(EditorTextView.copyLineResult(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .disabled(isEditingBill != true)
+            Button("Format Bill") {
+                NSApp.sendAction(#selector(EditorTextView.formatBill(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut(FormatSettings.shortcut(from: formatShortcut)?.toSwiftUI)
+            .disabled(isEditingBill != true)
         }
     }
 }

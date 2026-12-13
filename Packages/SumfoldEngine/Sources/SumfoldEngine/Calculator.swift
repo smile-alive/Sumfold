@@ -33,8 +33,28 @@ public struct LineEvaluation: Sendable, Hashable {
     /// 有提示时 `result` 为 nil。
     public var issue: LineIssue?
     public var spans: [SyntaxSpan]
+    /// 有提示的行可能不完整。
+    public var symbols: [SymbolSpan]
     /// 仅直接使用 `sum` 的行算作汇总行。
     public var isAggregate: Bool
+}
+
+/// 运算符、正负号、`%`、括号、定义的 `=` 和 `in` 在原文中的位置，供整理格式使用，编辑区不着色。
+public struct SymbolSpan: Sendable, Hashable {
+    /// 相对全文起点的 UTF-16 偏移。
+    public var range: Range<Int>
+    public var kind: Symbol
+}
+
+public enum Symbol: Sendable, Hashable {
+    case binaryOperator
+    /// 出现在值的位置上的 `+` 或 `-`。
+    case sign
+    case percent
+    case openParen
+    case closeParen
+    case equals
+    case convert
 }
 
 public struct FileTotal: Sendable, Hashable {
@@ -107,6 +127,7 @@ private struct DocumentEvaluator {
     private var utf16Offsets: [Int] = []
     private var tokens: [Token] = []
     private var spans: [RawSpan] = []
+    private var symbols: [RawSymbol] = []
 
     init(precision: Int, arithmetic: Arithmetic) {
         self.precision = precision
@@ -115,6 +136,7 @@ private struct DocumentEvaluator {
 
     mutating func evaluateLine(_ line: UnsafeBufferPointer<UInt8>) {
         spans.removeAll(keepingCapacity: true)
+        symbols.removeAll(keepingCapacity: true)
         let outcome = evaluate(line)
         let lineNumber = lines.count + 1
         // 跳过汇总行，避免重复计入小计。
@@ -130,7 +152,7 @@ private struct DocumentEvaluator {
         lines.append(
             LineEvaluation(
                 result: outcome.value?.formatted(precision: precision),
-                issue: outcome.issue, spans: utf16Spans(), isAggregate: outcome.isAggregate))
+                issue: outcome.issue, spans: utf16Spans(), symbols: utf16Symbols(), isAggregate: outcome.isAggregate))
     }
 
     mutating func finish() -> Evaluation {
@@ -198,6 +220,7 @@ private struct DocumentEvaluator {
                 }
                 name = Lexer.text(bytes, range)
                 spans.append(RawSpan(range: range, category: .variable))
+                symbols.append(RawSymbol(range: equalsIndex..<equalsIndex + 1, kind: .equals))
             case .reserved(let text):
                 outcome.issue = .nameIsReserved(text)
                 return outcome
@@ -211,7 +234,8 @@ private struct DocumentEvaluator {
         }
 
         let facts = Lexer.scan(
-            bytes, from: start, variables: variables, sum: block.sum, tokens: &tokens, spans: &spans)
+            bytes, from: start, variables: variables, sum: block.sum, tokens: &tokens, spans: &spans,
+            symbols: &symbols)
         outcome.isAggregate = facts.usesSum
         if let word = facts.unknown {
             outcome.issue = .unknownWord(word)
@@ -337,11 +361,15 @@ private struct DocumentEvaluator {
     }
 
     private func utf16Spans() -> [SyntaxSpan] {
-        spans.map { span in
-            SyntaxSpan(
-                range: utf16Offsets[span.range.lowerBound]..<utf16Offsets[span.range.upperBound],
-                category: span.category)
-        }
+        spans.map { SyntaxSpan(range: utf16Range($0.range), category: $0.category) }
+    }
+
+    private func utf16Symbols() -> [SymbolSpan] {
+        symbols.map { SymbolSpan(range: utf16Range($0.range), kind: $0.kind) }
+    }
+
+    private func utf16Range(_ range: Range<Int>) -> Range<Int> {
+        utf16Offsets[range.lowerBound]..<utf16Offsets[range.upperBound]
     }
 
     private static let headerMark = Array("# ".utf8)

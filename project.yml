@@ -8,6 +8,9 @@ options:
 packages:
   SumfoldEngine:
     path: Packages/SumfoldEngine
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    from: 3.1.0
 
 configFiles:
   Debug: Config/Signing.xcconfig
@@ -54,6 +57,7 @@ targets:
         product: SumfoldEngine
       - package: SumfoldEngine
         product: SumfoldLibrary
+      - package: KeyboardShortcuts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.Sumfold
