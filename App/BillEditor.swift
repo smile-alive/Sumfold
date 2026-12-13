@@ -18,7 +18,6 @@ struct BillEditor: View {
             }
             EditorView(
                 document: document, fontSize: fontSize,
-                // 新建的账单，以及在画廊里双击打开的账单，打开后直接可以打字。
                 takesFocus: [model.newBillDocument, model.galleryDocument].contains(ObjectIdentifier(document)),
                 onError: model.reportSaveError, onTotalIssueHeldChange: { totalIssueHeld = $0 })
             Divider()
@@ -123,12 +122,11 @@ struct EditorView: NSViewRepresentable {
         guard let textView = scrollView.documentView as? EditorTextView else { return }
         let coordinator = context.coordinator
         textView.fontSize = fontSize
-        // 只有从磁盘重新载入才替换文本；用户编辑的内容本来就在 text view 里。
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount
             textView.load(document.text, evaluation: document.evaluation)
         } else if document.evaluation != coordinator.shown {
-            // 文本不变、结果变了，例如换精度或汇率。这里用 show 而不是 load，以保留撤销历史。
+            // 只更新结果，避免重新加载文本清空撤销历史。
             textView.show(document.evaluation)
         }
         coordinator.shown = document.evaluation
@@ -140,15 +138,14 @@ struct EditorView: NSViewRepresentable {
         var reloadCount = 0
         var shown: Evaluation?
         weak var textView: EditorTextView?
-        // 每个账单一个，重新载入时只清它，不影响窗口里其他撤销动作。
+        // 每份账单独立管理撤销历史，重新加载时不影响窗口里的其他操作。
         private let undoManager = UndoManager()
 
         init(document: BillDocument, onError: @escaping (any Error) -> Void) {
             self.document = document
             self.onError = onError
             super.init()
-            // TextKit 2 的 text view 在撤销和重做时不发文本变化通知，没有这两个监听，document、结果和自动保存
-            // 会停留在撤销前的文本。
+            // TextKit 2 撤销和重做时不发送文本变化通知，需单独同步文档。
             for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
                 NotificationCenter.default.addObserver(
                     self, selector: #selector(undoManagerDidChange), name: name, object: undoManager)
@@ -165,8 +162,7 @@ struct EditorView: NSViewRepresentable {
 
         private func sync() {
             guard let textView else { return }
-            // 输入法组字期间，例如拼音输入，marked text 还不算用户的文本，此时改 storage 属性会打断组字。
-            // 提交后会再发一次变化。
+            // 修改文本属性会打断输入法组字，等提交后再同步。
             guard !textView.hasMarkedText() else {
                 textView.compositionDidChange()
                 return
@@ -201,16 +197,15 @@ final class EditorTextView: NSTextView {
     private let resultsView = ResultsView(font: defaultFont, boldFont: bold(defaultFont))
     private var lines: [LineEvaluation] = []
     private var lineStarts = [0]
-    // `lines` 所依据文本的行起始 UTF-16 偏移，span 的偏移相对于它。只在输入法组字期间与 `lineStarts` 不同。
+    // 计算时的 UTF-16 行首偏移。组字期间，编辑器里的行首位置可能已经改变。
     private var evaluatedLineStarts = [0]
     private var heldHintLine: Int?
     var onTotalIssueHeldChange: ((Bool) -> Void)?
     private var totalIssueHeld = false {
         didSet {
             guard totalIssueHeld != oldValue else { return }
-            // 压住要和这次编辑的结果同一帧告诉合计栏，否则它先闪一下「无法计算」；压住只发生在用户编辑后的 sync 里。
-            // 放开可能发生在 updateNSView 里，那时同步改 SwiftUI 状态是在视图更新中改状态，所以晚一轮再报，
-            // 报的是那时的值，不会盖掉期间新的压住。
+            // 编辑时立即隐藏合计错误，避免闪烁。若在 updateNSView 中恢复显示，
+            // 需等视图更新结束后读取最新状态，以免覆盖下一次编辑。
             if totalIssueHeld {
                 onTotalIssueHeldChange?(true)
             } else {
@@ -227,7 +222,7 @@ final class EditorTextView: NSTextView {
     init() {
         let layoutManager = NSTextLayoutManager()
         let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
-        // 容器宽度改由 setFrameSize 扣除结果列后设置。
+        // setFrameSize 需为结果列预留宽度。
         container.widthTracksTextView = false
         layoutManager.textContainer = container
         let storage = NSTextContentStorage()
@@ -252,7 +247,7 @@ final class EditorTextView: NSTextView {
         isAutomaticDataDetectionEnabled = false
         isAutomaticTextCompletionEnabled = false
         inlinePredictionType = .no
-        // 否则 macOS 会在行内显示它自己的结果，和结果列并排。
+        // 避免 macOS 在行内重复显示计算结果。
         mathExpressionCompletionType = .no
         writingToolsBehavior = .none
 
@@ -292,10 +287,8 @@ final class EditorTextView: NSTextView {
         show(evaluation)
     }
 
-    /// - Parameter afterEdit: 用户刚编辑过文本。只有这时插入点所在行新出现的提示才延迟显示；打开、重新载入、换小数位数或
-    ///   汇率时立即显示。
     func show(_ evaluation: Evaluation, afterEdit: Bool = false) {
-        // 组字期间 storage 里有 marked text，结果的偏移对不上，boldHeaders 会越界；提交后 sync 会再来一次。
+        // 组字期间，计算结果的偏移与文本存储不一致。
         guard !hasMarkedText() else {
             compositionDidChange()
             return
@@ -308,8 +301,7 @@ final class EditorTextView: NSTextView {
         let cursorLine = lineIndex(at: selectedRange().location)
         let totalIssueWasShown = totalCannotCalculate && !totalIssueHeld
         totalCannotCalculate = evaluation.total == .cannotCalculate
-        // shortcut: 按行号对比编辑前后的提示，在有提示的行首回车或退格并行时行号错开，已显示的提示会空半秒；
-        // 用户觉得闪时改成按编辑范围换算编辑前的行号。
+        // 拆分或合并行时，行号变化可能让旧提示再次延迟。若出现闪烁，按编辑范围换算原行号。
         holdHint(
             afterEdit
                 ? HintDelay.heldLine(
@@ -320,7 +312,7 @@ final class EditorTextView: NSTextView {
         totalIssueHeld = HintDelay.holdsTotalIssue(
             heldLine: heldHintLine, cannotCalculate: totalCannotCalculate, wasShown: totalIssueWasShown)
         boldHeaders()
-        // 离编辑处很远的结果也会变化，例如下方的 `sum`，而它所在行不会重新布局。
+        // 下方的 `sum` 即使没有重新布局，也可能需要更新结果。
         decorateViewport()
         announceCursorLineResult(ifChangedFrom: spokenBefore)
     }
@@ -348,8 +340,7 @@ final class EditorTextView: NSTextView {
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
         guard heldHintLine != nil else { return }
-        // 编辑引起的选区变化可能早于这次编辑的 show，那时 lineStarts 还是旧文本的，在行尾打字会被误判成换了行；
-        // 等这一轮事件处理完、show 跑过之后再判断。
+        // 选区通知可能早于行首偏移更新，下一轮再判断是否换行。
         Task { [weak self] in
             guard let self,
                 HintDelay.heldLine(heldHintLine, afterCursorMovedTo: lineIndex(at: selectedRange().location)) == nil
@@ -381,17 +372,15 @@ final class EditorTextView: NSTextView {
         return lines[line].result ?? (line == heldHintLine ? nil : lines[line].issue?.hint)
     }
 
-    /// 结果列是画出来的，VoiceOver 不会自己发现它变了。这里只播报插入点所在行。如果每次按键都念
-    /// 其他行的变化，例如下方的 `sum`，会盖住打字回显。
+    /// VoiceOver 无法感知自绘结果的变化。只播报光标所在行，避免盖过打字回显。
     private func announceCursorLineResult(ifChangedFrom before: String?) {
         guard window?.firstResponder === self, let after = cursorLineSpokenResult, after != before else { return }
-        // AppKit 头文件要求这条通知发给 application 元素。
+        // AppKit 要求将播报通知发送给应用元素。
         NSAccessibility.post(
             element: NSApp as Any, notification: .announcementRequested,
             userInfo: [.announcement: after, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
-    /// 输入法组字期间，让 marked text 下方的行保持各自的结果和颜色；提交后计算结果再同步。
     func compositionDidChange() {
         lineStarts = currentLineStarts()
         decorateViewport()
@@ -426,7 +415,7 @@ final class EditorTextView: NSTextView {
         NSFont(name: "Menlo", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 
-    /// 行距随字号缩放，整行高约为字号的 1.5 倍；用 lineSpacing 而不是 lineHeightMultiple，插入点和结果的 baseline 不会被拉高。
+    /// 用 lineSpacing 调整行距，避免 lineHeightMultiple 抬高插入点和结果基线。
     private static func paragraph(for font: NSFont) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.lineSpacing = (font.pointSize * 0.35).rounded()
@@ -437,7 +426,7 @@ final class EditorTextView: NSTextView {
         NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
     }
 
-    /// 直接改文本存储的字体属性而不是 `load`，撤销历史和选区都保留。
+    /// 直接修改字体，保留选区和撤销历史。
     private func applyFontSize() {
         let size = fontSize.pointSize(forWidth: bounds.width)
         guard size != regularFont.pointSize else { return }
@@ -448,7 +437,7 @@ final class EditorTextView: NSTextView {
         resultsView.font = regularFont
         resultsView.boldFont = boldFont
         guard let storage = textStorage, storage.length > 0 else { return }
-        // 旧字号的粗体也要先换掉，boldHeaders 只认当前这一种粗体。
+        // boldHeaders 只识别当前字号的粗体。
         storage.beginEditing()
         let all = NSRange(location: 0, length: storage.length)
         storage.addAttribute(.font, value: regularFont, range: all)
@@ -465,18 +454,13 @@ final class EditorTextView: NSTextView {
         decorateViewport()
     }
 
-    /// 给已布局的行上色，并把每行的结果放在其段落首个 line fragment 的 baseline 上，
-    /// 折行的表达式因此结果在第一行。
-    ///
-    /// 在每次 viewport 布局后运行，而不是放进 `renderingAttributesValidator`。计算结果还是旧文本时布局的
-    /// fragment 不会再被校验，会一直没有颜色。
+    /// 折行时，结果对齐首行基线。布局可能早于计算完成，单靠 renderingAttributesValidator 会漏掉高亮。
     private func decorateViewport() {
         defer { updateHintToolTips() }
         guard let layoutManager = textLayoutManager,
             let viewport = layoutManager.textViewportLayoutController.viewportRange
         else { return }
         let origin = textContainerOrigin
-        // 和正文左边距对称，悬浮滚动条压不到结果。
         let right = bounds.width - textContainerInset.width - (textContainer?.lineFragmentPadding ?? 0)
         let documentStart = contentStorage.documentRange.location
         var items: [ResultsView.Item] = []
@@ -499,7 +483,7 @@ final class EditorTextView: NSTextView {
                         text: result, isBold: lines[line].isAggregate, isHint: false, width: resultsWidth,
                         baseline: baseline))
             } else if let issue = lines[line].issue, line != heldHintLine {
-                // typographicBounds 相对 layout fragment，宽度是含行尾空格的字形宽度，不是容器宽度。
+                // typographicBounds 的宽度包含行尾空格，坐标相对当前布局片段。
                 let lineEnd = origin.x + frame.minX + first.typographicBounds.maxX
                 let width = ResultColumn.hintWidth(
                     right: right, lineEnd: lineEnd, gap: Self.gutter, minimum: resultsWidth)
@@ -512,7 +496,7 @@ final class EditorTextView: NSTextView {
             resultsView.items = []
             return
         }
-        // 横向覆盖整个正文宽度，提示才能向左用到正文末尾空出来的位置；每项自己的 width 限定它画多宽。
+        // 提示可向左延伸到正文末尾的空白处。
         resultsView.frame = NSRect(
             x: textContainerInset.width, y: top, width: right - textContainerInset.width, height: bottom - top)
         resultsView.items = items.map { item in
@@ -522,7 +506,7 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    /// 截断的提示悬停时显示全文。tooltip 挂在 text view 上而不是结果列上，因为结果列不接收鼠标，点击要穿透到这里。
+    /// 结果列不接收鼠标事件，悬停提示由文本视图处理。
     private func updateHintToolTips() {
         removeAllToolTips()
         for hint in resultsView.truncatedHints {
@@ -542,7 +526,7 @@ final class EditorTextView: NSTextView {
 
     // MARK: Syntax
 
-    /// 用 rendering attributes 上色，它不改变布局，所以长账单每次按键重新上色也不会跳动滚动位置。
+    /// 渲染属性不触发布局，重新上色时滚动位置保持不变。
     private func colorSyntax(in fragment: NSTextLayoutFragment) {
         guard let layoutManager = textLayoutManager else { return }
         let documentStart = contentStorage.documentRange.location
@@ -550,7 +534,6 @@ final class EditorTextView: NSTextView {
         let start = contentStorage.offset(from: documentStart, to: paragraph.location)
         let length = contentStorage.offset(from: paragraph.location, to: paragraph.endLocation)
         let line = lineIndex(at: start)
-        // 输入法自己绘制 marked text；提交前不动这一行。
         if hasMarkedText(), NSLocationInRange(markedRange().location, NSRange(location: start, length: length + 1)) {
             return
         }
@@ -568,11 +551,11 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    // 字体属于布局而非 rendering，所以写进 text storage，且只改字重有变化的范围。
+    // 字重影响布局，必须写入文本存储。
     private func boldHeaders() {
         guard let storage = textStorage else { return }
         var headers = IndexSet()
-        // 和高亮一样只用落在 storage 里的范围：越界的 addAttribute 会抛 NSRangeException 直接崩溃。
+        // addAttribute 遇到越界范围会抛出 NSRangeException。
         let length = storage.length
         for line in lines {
             for span in line.spans where span.category == .header {
@@ -600,8 +583,7 @@ final class EditorTextView: NSTextView {
 
     // MARK: Input
 
-    /// 粘贴、拖入和 Option-Space 之类的键入字符都经过这里。含 CR、U+2028 或 NBSP 的文本会让 storage 与保存、
-    /// 计算的内容不一致，所以规范化后再插入。
+    /// 插入前统一换行和空格，让文本存储与计算使用相同的偏移。
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
         guard let replacementString else {
             return super.shouldChangeText(in: affectedCharRange, replacementString: nil)
@@ -630,22 +612,20 @@ final class EditorTextView: NSTextView {
     }
 }
 
-/// 它是 text view 的子视图，两次布局之间随文本滚动，横向覆盖整个正文宽度，纵向只覆盖已布局的行，不是整个文档高度。
 final class ResultsView: NSView {
     struct Item {
         var text: String
         var isBold: Bool
         var isHint: Bool
-        /// 从右边缘向左最多能占的宽度。结果取结果列宽度，提示见 `ResultColumn.hintWidth`。
+        /// 从右边缘向左计算。
         var width: CGFloat
-        /// 相对本视图顶部。
         var baseline: CGFloat
     }
 
     private static let resultLabel = String(localized: "Result")
     private static let hintLabel = String(localized: "Hint")
 
-    /// 赋值前先设好 frame，因为 tooltip 和无障碍元素的位置都按当时的右边缘计算。
+    /// 先设置 frame，悬停提示和无障碍元素都依赖右边缘的位置。
     var items: [Item] = [] {
         didSet {
             needsDisplay = true
@@ -654,11 +634,10 @@ final class ResultsView: NSView {
             updateResultElements()
         }
     }
-    // 换字号会重新布局，之后的 items 赋值触发重绘，这里不用再标记。
     var font: NSFont
     var boldFont: NSFont
     private(set) var truncatedHints: [(rect: NSRect, text: String)] = []
-    /// 跨布局复用。如果每次查询都新建元素，VoiceOver 会当成新元素，焦点和朗读位置会跟着跳。
+    /// 复用无障碍元素，避免重新布局时 VoiceOver 丢失焦点。
     private(set) var resultElements: [ResultElement] = []
 
     init(font: NSFont, boldFont: NSFont) {
@@ -682,15 +661,14 @@ final class ResultsView: NSView {
             let string = attributedText(item)
             let width = string.size().width
             NSGraphicsContext.saveGraphicsState()
-            // 本视图比结果列宽，超宽的结果要在这里裁到 item.width，不能画进正文。
             NSBezierPath.clip(NSRect(x: bounds.width - item.width, y: 0, width: item.width, height: bounds.height))
-            // 不带 .usesLineFragmentOrigin 时，矩形的原点是 baseline。
+            // 未指定 .usesLineFragmentOrigin 时，矩形原点在文字基线上。
             string.draw(with: NSRect(x: bounds.width - width, y: item.baseline, width: width, height: 0), options: [])
             NSGraphicsContext.restoreGraphicsState()
         }
     }
 
-    /// 超出 `item.width` 时，提示截掉末尾加省略号；结果不截，从左边裁掉，以免显示一个看起来完整的错数。
+    /// 只给提示加省略号。数字从左侧裁剪，避免截掉末位后看起来仍是完整金额。
     private func attributedText(_ item: Item) -> NSAttributedString {
         var string = plainText(item)
         guard item.isHint else { return string }
@@ -721,7 +699,7 @@ final class ResultsView: NSView {
             height: font.ascender - font.descender)
     }
 
-    // NSTextView 不把子视图列进无障碍树，所以元素挂在 text view 下，由它的 accessibilityChildren 交出去。
+    // NSTextView 不会自动把子视图列入无障碍树，需通过 accessibilityChildren 提供结果。
     override func isAccessibilityElement() -> Bool { false }
 
     private func updateResultElements() {
@@ -741,9 +719,8 @@ final class ResultsView: NSView {
     }
 }
 
-/// 结果列的一项。位置在被查询时才换算成屏幕坐标，窗口移动和文本滚动后不会过期，进窗口之前也不用算。
-/// 用 `convert(_:to: nil)` 换到窗口坐标再换到屏幕坐标，flipped 视图的 y 轴由 AppKit 处理；按父视图空间设置的位置
-/// 在 flipped 的 text view 里会上下颠倒。AppKit 的无障碍方法不带 actor 隔离，但只在主线程上调用。
+/// 查询时再换算屏幕坐标，避免滚动后位置过期。由 AppKit 处理翻转视图的纵轴。
+/// 无障碍回调没有 actor 隔离，但 AppKit 在主线程调用它。
 nonisolated final class ResultElement: NSAccessibilityElement {
     private weak var view: NSView?
     var rect = NSRect.zero
@@ -783,9 +760,7 @@ extension LineIssue {
     }
 }
 
-/// 语法颜色只用系统动态色，深浅色和「增强对比度」由系统处理。变量和币种在浅色、深色下对 `textBackgroundColor`
-/// 都不低于 4.5:1，`systemBlue` 和 `systemTeal` 在浅色下不够。注释是次要信息，3:1 即可。数字和标题用
-/// 正文色，标题靠粗体区分。
+/// 变量和币种在深浅背景下的对比度须达到 4.5:1，注释须达到 3:1。
 enum SyntaxColor {
     static func color(for category: SyntaxCategory) -> NSColor {
         switch category {

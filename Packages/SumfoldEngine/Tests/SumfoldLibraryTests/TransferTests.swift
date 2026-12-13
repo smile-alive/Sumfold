@@ -111,7 +111,6 @@ struct TransferTests {
         }
     }
 
-    /// 扫描跳过隐藏项，导入的以「.」开头的项在列表里看不到，所以作为失败报告，不复制。
     @Test func refusesHiddenSourcesAndStillImportsTheRest() async throws {
         try await withTemporaryDirectory { directory in
             let (library, outside) = try layout(in: directory)
@@ -160,7 +159,7 @@ struct TransferTests {
 
             #expect(result.imported.isEmpty)
             #expect(result.failures.map(\.source) == [folder])
-            // 含隐藏项，临时副本也要清掉。
+            // 也检查隐藏的临时副本。
             #expect(try names(in: library).isEmpty)
         }
     }

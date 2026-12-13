@@ -3,8 +3,7 @@ import SumfoldEngine
 import SumfoldLibrary
 import Testing
 
-/// 规则文档的例子按 fixture `rates-builtin.json` 计算，它应是内置汇率的子集；内置汇率更新后，这里先失败，提醒同步 fixture
-/// 和 docs/rules.md 里引用的数值。
+/// 更新内置汇率时，需同步更新 rates-builtin.json 和 docs/rules.md 中的示例。
 struct BuiltInRatesTests {
     @Test func ruleFixtureMatchesTheBuiltInRates() throws {
         let fixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

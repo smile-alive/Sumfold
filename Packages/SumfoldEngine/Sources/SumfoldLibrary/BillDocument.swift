@@ -2,18 +2,15 @@ import Foundation
 import Observation
 import SumfoldEngine
 
-/// 编辑器中打开的账单：文本、文本的计算结果，以及写回文件的自动保存。
-///
-/// 只在用户编辑后才写盘。`text` 初始等于 `savedText`，两者相同时 save 什么都不做。`Library.read` 会统一换行和空格，
-/// 编辑器文本可能和文件内容不同，所以只打开不编辑时，文件字节保持不变。
+/// 读取时会统一换行和空格。只有用户编辑后才写盘，保留未编辑文件的原始字节。
 @MainActor
 @Observable
 public final class BillDocument {
-    /// 应用内移动、文件夹改名后由资料库模型更新；保存后文件名随标题更新时由文档自己更新。
+    /// 资料库负责更新移动后的路径，文档负责更新随标题改名后的路径。
     public var url: URL
     public private(set) var text: String
     public private(set) var evaluation: Evaluation
-    /// 文本从磁盘重新载入时加一，编辑器据此重新加载；用户编辑不改变它。
+    /// 只在从磁盘重新加载文本时递增，避免编辑器重置用户的输入。
     public private(set) var reloadCount = 0
 
     public var precision: Int {
@@ -24,15 +21,13 @@ public final class BillDocument {
         didSet { evaluation = evaluate(text) }
     }
 
-    /// 保存后文件名随首行标题更新时调用，参数是改名前后的 URL。资料库模型据此更新选中项，
-    /// 否则下一次扫描找不到旧路径，会关掉这个文档。
+    /// 改名后通知资料库更新选中项，避免下次扫描时关闭文档。
     @ObservationIgnored public var onRename: ((_ old: URL, _ new: URL) -> Void)?
 
     private var savedText: String
     private var saveTask: Task<Void, Never>?
     private var isFailingToSave = false
-    /// 最近一次随标题改名前的路径，见 `currentURL(of:)`。
-    /// shortcut: 只记最近一次改名，菜单打开期间连续改名两次时更早的路径认不出来；出现这种情况再改成记全部旧路径。
+    /// 只保留上一次路径。若菜单打开期间需要支持多次改名，须记录更早的路径。
     private var renamedFrom: URL?
 
     public init(url: URL, precision: Int, rates: ExchangeRates) throws {
@@ -56,15 +51,10 @@ public final class BillDocument {
         return title.isEmpty ? url.deletingPathExtension().lastPathComponent : title
     }
 
-    /// 换上编辑后的文本，停顿半秒后自动保存。
-    ///
-    /// shortcut: 在主 actor 上整段重新计算，release 下 1000 行约 2.3 ms，账单长到输入卡顿时，把计算移出主 actor，
-    /// 或改成增量计算，见 `Calculator.evaluate`。
-    ///
-    /// - Parameter onError: 自动保存失败时调用。连续失败只调用一次，因为每次停顿都弹同一个错误会打断输入，
-    ///   保存成功后再失败才会再次调用。
+    /// 停止输入半秒后自动保存。连续保存失败时只在第一次调用 `onError`。
+    /// 每次编辑都在主 actor 上重算整份账单。若长账单导致输入卡顿，需把计算移出主 actor。
     public func edit(_ text: String, onError: @escaping (any Error) -> Void) {
-        // 按 UTF-16 比较：`==` 认为 `café` 的合成和分解写法相等，但编辑器的高亮按 UTF-16 偏移，两种写法长度不同。
+        // Swift 认为规范等价的字符串相等，但两者的 UTF-16 长度可能不同，影响高亮偏移。
         guard !text.utf16.elementsEqual(self.text.utf16) else { return }
         self.text = text
         evaluation = evaluate(text)
@@ -81,10 +71,8 @@ public final class BillDocument {
         }
     }
 
-    /// 立即写入未保存的编辑，成功后让文件名随首行标题更新。没有未保存编辑或文件已不存在时什么都不做，因为
-    /// 原子写入会把已删除或已移走的账单写回来，所以删除、移走前最后半秒内的编辑会丢失。
-    ///
-    /// - Throws: 判断不了文件在不在（例如没有权限）时抛出，不当成文件已不存在：调用方据此留住未保存的文本。
+    /// 文件已删除或移走时不重建，最后一次保存后的修改可能丢失。
+    /// 无法确认文件是否存在或写入失败时抛错，调用方须保留未保存的文本。
     public func save() throws {
         saveTask?.cancel()
         guard hasUnsavedEdits, try Self.exists(url) else { return }
@@ -94,7 +82,7 @@ public final class BillDocument {
         renameToTitle()
     }
 
-    /// `fileExists` 在没有权限时也返回 false，分不出文件被删了还是读不到。
+    /// `fileExists` 无法区分文件缺失和权限不足。
     private static func exists(_ url: URL) throws -> Bool {
         do {
             _ = try FileManager.default.attributesOfItem(atPath: url.path)
@@ -104,8 +92,7 @@ public final class BillDocument {
         }
     }
 
-    /// 只在保存成功后改名，扫描资料库时不批量改名。改名失败只是文件名没变，内容已经存好，
-    /// 所以不报错，不打断输入。
+    /// 内容已保存，改名失败只影响文件名，无需打断输入。
     private func renameToTitle() {
         let old = url
         guard let renamed = try? Library.renameToTitle(old, title: BillText.title(of: text)), renamed != old else {
@@ -116,19 +103,16 @@ public final class BillDocument {
         onRename?(old, renamed)
     }
 
-    /// 菜单和面板在打开时记下账单的 URL，等用户选完，自动保存可能已经让账单随标题改了名。
-    /// - Returns: `url` 是这个文档现在或最近一次改名前的路径时，返回现在的路径；旧路径上又有了文件时不算。
+    /// 接受当前路径或最近一次改名前的路径。旧路径已有其他文件时返回 nil。
     public func currentURL(of url: URL) -> URL? {
         if url.path == self.url.path { return self.url }
         guard url.path == renamedFrom?.path, !FileManager.default.fileExists(atPath: url.path) else { return nil }
         return self.url
     }
 
-    /// 接收应用外的改动，例如同步工具写入的内容。
-    ///
-    /// 采用后写者胜策略。文件和编辑器都改过时，用编辑器文本覆盖文件，因为用户正看着编辑器，且计算器笔记没有合理的合并方式。
+    /// 磁盘和编辑器都有修改时，优先保存编辑器中的文本。
     public func reloadFromDisk() throws {
-        // 文件已不存在或读不出来时保留当前文本，选中项随重新扫描处理。
+        // 读取失败时保留当前文本，等重新扫描后再处理选中项。
         guard let disk = try? Library.read(url), !disk.utf16.elementsEqual(savedText.utf16) else { return }
         if hasUnsavedEdits {
             try save()

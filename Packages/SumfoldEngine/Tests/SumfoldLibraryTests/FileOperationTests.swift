@@ -69,7 +69,7 @@ struct FileOperationTests {
 
     // MARK: 文件名跟着首行标题走
 
-    // URL 里有特殊含义的字符也要原样进文件名，否则文档会指到错的路径。
+    // 文件名中的 URL 特殊字符必须原样保留。
     @Test(arguments: ["房租 12 月", "#房租", "## x", "a?b", "100%", "a%20b"])
     func renameToTitleUsesTheTitleAsTheFileName(title: String) async throws {
         try await withTemporaryDirectory { root in

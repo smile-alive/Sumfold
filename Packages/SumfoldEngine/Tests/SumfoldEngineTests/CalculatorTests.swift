@@ -59,7 +59,6 @@ struct CalculatorTests {
                 == Array(repeating: Calculator.format(100, currency: iso), count: 3))
     }
 
-    /// 金额排序换算的是未舍入的值，和结果栏显示的舍入值不同。
     @Test func fileTotalsKeepUnroundedValuesForConversion() throws {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 7, "AUD": 1.5])
         let rent = try #require(Calculator.evaluate("房租 = ¥4800", rates: rates).total.fileTotal)
@@ -74,11 +73,11 @@ struct CalculatorTests {
             guard case .currency(let code) = total.kind else { continue }
             sum += try #require(rates.convert(total.value, from: code, to: "CNY"))
         }
-        // 4800 + 10/3 / 1.5 × 7；加舍入后的 3.33 AUD 会得到 4,815.54。
+        // 若先舍入到 3.33 AUD，合计会变成 4,815.54 CNY。
         #expect(Calculator.format(sum, currency: "CNY") == "4,815.56 CNY")
     }
 
-    /// 精确值恰好在半分上，按舍入规则进位；先除后乘会算成 `3478.1249…` 少一分。
+    /// 这些精确值都在舍入中点，先除后乘可能使结果偏小。
     @Test(arguments: [
         ("402.10 GBP in CNY", "3,478.13 CNY"),  // 402.10 × 6.678 / 0.772032 = 3478.125
         ("884.62 GBP in CNY", "7,651.88 CNY"),  // = 7651.875
@@ -86,7 +85,7 @@ struct CalculatorTests {
         ("222.6 CNY in BHD", "12.561 BHD"),  // 222.6 × 0.376815 / 6.678 = 12.5605
     ])
     func conversionRoundsTheExactValue(line: String, expected: String) {
-        // 浮点字面量会先变成 Double，汇率用字符串写才精确，和 JSON 解码出来的一样。
+        // 用字符串构造 Decimal，避免浮点字面量引入误差。
         let rates = ExchangeRates(
             timestamp: .now,
             rates: ["USD": "1", "GBP": "0.772032", "CNY": "6.678", "HKD": "7.832886", "BHD": "0.376815"].mapValues {
@@ -102,11 +101,10 @@ struct CalculatorTests {
         }
         let rates = ExchangeRates(timestamp: .now, rates: ["AAA": power(50), "BBB": power(50, times: 4)])
 
-        // 1e120 × 4e50 超出 Decimal 约 3.4e165 的上限，结果 4e120 没有。
+        // 中间乘积 4e170 超出 Decimal 范围，最终结果 4e120 仍可表示。
         #expect(rates.convert(power(120), from: "AAA", to: "BBB") == power(120, times: 4))
     }
 
-    /// 有金额时纯数字不计入账单的值，纯数字的和溢出也不该让账单算不出。
     @Test func overflowingNumbersDoNotBreakTheAmountTotal() {
         let huge = "2 * 10^165"
 

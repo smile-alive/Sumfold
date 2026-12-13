@@ -1,14 +1,13 @@
 import Foundation
 
-/// 一个币种在输入里的写法。结果只显示代码，见 docs/rules.md 2.2。
 struct Currency: Sendable {
     let code: String
-    /// 能写在数字前后，后面可以隔任意空白。
+    /// 只有前置符号与数字之间允许多个空白。
     let symbols: [String]
     let chinese: [String]
-    /// 区分大小写。词条里的空格匹配任意一段空白。
+    /// 区分大小写，词间空格匹配一段空白。
     let english: [String]
-    /// 小写和混合大小写也认的三个字母，只能写在数字后面。大写本来就按代码认。
+    /// 小写和混合大小写的代码只在数字后或 `in` 右侧生效。
     let lowercase: [String]
 
     init(
@@ -22,14 +21,11 @@ struct Currency: Sendable {
         self.lowercase = lowercase
     }
 
-    /// 前缀树里收的写法，小写代码另由 `Lexer.lowercaseCode` 认。
     var spellings: [String] { symbols + chinese + english }
 }
 
-/// 币种的全部数据：认得出哪些写法，保留几位小数。全角 `￥` 在扫描前已换成 `¥`，不在这里。
 enum Currencies {
-    /// 常用币种的写法，一行一个币种。中文名写死在这里，不随 macOS 的译名变化，旧账单的结果才不会因为系统升级而变。
-    /// 同一个写法不能指向两个币种，也不能和别的币种的代码相同；debug 构建在建前缀树时检查，写错就停下，见 `tableProblems`。
+    /// 固定常用中文名，避免 macOS 更新译名后改变旧账单的含义。
     static let table: [Currency] = [
         Currency(
             "CNY", symbols: ["¥"], chinese: ["人民币", "元"],
@@ -53,11 +49,10 @@ enum Currencies {
         Currency("BTC", chinese: ["比特币"], lowercase: ["btc"]),
     ]
 
-    /// 全部 ISO 4217 大写代码，加上 Open Exchange Rates 汇率表里不在 ISO 4217 中的几个代码，让 `1 BTC in USD` 也能计算。
+    /// 补充 Open Exchange Rates 使用的非 ISO 4217 代码。
     static let codes = Locale.Currency.isoCurrencies.map(\.identifier) + ["BTC", "GGP", "IMP", "JEP"]
 
-    /// 表里没有的币种用 macOS 的简体中文名，如 `阿联酋迪拉姆`。只收纯汉字的名字，因为带年份或括号的是旧币或同一币种的变体，
-    /// 如 `人民币（离岸）`，且括号会和算式冲突。系统的名字和表里的写法相同时以表为准。
+    /// 其余币种只取纯汉字名称，排除含年份或括号的旧币和变体。
     static let systemChineseNames: [(name: String, code: String)] = {
         let chinese = Locale(identifier: "zh_Hans")
         let listed = Set(table.map(\.code))
@@ -70,18 +65,18 @@ enum Currencies {
         }
     }()
 
-    /// 贵金属、测试和记账单位不是钱，不收它们的中文名。`黄金`、`银` 这类常用词留给变量。
+    /// 将黄金、银等常用词留作变量名。
     private static let notMoney: Set = [
         "XAG", "XAU", "XPD", "XPT", "XTS", "XXX", "XDR", "XBA", "XBB", "XBC", "XBD", "XEU", "XFO", "XFU", "XRE",
         "XSU", "XUA",
     ]
 
-    /// 键是小写。不在表里的词如 `all`、`top`、`try` 永远是词，不是币种 ALL、TOP、TRY。
+    /// 只对 `lowercase` 中的写法忽略大小写，保留 `all`、`top`、`try` 等变量名。
     static let lowercaseCodes: [String: String] = Dictionary(
         table.flatMap { currency in currency.lowercase.map { ($0, currency.code) } },
         uniquingKeysWith: { first, _ in first })
 
-    /// 表里写错的地方，如 `"元: CNY, JPY"`。和某个代码相同的写法也算重复，因为前缀树里后写入的会盖掉先写入的。
+    /// 别名不能与货币代码重名，否则会覆盖原有映射。
     static var tableProblems: [String] {
         var owners = Dictionary(codes.map { ($0, $0) }, uniquingKeysWith: { first, _ in first })
         var lowercaseOwners: [String: String] = [:]
@@ -104,8 +99,6 @@ enum Currencies {
         return found
     }
 
-    /// 最多几位小数和至少补足到几位。ISO 4217 的币种两者相同，总是补足；BTC 不在 ISO 4217 里，最多 8 位、至少 2 位，
-    /// 去掉末尾的零。不在下面三张表里的代码按 2 位。
     static func digits(_ code: String) -> (maximum: Int, minimum: Int) {
         if code == "BTC" { return (8, 2) }
         if noMinorUnits.contains(code) { return (0, 0) }

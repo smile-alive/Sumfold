@@ -1,20 +1,14 @@
 import Foundation
 
-/// `Library.importItems` 的结果，每一项各自成败，一项失败不影响其他项。
+/// 逐项记录导入结果，单项失败不影响其余项目。
 public struct ImportResult: Sendable {
-    /// 新建的账单和文件夹，顺序同传入的来源。
+    /// 成功项按来源顺序排列。
     public var imported: [URL] = []
     public var failures: [(source: URL, error: any Error)] = []
 }
 
 extension Library {
-    /// 把外部的账单文件或文件夹复制进 `folder`，重名时依次加 ` 2`、` 3`，规则同新建。
-    ///
-    /// - Parameters:
-    ///   - folder: 资料库里的目标文件夹。
-    ///   - root: 资料库根目录，用来拒绝已经在资料库里的来源。
-    /// - Returns: 成功的新 URL 和失败的来源。文件只接受 `billExtension`，文件夹整个递归复制；以 `.` 开头的来源是隐藏项，
-    ///   报 `LibraryError.invalidName`。
+    /// 只接受资料库外的账单和文件夹。递归复制文件夹，重名时追加序号。
     public static func importItems(_ sources: [URL], into folder: URL, libraryRoot root: URL) -> ImportResult {
         var result = ImportResult()
         for source in sources {
@@ -27,19 +21,15 @@ extension Library {
         return result
     }
 
-    /// 把资料库里的账单或文件夹复制到资料库外的 `folder`，重名时依次加 ` 2`、` 3`。
-    ///
-    /// - Returns: 副本的 URL。
-    /// - Throws: `LibraryError.exportIntoLibrary`；复制失败时抛文件系统的错误。
+    /// 返回副本的 URL。目标目录在资料库内时抛出 `LibraryError.exportIntoLibrary`。
     public static func export(_ url: URL, to folder: URL, libraryRoot root: URL) throws -> URL {
-        // 目标在资料库里就等于复制了一份留在库里；目标在被导出的文件夹里时复制还会无限嵌套。
         if isInside(folder, root) { throw LibraryError.exportIntoLibrary }
         return try copyUnique(url, isFolder: try isFolder(url), into: folder)
     }
 
     private static func importItem(_ source: URL, into folder: URL, libraryRoot root: URL) throws -> URL {
         let name = source.lastPathComponent
-        // 扫描跳过隐藏项，导入后列表里看不到它，在 app 里也删不掉；和 `rename` 一样拒绝以「.」开头的名字。
+        // 以点开头的项导入后不会出现在资料库中。
         if name.hasPrefix(".") { throw LibraryError.invalidName(name) }
         if isInside(source, root) { throw LibraryError.alreadyInLibrary(name) }
         if isInside(folder, source) { throw LibraryError.copyIntoItself(name) }
@@ -56,16 +46,14 @@ extension Library {
         try url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
     }
 
-    /// 复制符号链接指向的内容，而不是链接本身。资料库的扫描会跳过链接，复制过去的链接会在列表里不可见且无法管理。
-    ///
-    /// 先复制到同一文件夹里以 `.` 开头的临时名，成功后再改成最终名。复制到一半失败时删掉临时副本，目标里不会留下半个文件夹；
-    /// 复制期间扫描也会跳过这个隐藏项。
+    /// 扫描会跳过符号链接，因此复制链接指向的内容。
+    /// 先复制到隐藏的临时路径，完成后再改名，避免扫描读到不完整的副本。
     private static func copyUnique(_ source: URL, isFolder: Bool, into folder: URL) throws -> URL {
         let real = source.resolvingSymlinksInPath()
         let temporary = folder.appending(path: ".\(source.lastPathComponent)-\(UUID().uuidString)")
         do {
             try FileManager.default.copyItem(at: real, to: temporary)
-            // 文件夹名里可能带点，如「旅行.2026」，不能当扩展名拆开。
+            // 文件夹名中的点不表示扩展名。
             return try createUnique(
                 in: folder,
                 base: isFolder ? source.lastPathComponent : source.deletingPathExtension().lastPathComponent,

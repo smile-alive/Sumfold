@@ -16,7 +16,7 @@ struct EdgeCaseTests {
         #expect(lines.allSatisfy { $0.issue == nil })
     }
 
-    /// 和币种写法完全相同的名字是保留字，所以只给它们配非空后缀。
+    /// 币种本身是保留字，变量名必须另加后缀。
     @Test func variableStartingWithCurrencyNameIsTheVariable() {
         let currencies = ["元", "美元", "人民币", "港币", "日元", "比特币", "usd", "USD"]
         let others = ["k", "M", "万", "亿", "中文", "_", "x"]
@@ -38,7 +38,7 @@ struct EdgeCaseTests {
         #expect(mismatches == [])
     }
 
-    /// 后台任务的栈只有 512 KB，几百层不设限的递归就会让进程崩溃。括号、正负号和运算符的右边合计最多嵌套 64 层，顶层不算。
+    /// 在后台任务的小栈上验证递归上限。
     @Test(arguments: ["(", "-", "+", "-(", "1^"])
     func nestingStopsAt64Levels(prefix: String) async {
         let closing = prefix.hasSuffix("(") ? ")" : ""
@@ -51,11 +51,11 @@ struct EdgeCaseTests {
             [nested(64), nested(64 + levels), nested(1000)].map { Calculator.evaluate($0).lines[0].result }
         }.value
 
-        // 64 个负号是偶数个，结果仍是 1。`-(` 每次套两层，下一档是 66 层。
+        // `-(` 每次增加两层，越界用例为 66 层。
         #expect(results == ["1", nil, nil])
     }
 
-    /// 运算符的右边也占一层，`1 + ` 后面只能再套 63 层括号。每层 `1+1*(` 占三层，debug 构建下不计这些层会在 50 层左右爆栈。
+    /// 每个 `1+1*(` 占三层，两个右操作数各占一层，括号再占一层。
     @Test func operandsOnTheRightCountAsLevels() async {
         func nested(_ unit: String, _ count: Int) -> String {
             String(repeating: unit, count: count) + "1" + String(repeating: ")", count: count)
@@ -69,7 +69,6 @@ struct EdgeCaseTests {
         #expect(results == ["2", nil, "23", nil, nil])
     }
 
-    /// 字面量的有效数字最多 38 位，多出的位数 `Decimal` 会悄悄截掉，所以报 无法计算；末尾的零不算有效数字。
     @Test func literalsKeepAtMost38SignificantDigits() {
         let lines = Calculator.evaluate(
             [
@@ -106,8 +105,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.result) == [expected])
     }
 
-    /// 上溢、除以 0、超出 Int64 的整数指数和负数的非整数次方报 无法计算。例如 `0.5^-1000` 是 2^1000，超过约 3.4e165 的上限。
-    /// 大整数指数转成 Double 会丢掉奇偶，指数离整数很近时转成 Double 就成了整数，所以都不交给 Double。
     @Test(arguments: [
         "0^-1", "0.5^-1000", "10^200 * 10^200", "4 * 10^165", "10^166", "(-1)^9223372036854775809", "(-1)^(10^20 + 1)",
         "(-8)^0.99999999999999999999", "(-8)^1.0000000000000001",
@@ -116,8 +113,6 @@ struct EdgeCaseTests {
         #expect(Calculator.evaluate(input).lines.map(\.issue) == [.cannotCalculate])
     }
 
-    /// 除法和指数越界的乘法按尾数自己算，保留 38 位有效数字。Foundation 的除法在除数位数多时商只剩几位，乘法在指数之和
-    /// 低于 -128 时归零、高于 127 时得 NaN，这些式子都会悄悄得出错的数。
     @Test(
         arguments: [
             ("0.5^-60", "1,152,921,504,606,846,976"),
@@ -131,7 +126,7 @@ struct EdgeCaseTests {
                 "-1,763,668,414,462,081,127,160,493,827,001,763,668.3000000000"
             ),
             ("-2/3", "-0.6666666667"),
-            // 2^127 的尾数有 39 位，被除数和除数各走一次。
+            // 2^127 的尾数有 39 位，分别用作被除数和除数。
             ("2^127 / 2 - 2^126", "0"),
             ("1 / 2^127 * 2^127", "1"),
             ("(1/3/10^30) * (1/3/10^30) * 10^70", "1,111,111,111.1111111111"),

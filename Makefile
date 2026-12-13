@@ -1,5 +1,5 @@
 ENGINE := Packages/SumfoldEngine
-# Spotlight 会跳过 *.noindex 目录，构建出的 app 不会和已安装的 app 一起出现在搜索里。
+# 让 Spotlight 跳过构建目录，避免搜索结果出现两个 Sumfold。
 DERIVED := build/DerivedData.noindex
 APP := $(DERIVED)/Build/Products/Debug/Sumfold.app
 XCODEBUILD := xcodebuild -project Sumfold.xcodeproj -scheme Sumfold -destination 'platform=macOS,arch=arm64' \
@@ -27,12 +27,11 @@ build: generate
 test:
 	swift test --package-path $(ENGINE) --skip SumfoldEngineBenchmarks
 
-# testable import 会让 engine 带 -enable-testing 编译，关掉耗时预算所依赖的优化。
+# -enable-testing 会关闭性能测试依赖的优化。
 bench:
 	swift test --package-path $(ENGINE) -c release --disable-testable-imports --filter SumfoldEngineBenchmarks
 
-# git ls-files 排除构建产物并遵循 .gitignore。它先单独运行，这样失败（例如目录不是 git 仓库）
-# 会让 target 终止，而不是什么都没 lint 就通过。
+# 单独检查 git ls-files 的退出状态，避免获取文件列表失败时 lint 误报通过。
 SWIFT_FILES = git ls-files -z -co --exclude-standard '*.swift' > build/swift-files || exit 1
 
 lint:
@@ -43,7 +42,7 @@ format:
 
 check: lint test bench build
 
-# 运行中的 app 重新构建后仍是旧代码，`open` 只会把它切到前台，所以先退出。
+# 先退出旧进程，否则 open 只会激活旧版本。
 run: build
 	@pkill -x Sumfold && while pgrep -qx Sumfold; do sleep 0.2; done; true
 	open $(APP)

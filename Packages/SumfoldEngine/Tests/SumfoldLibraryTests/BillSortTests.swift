@@ -45,7 +45,7 @@ struct BillSortTests {
             try write("# F number\n80", to: root.appending(path: "f.sumfold"))
             try write("# G eur\n€10", to: root.appending(path: "g.sumfold"))
             try write("# H number\n5000", to: root.appending(path: "h.sumfold"))
-            // 故意不含 GBP，没有汇率的账单要排在最后。
+            // 省略 GBP，覆盖缺少汇率的情况。
             let rates = ExchangeRates(
                 timestamp: .now,
                 rates: ["USD": 1, "CNY": Decimal(string: "6.672") ?? 0, "EUR": Decimal(string: "0.92") ?? 0])
@@ -58,7 +58,6 @@ struct BillSortTests {
             let expected = ["D usd", "E cny", "G eur", "H number", "F number", "A pct", "B gbp", "C empty"]
             #expect(inYuan.map(\.title) == expected)
             #expect(inDollars.map(\.title) == expected)
-            // 方向只改变金额段和纯数字段内部的顺序，没有值的账单仍在最后。
             #expect(
                 smallFirst.map(\.title) == [
                     "G eur", "E cny", "D usd", "F number", "H number", "A pct", "B gbp", "C empty",
@@ -80,7 +79,6 @@ struct BillSortTests {
 
             #expect(titles(.created) == ["b", "c", "a", "d"])
             #expect(titles(.modified) == ["a", "c", "b", "d"])
-            // 日期相同的 a 和 d 换了方向仍按标题升序。
             #expect(titles(.created, reversed: true) == ["a", "d", "c", "b"])
             #expect(titles(.modified, reversed: true) == ["d", "b", "c", "a"])
         }

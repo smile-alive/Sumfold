@@ -1,17 +1,14 @@
 import Foundation
 import Security
 
-/// Open Exchange Rates 的 App ID 在钥匙串里的通用密码项，按 docs/prd.md 5.7 与第 6 节存进钥匙串，不写进偏好文件。
-///
-/// 使用登录钥匙串而不是 data protection keychain，因为后者要求带 keychain-access-groups 权限的签名，未签名的
-/// `swift test` 进程拿不到。登录钥匙串项的访问控制信任创建它的 app 签名，所以 app 需要 Config/Signing.xcconfig 里稳定的
-/// Apple Development 签名，否则每次重编译后读取都会弹出钥匙串授权框。
+/// 未签名的 `swift test` 无法使用数据保护钥匙串，因此用登录钥匙串保存 App ID。
+/// 应用需保持签名稳定，避免重新构建后反复请求钥匙串授权。
 public struct APIKeyStore: Sendable {
     public static let account = "openexchangerates-api-key"
 
     public let service: String
 
-    /// - Parameter service: 通常是 app 的 bundle id；测试每次用不同的值，互不干扰。
+    /// 应用使用 bundle ID，测试各用独立的 service。
     public init(service: String) {
         self.service = service
     }
@@ -24,7 +21,7 @@ public struct APIKeyStore: Sendable {
         ]
     }
 
-    /// 没有存过 key 时返回 nil。
+    /// 未存储 App ID 时返回 nil。
     public func read() throws(KeychainError) -> String? {
         var query = query
         query[kSecReturnData as String] = true
@@ -39,7 +36,6 @@ public struct APIKeyStore: Sendable {
         return key
     }
 
-    /// 已有项时覆盖。
     public func save(_ key: String) throws(KeychainError) {
         let data = Data(key.utf8)
         let status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
@@ -51,14 +47,13 @@ public struct APIKeyStore: Sendable {
         guard addStatus == errSecSuccess else { throw KeychainError(status: addStatus) }
     }
 
-    /// 没有存过 key 时什么也不做。
+    /// 删除不存在的条目也算成功。
     public func delete() throws(KeychainError) {
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw KeychainError(status: status) }
     }
 }
 
-/// 界面文字由 app 拼，包里不写用户看得到的文字。
 public struct KeychainError: Error, Sendable, Hashable {
     public let status: OSStatus
 

@@ -2,8 +2,7 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 对任意一份文本，删掉所有注释后，其余每一行的结果、提示和账单的值都不变。行尾注释去掉注释部分，只有注释的行整行删掉。
-/// 语料是全部回归用例的输入，再给每份加上行尾注释和整行注释。
+/// 删除注释后，其余行的结果、提示和账单合计应保持不变。
 struct CommentInvariantTests {
     static let corpus: [String] = {
         let fixtures = (try? FixtureCase.load(FixtureCase.lineFiles + ["totals"])) ?? []
@@ -21,7 +20,7 @@ struct CommentInvariantTests {
         return fixtures.map(\.input) + extra
     }()
 
-    /// 空行和只有空白的行不加行尾注释，因为加上注释就会变成只有注释的行，不再结束 `sum` 的范围。
+    /// 空行会结束 `sum` 的范围，给它加注释会改变含义。
     static func commented(_ text: String, _ comment: String) -> String {
         text.split(separator: "\n", omittingEmptySubsequences: false)
             .flatMap { line -> [String] in
@@ -30,12 +29,12 @@ struct CommentInvariantTests {
             .joined(separator: "\n")
     }
 
-    /// 计算规则规范 docs/rules.md 1.6 的空白：空格、制表符、NBSP 和全角空格。细空格、窄空格不是空白。
+    /// 空白字符按 docs/rules.md 第 1.6 节判断。
     static func isBlank(_ character: Character) -> Bool {
         character == " " || character == "\t" || character == "\u{00A0}" || character == "\u{3000}"
     }
 
-    /// 和引擎分开写的删注释实现。`//` 在行首或空白后面时删到行尾，删完只剩空白的行整行删掉。`kept` 是留下的行在原文里的下标。
+    /// 独立于引擎识别注释，保留原行号以核对 `sum` 的错误提示。
     static func strippingComments(_ text: String) -> (text: String, kept: [Int]) {
         var lines: [Substring] = []
         var kept: [Int] = []
@@ -85,7 +84,7 @@ struct CommentInvariantTests {
                 ?? (evaluation.total == .cannotCalculate ? "cannotCalculate" : nil))
     }
 
-    /// 删掉注释后的结果。整份都是注释时删完没有行，而空字符串仍算一行，所以单独处理。
+    /// 删光注释行后剩下零行，直接计算空字符串却会得到一行。
     static func strippedOutcome(_ text: String) -> (outcome: Outcome, kept: [Int]) {
         let stripped = strippingComments(text)
         let outcome = stripped.kept.isEmpty ? Outcome(lines: [], total: nil) : Self.outcome(stripped.text)
@@ -107,7 +106,6 @@ struct CommentInvariantTests {
             let commented = Self.commented(text, comment)
             Self.expectInvariant(text)
             Self.expectInvariant(commented)
-            // 加上的注释删掉后和原文删掉注释后一样，加注释的方式本身没有改变原文的含义。
             #expect(Self.strippedOutcome(commented).outcome == Self.strippedOutcome(text).outcome, "\(text)")
         }
     }

@@ -2,7 +2,7 @@ import Foundation
 import SumfoldEngine
 
 public enum LibraryError: Error, Hashable {
-    /// 名称为空、含 `/` 或 `:`，或以 `.` 开头，因为资料库会把以 `.` 开头的项当作隐藏项。
+    /// 以点开头的名称会让资料库跳过该项。
     case invalidName(String)
     case moveIntoItself
     case notABill(String)
@@ -12,25 +12,21 @@ public enum LibraryError: Error, Hashable {
 }
 
 extension Library {
-    /// 新建空账单 `<base>.sumfold`，重名时依次用 `<base> 2`、`<base> 3`。
-    ///
-    /// - Parameter base: 界面本地化后的「未命名」，包里不写用户看得到的文字。
+    /// `base` 由界面本地化。重名时从 2 开始追加序号。
     public static func createBill(in folder: URL, base: String) throws -> URL {
         try createUnique(in: folder, base: base, pathExtension: billExtension) { url in
             try Data().write(to: url, options: .withoutOverwriting)
         }
     }
 
-    /// 新建文件夹 `<base>`，重名时依次用 `<base> 2`、`<base> 3`。
-    ///
-    /// - Parameter base: 界面本地化后的「未命名文件夹」。
+    /// 重名时从 2 开始追加序号。
     public static func createFolder(in folder: URL, base: String) throws -> URL {
         try createUnique(in: folder, base: base, pathExtension: nil) { url in
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         }
     }
 
-    /// 逐个尝试候选名，由创建调用自己发现重名，所以检查和创建之间冒出来的同名文件不会被覆盖。
+    /// 由创建操作检测重名，避免先检查再创建时覆盖并发写入的文件。
     static func createUnique(
         in folder: URL, base: String, pathExtension: String?, create: (URL) throws -> Void
     ) throws -> URL {
@@ -47,9 +43,7 @@ extension Library {
         preconditionFailure("The unbounded loop above cannot exit without returning or throwing.")
     }
 
-    /// 原地重命名文件夹。账单没有手动重命名，文件名随首行标题更新，见 `renameToTitle(_:title:)`。
-    ///
-    /// - Throws: `LibraryError.invalidName`；已有同名项时抛文件系统的错误。
+    /// 文件夹重名时抛错，不自动追加序号。
     public static func rename(_ folder: URL, to name: String) throws -> URL {
         guard !name.isEmpty, !name.contains("/"), !name.contains(":"), !name.hasPrefix(".") else {
             throw LibraryError.invalidName(name)
@@ -57,12 +51,7 @@ extension Library {
         return try moveItem(folder, to: folder.deletingLastPathComponent().appending(path: name))
     }
 
-    /// 让文件名随首行标题更新，把账单改名为 `<标题>.sumfold`，同一文件夹里重名时依次加 ` 2`、` 3`。
-    /// 自己当前占用的名字算空闲，所以算出来就是当前名字时什么都不做。
-    ///
-    /// - Parameter title: 账单标题，即引擎从首行取出的标题。清洗规则见 `fileName(fromTitle:)`。
-    /// - Returns: 改名后的 URL；标题清洗后为空或不用改名时就是 `url`。
-    /// - Throws: 文件系统的错误，此时文件名没变。
+    /// 标题清洗后为空或与当前文件名相同时返回原路径。与其他文件重名时追加序号。
     public static func renameToTitle(_ url: URL, title: String) throws -> URL {
         let name = fileName(fromTitle: title)
         guard !name.isEmpty else { return url }
@@ -74,19 +63,15 @@ extension Library {
         return renamed.lastPathComponent == url.lastPathComponent ? url : renamed
     }
 
-    /// 将标题转换为不含扩展名的文件名。把 `/` 和 `:` 换成 `-`，去掉首尾空白和开头的 `.` 以免被资料库当作隐藏文件跳过，
-    /// 最长 80 个字符。
-    ///
-    /// shortcut: 按字符数截断，80 个由多个码点组成的 emoji 可能超过 APFS 255 字节的文件名上限，此时改名失败、
-    /// 文件名保持不变；真遇到这种标题再改成按 UTF-8 字节数截断。
+    /// 去掉开头的点，避免生成隐藏文件。80 个字符仍可能超出文件名长度限制。
+    /// 若长标题导致改名失败，改按 UTF-8 字节数截断。
     public static func fileName(fromTitle title: String) -> String {
         let replaced = String(title.map { $0 == "/" || $0 == ":" ? "-" : $0 })
         let name = replaced.drop { $0 == "." || $0.isWhitespace }
         return String(name.prefix(80)).trimmingCharacters(in: .whitespaces)
     }
 
-    /// 计算 `path` 在 `old` 改名或移动成 `new` 之后的路径。等于 `old` 时返回 `new`，在 `old` 里面时换掉这段前缀，
-    /// 和 `old` 无关时返回 nil。绝对路径和相对资料库根目录的路径都适用。
+    /// 只替换 `old` 本身或其子路径的前缀，无关路径返回 nil。
     public static func relocatedPath(_ path: String, from old: String, to new: String) -> String? {
         if path == old { return new }
         guard path.hasPrefix(old + "/") else { return nil }
@@ -101,16 +86,14 @@ extension Library {
         return try moveItem(url, to: folder.appending(path: url.lastPathComponent))
     }
 
-    /// 返回「移动到」的候选文件夹，包含 `tree` 和它下面的全部文件夹，去掉 `item` 自己和它的子孙。判断方式和 `move` 相同，
-    /// 所以列出来的都不会被它拒绝。
+    /// 候选目录包含根目录，但排除待移动项及其子目录。
     public static func moveDestinations(for item: URL, in tree: Folder) -> [Folder] {
         let source = item.resolvingSymlinksInPath().pathComponents
         guard !tree.url.resolvingSymlinksInPath().pathComponents.starts(with: source) else { return [] }
         return [tree] + tree.folders.flatMap { moveDestinations(for: item, in: $0) }
     }
 
-    /// 判断侧栏选中 `selected` 时，`folder` 里的账单是否出现在账单列表里。选中「全部账单」即 `selected` 为 nil 时都出现，
-    /// 选中文件夹时只出现直接放在它里面的账单，和备忘录一样，见 docs/prd.md 第 3 节。
+    /// `selected` 为 nil 表示全部账单。选中文件夹时只显示直属账单。
     public static func listShowsBills(in folder: URL, whenSelected selected: URL?) -> Bool {
         guard let selected else { return true }
         return folder.standardizedFileURL.path == selected.standardizedFileURL.path
@@ -122,15 +105,12 @@ extension Library {
     }
 
     private static func moveItem(_ url: URL, to destination: URL) throws -> URL {
-        // 改成原名或移进当前文件夹视为无操作，不算重名冲突。
         guard destination.standardizedFileURL != url.standardizedFileURL else { return url }
         try FileManager.default.moveItem(at: url, to: destination)
         return destination
     }
 
-    /// 资料库从不永久删除，只移进废纸篓，见 docs/prd.md 4。
-    ///
-    /// - Returns: 该项在废纸篓里的 URL。
+    /// 返回该项在废纸篓中的 URL。
     public static func trash(_ url: URL) throws -> URL {
         var resulting: NSURL?
         try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
@@ -138,9 +118,7 @@ extension Library {
         return resulting as URL
     }
 
-    /// 读账单的唯一入口，编辑器和扫描共用，UTF-8 解码后由引擎统一换行和空格。
-    ///
-    /// - Throws: 文件读不出来，或不是 UTF-8。
+    /// 按 UTF-8 读取并统一换行和空格。无效编码会抛错。
     public static func read(_ url: URL) throws -> String {
         let data = try Data(contentsOf: url)
         guard let text = String(data: data, encoding: .utf8) else {
@@ -149,16 +127,14 @@ extension Library {
         return BillText.editorText(text)
     }
 
-    /// 以 UTF-8 原子写入 `text`，崩溃也不会留下写了一半的账单。文件内容已经完全相同时跳过写入，
-    /// 所以保存没变的文字不会动文件，也不会触发 watcher。
+    /// 以 UTF-8 原子写入。字节相同时跳过写入，避免触发目录监听。
     @discardableResult
     public static func save(_ text: String, to url: URL) throws -> URL {
         let data = Data(text.utf8)
         if (try? Data(contentsOf: url)) == data { return url }
         let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
         try data.write(to: url, options: .atomic)
-        // 原子写入换成了新文件，创建时间会变成现在，会导致「创建时间」排序错乱，见 docs/prd.md 3.3。文字已经写好，
-        // 改不回创建时间不算保存失败，所以不抛错。
+        // 原子写入会替换文件。尽量保留创建时间以免影响排序，恢复失败不影响已保存的内容。
         if let created {
             try? FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path)
         }

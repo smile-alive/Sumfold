@@ -7,10 +7,9 @@ struct ContentView: View {
     @Environment(LibraryModel.self) private var model
     @FocusState private var isSearchFocused: Bool
     @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
-    /// 列表和画廊的分栏数不同，侧栏收起时的取值也不同，这里只记侧栏是否收起，切换视图时保持。
+    /// 列表和画廊用不同的分栏值隐藏侧栏，切换视图时只保留显隐状态。
     @State private var isSidebarHidden = false
-    /// 展开侧栏时先为 false，动画走完再显示新建文件夹按钮：显示按钮要重排工具栏，主线程会卡几十毫秒，
-    /// 落在动画中间时剩下的帧全部丢掉，侧栏直接跳到终点。收起时按钮随 isSidebarHidden 立即隐藏。
+    /// 等侧栏展开后再显示新建按钮，避免工具栏重排打断动画。
     @State private var isSidebarSettled = true
 
     var body: some View {
@@ -39,12 +38,11 @@ struct ContentView: View {
                 splitView
                     .task(id: isSidebarSettled) {
                         guard !isSidebarSettled else { return }
-                        // 实测展开动画约 250ms，留出余量。
+                        // 侧栏展开约需 250 ms，预留动画结束的时间。
                         try? await Task.sleep(for: .milliseconds(400))
                         isSidebarSettled = true
                     }
                     .onChange(of: viewMode) { model.galleryDocument = nil }
-                    // 搜索全部账单，照备忘录放在编辑区工具栏右端。
                     .searchable(text: $model.searchText, placement: .toolbar)
                     .searchFocused($isSearchFocused)
                     .onChange(of: model.isSearchFocusRequested, initial: true) { _, requested in
@@ -55,7 +53,6 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 480)
-        // 关窗口后模型和待执行的自动保存仍然存在，这里还是立即保存。
         .onDisappear { model.saveDocument() }
         .fileImporter(isPresented: $model.isChoosingRoot, allowedContentTypes: [.folder]) { result in
             switch result {
@@ -82,7 +79,6 @@ struct ContentView: View {
         }
     }
 
-    /// 列表视图三栏；画廊视图和备忘录一样没有编辑区，画廊占满内容区，双击卡片后编辑区替换画廊。
     @ViewBuilder private var splitView: some View {
         let sidebar = Sidebar(showsNewFolder: !isSidebarHidden && isSidebarSettled)
             .navigationSplitViewColumnWidth(min: Sidebar.minWidth, ideal: 230)
@@ -118,7 +114,6 @@ struct ContentView: View {
             get: { isSidebarHidden ? sidebarHidden : .all },
             set: { visibility in
                 let hidden = visibility != .all
-                // 和 isSidebarHidden 在同一次更新里改，展开动画的第一帧就不带按钮。
                 if isSidebarHidden, !hidden { isSidebarSettled = false }
                 isSidebarHidden = hidden
             })
@@ -131,12 +126,11 @@ struct ContentView: View {
 }
 
 struct Sidebar: View {
-    /// 侧栏上方的工具栏要放下红绿灯、新建文件夹和侧栏开关，约 186pt。放不下时工具栏会在溢出和不溢出之间
-    /// 来回重排，CPU 占满、搜索栏缩成按钮。
+    /// 窗口控件和侧栏按钮约占 186 pt。宽度不足时，工具栏会反复切换溢出状态。
     static let minWidth: CGFloat = 200
 
     @Environment(LibraryModel.self) private var model
-    /// 侧栏收起时新建文件夹按钮跟着隐藏，和备忘录一样；SwiftUI 放在侧栏里的工具栏项目不会自己隐藏。
+    /// SwiftUI 收起侧栏时不会自动隐藏工具栏按钮。
     let showsNewFolder: Bool
 
     var body: some View {
@@ -153,7 +147,6 @@ struct Sidebar: View {
                 }
             }
         }
-        // 照备忘录放在侧边栏工具栏里，挨着侧边栏开关。
         .toolbar {
             if showsNewFolder {
                 ToolbarItem {
@@ -165,7 +158,6 @@ struct Sidebar: View {
         .focusedValue(\.libraryItem, model.selectedFolder.map(LibraryItem.folder))
     }
 
-    /// 数量只算直接放在文件夹里的账单，和点开后的列表一致。
     private func row(_ folder: Folder) -> some View {
         Label(folder.name, systemImage: "folder")
             .badge(folder.bills.count)
@@ -175,19 +167,17 @@ struct Sidebar: View {
 }
 
 extension Folder {
-    /// 给 OutlineGroup 用：没有子文件夹时为 nil，行前不显示展开箭头。
+    /// OutlineGroup 用 nil 区分叶节点和空文件夹。
     fileprivate var subfolders: [Folder]? { folders.isEmpty ? nil : folders }
 }
 
-/// 内容列的显示方式，所有位置共用一个，见 docs/prd.md 3.3。
 enum BillViewMode: String {
     case list, gallery
 }
 
 struct BillList: View {
     @Environment(LibraryModel.self) private var model
-    /// 列表自己的选中。点列表空白处时 List 会把它清成 nil，这时立刻改回当前账单，高亮和编辑区都保留，
-    /// 和备忘录一样。直接绑定 model 时只能拦住写入，List 内部仍是未选中，行的高亮会消失。
+    /// 点击空白处会清除 List 的高亮。保留本地选中项，才能恢复高亮。
     @State private var selection: URL?
 
     @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
@@ -202,7 +192,7 @@ struct BillList: View {
             showsFolder: model.isSearching || model.selectedFolder == nil)
         Group {
             switch viewMode {
-            // 扫描完成前不建列表：空列表建好后再插入的行按单行固定高度显示，第二、三行会被截掉。
+            // 空列表首次插入多行内容时会沿用单行高度，截掉后两行。
             case .list where model.tree != nil:
                 List(selection: $selection) {
                     ForEach(sections) { section in
@@ -214,7 +204,7 @@ struct BillList: View {
                                 )
                                 .tag(bill.url)
                                 .contextMenu { BillMenu(bill: bill) }
-                                // 系统画在标题上的线会随标题吸顶，和吸顶标题自带的底线叠成深线，所以改画在每组第一行顶上。
+                                // 分隔线画在首行，避免和吸顶标题的底线重叠。
                                 .overlay(alignment: .top) {
                                     if bill.url == section.bills.first?.url, section.id != sections.first?.id,
                                         selection != bill.url
@@ -234,9 +224,8 @@ struct BillList: View {
                         }
                     }
                 }
-                // 默认样式在分栏视图里按侧栏处理；inset 和备忘录的列表一样：行左右留白、圆角选中。
                 .listStyle(.inset)
-                // 同一个 List 换内容时沿用旧行高，标题被压扁、行被截断，所以换位置时重建。
+                // 切换位置后重建列表，避免复用旧行高。
                 .id(
                     ListIdentity(
                         location: model.sidebarSelection, isSearching: model.isSearching, isEmpty: bills.isEmpty))
@@ -259,11 +248,10 @@ struct BillList: View {
                 }
             }
         }
-        // 分栏视图把内容列的标题和副标题显示在这一列上方，和备忘录一样。
         .navigationTitle(locationName)
         .navigationSubtitle("\(bills.count) bills")
         .safeAreaInset(edge: .bottom) {
-            // 树是上一次成功扫描的结果；根目录没了时整个窗口换成「无法打开资料库」，走不到这里。
+            // 扫描失败时列表仍显示上一次的快照。
             if let error = model.scanError {
                 Label("This list may be out of date: \(error)", systemImage: "exclamationmark.triangle")
                     .font(.caption)
@@ -277,8 +265,7 @@ struct BillList: View {
         .onChange(of: model.selectedBill) { _, bill in selection = bill }
         .onChange(of: selection) { _, url in
             if let url, url != model.selectedBill { model.selectedBill = url }
-            // 当前账单存不了盘时模型不切换，selectedBill 在同一次更新里改了又改回，上面的 onChange 看不到变化，
-            // 所以在这里让高亮回到实际打开的账单。点空白处取消选中也一样回去。
+            // 保存失败时模型会同步恢复原选中项，onChange 看不到这次回退。
             if selection != model.selectedBill { selection = model.selectedBill }
         }
         .focusedValue(\.libraryItem, model.shownSelectedBill.map(LibraryItem.bill))
@@ -287,7 +274,6 @@ struct BillList: View {
             case .list:
                 ToolbarItem { viewOptions }
             case .gallery:
-                // 画廊占满内容区时没有编辑区工具栏，新建和分享放在这里，排在右侧，和备忘录一样。
                 ToolbarSpacer(.flexible)
                 ToolbarItemGroup {
                     viewOptions
@@ -327,7 +313,6 @@ private struct ListIdentity: Hashable {
     var isEmpty: Bool
 }
 
-/// `…` 菜单里的排序和分组，作用于当前位置，见 docs/prd.md 3.3。
 struct ListSettingsMenus: View {
     @Binding var settings: ListSettings
 
@@ -366,16 +351,12 @@ struct ListSettingsMenus: View {
             }
             .pickerStyle(.inline)
         }
-        // 和备忘录一样，按标题或金额排序时不分组。
         .disabled(!sort.groupsByDate)
     }
 }
 
-/// 列表行和画廊卡片共用的显示方式。
 struct RowStyle {
-    /// 行上显示这个排序用的日期；按标题或金额排序时显示编辑日期。
     var sort: BillSort
-    /// 「全部账单」和搜索结果的账单来自不同文件夹，行上标出所在文件夹。
     var showsFolder: Bool
 
     func date(of bill: Bill) -> String {
@@ -434,7 +415,7 @@ struct BillRow: View {
             }
             .font(.subheadline)
         }
-        // 不指定时系统取 Label 的文字起点，行间线跟着文件夹名缩进，长短不一。
+        // 默认分隔线会跟着文件夹标签的文字缩进。
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .padding(.vertical, 7)
         .padding(.leading, 14)
@@ -442,7 +423,6 @@ struct BillRow: View {
     }
 }
 
-/// 画廊视图：卡片上是正文开头几行的缩略，下面是标题和日期，和备忘录一样。
 struct BillGallery: View {
     @Environment(LibraryModel.self) private var model
     let sections: [BillSection]
@@ -472,10 +452,9 @@ struct BillGallery: View {
             }
             .padding()
         }
-        // 能拿到键盘焦点，菜单栏的移到废纸篓等命令才作用于选中的卡片。
+        // 画廊获得焦点后，文件菜单才能操作选中的账单。
         .focusable()
         .focusEffectDisabled()
-        // 双击之外，键盘用回车打开选中的卡片。
         .onKeyPress(.return) {
             guard let bill = model.shownSelectedBill else { return .ignored }
             model.openInGallery(bill)
@@ -504,15 +483,14 @@ struct BillGallery: View {
             Text(titles[bill.url, default: bill.displayTitle])
                 .font(.title3)
                 .lineLimit(1)
-            // 和备忘录的画廊一样只有标题和日期，不标所在文件夹。
             Text(style.date(of: bill))
                 .foregroundStyle(.secondary)
         }
         .contentShape(.rect)
-        // 单击立即选中，不等双击判定；双击打开，和备忘录一样。
+        // 同时识别两种手势，单击选中无需等待双击判定。
         .onTapGesture(count: 2) { model.openInGallery(bill.url) }
         .simultaneousGesture(TapGesture().onEnded { model.selectedBill = bill.url })
-        // 手势对 VoiceOver 不可见：整张卡片读成一个按钮，默认动作打开。
+        // VoiceOver 无法直接触发双击手势。
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { model.openInGallery(bill.url) }
@@ -548,7 +526,6 @@ struct FolderMenu: View {
     }
 }
 
-/// 账单没有重命名，因为文件名跟着首行标题走。
 struct ItemActions: View {
     let model: LibraryModel
     let item: LibraryItem
@@ -564,7 +541,7 @@ struct ItemActions: View {
     }
 }
 
-/// 右键菜单和菜单栏共用，菜单栏里拿不到环境里的模型，所以直接传进来。
+/// 菜单栏拿不到视图环境里的模型，调用方需显式传入。
 struct MoveToMenu: View {
     let model: LibraryModel
     let item: URL
@@ -582,12 +559,10 @@ struct MoveToMenu: View {
 }
 
 extension FocusedValues {
-    /// 键盘焦点在侧栏或账单列表时菜单栏命令作用的对象。焦点在编辑区时为 nil，⌘⌫ 才会留给编辑区删到行首。
+    /// 编辑区获得焦点时为 nil，保留 Cmd+Delete 删除到行首的行为。
     @Entry var libraryItem: LibraryItem?
 }
 
-/// 编辑区。有无账单都保留工具栏，没有账单时置灰，和备忘录一样。
-/// 编辑区和画廊共用的分享按钮，没有账单时置灰。
 struct ShareButton: View {
     let bill: URL?
 
@@ -603,7 +578,6 @@ struct ShareButton: View {
 
 struct BillDetail: View {
     @Environment(LibraryModel.self) private var model
-    /// 从画廊打开时编辑区占满内容区，左上角有返回画廊的按钮。
     let isInGallery: Bool
 
     var body: some View {
@@ -611,13 +585,13 @@ struct BillDetail: View {
         Group {
             if let document {
                 BillEditor(document: document)
-                    // 每个账单使用新的编辑器，撤销历史、滚动位置和压住的提示都不会带到别的账单。
+                    // 切换账单时隔离撤销历史、滚动位置和延迟提示。
                     .id(ObjectIdentifier(document))
             } else {
                 Color.clear
             }
         }
-        // 画廊打开账单时这一列是唯一的详情列，否则工具栏会显示应用名。
+        // 留空以免画廊打开账单后工具栏显示应用名。
         .navigationTitle("")
         .toolbar {
             if isInGallery {
@@ -626,13 +600,11 @@ struct BillDetail: View {
                         .help("Back to Gallery")
                 }
             }
-            // 这一列的第一个自动放置项在编辑区左端，和备忘录的新建按钮一样。
-            // ⌘N 已在文件菜单项上，这里再设快捷键会有歧义。
+            // 文件菜单已绑定 Cmd+N，重复绑定会产生歧义。
             ToolbarItem {
                 Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
                     .disabled(model.tree == nil)
             }
-            // 分享和更多跟在新建按钮后面靠左。三栏时搜索栏前面总有一段弹性空白，靠右会被它隔在中间。
             ToolbarSpacer(.fixed)
             ToolbarItemGroup {
                 ShareButton(bill: document?.url)

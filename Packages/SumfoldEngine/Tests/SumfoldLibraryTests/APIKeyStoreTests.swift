@@ -4,7 +4,7 @@ import SumfoldLibrary
 import Testing
 
 struct APIKeyStoreTests {
-    /// 读写真实的登录钥匙串。每次运行用不同的 service，结束时删掉，不留下钥匙串项。
+    /// 测试读写真实的登录钥匙串，每次运行使用独立的 service。
     @Test func savesReadsOverwritesAndDeletes() throws {
         let store = APIKeyStore(service: "app.sumfold.SumfoldLibraryTests.\(UUID().uuidString)")
         defer { try? store.delete() }

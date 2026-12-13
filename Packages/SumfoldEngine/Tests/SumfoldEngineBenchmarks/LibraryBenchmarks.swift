@@ -3,7 +3,7 @@ import SumfoldEngine
 import SumfoldLibrary
 import Testing
 
-/// 100 个账单的扫描要在 50 ms 内。按 app 拿到它的方式计时，从磁盘读目录树并计算每张账单。
+/// 计时包含目录遍历、文件读取和每份账单的计算。
 @Suite(.serialized)
 struct LibraryBenchmarks {
     @Test func scan100Bills() throws {

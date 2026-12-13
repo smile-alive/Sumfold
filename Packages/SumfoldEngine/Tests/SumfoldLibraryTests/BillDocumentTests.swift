@@ -50,7 +50,7 @@ struct BillDocumentTests {
 
     @Test func saveWritesOnlyEdits() async throws {
         try await withTemporaryDirectory { root in
-            // 首行就是文件名，保存后不会改名。
+            // 首行与文件名一致，避免保存时改名。
             let url = root.appending(path: "a.sumfold")
             try write("a\n$1", to: url)
             let past = Date(timeIntervalSince1970: 1_000_000_000)
@@ -98,7 +98,6 @@ struct BillDocumentTests {
         }
     }
 
-    /// 没有权限时 `fileExists` 也是 false。当成文件已删除的话，切换账单会悄悄丢掉编辑。
     @Test func saveThrowsWhenItCannotTellWhetherTheFileExists() async throws {
         try await withTemporaryDirectory { root in
             let folder = root.appending(path: "Locked")
@@ -115,7 +114,7 @@ struct BillDocumentTests {
         }
     }
 
-    /// `==` 认为合成和分解的 `é` 相等，编辑器的 UTF-16 长度却不同；文档要换上编辑器的写法，高亮的偏移才对得上。
+    /// 两种写法在 Swift 中相等，但 UTF-16 长度不同，会影响高亮位置。
     @Test func editKeepsTheEditorsUnicodeForm() async throws {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
@@ -221,7 +220,7 @@ struct BillDocumentTests {
         }
     }
 
-    /// 导出面板开着时自动保存改了名，面板关上后拿着的旧 URL 仍要指向这个账单。
+    /// 导出面板打开期间，自动保存可能触发改名。
     @Test func theURLBeforeARenameResolvesToTheCurrentOne() async throws {
         try await withTemporaryDirectory { root in
             let old = root.appending(path: "Library").appending(path: "年度.sumfold")

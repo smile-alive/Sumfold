@@ -3,31 +3,24 @@ import SumfoldEngine
 
 public struct Bill: Sendable, Hashable, Identifiable {
     public var url: URL
-    /// 首行去掉开头的 `# `，规则以引擎的标题规则为准。
     public var title: String
-    /// 标题行之后第一个有内容的行，已去掉首尾空白。
+    /// 首行之后的第一个非空行，已去掉首尾空白。
     public var preview: String
-    /// 全文，供搜索和画廊缩略图用。读不出来时为空。
     public var text: String
     public var created: Date
     public var modified: Date
-    /// 没有任何一行有结果，或文件读不出来时为 nil。
+    /// 文件不可读、计算失败或没有可累加的行时为 nil。
     public var total: FileTotal?
-    /// 文件读不出来或不是 UTF-8 时为 false。这样的账单仍然列出，只是没有合计。
+    /// 读取失败的账单仍保留在列表中。
     public var isReadable: Bool
 
     public var id: URL { url }
 
-    /// 新建的账单还没有第一行，列表和名称排序都退回文件名。
     public var displayTitle: String {
         title.isEmpty ? url.deletingPathExtension().lastPathComponent : title
     }
 
-    /// 内容列每行显示的标题，见 docs/prd.md 第 3 节。同一个列表里有几张账单 `displayTitle` 相同时，这几行改显示不带扩展名的
-    /// 文件名，否则分不出哪张是哪张；不重名的照旧显示 `displayTitle`。
-    ///
-    /// - Parameter bills: 当前列表显示的全部账单，包括各日期分组。
-    /// - Returns: 账单 `url` 到显示文字的映射，包含 `bills` 里的每一张账单。
+    /// 传入整个列表的账单，跨日期分组检查重名。重名时显示不带扩展名的文件名。
     public static func listTitles(_ bills: [Bill]) -> [URL: String] {
         let counts = Dictionary(bills.map { ($0.displayTitle, 1) }, uniquingKeysWith: +)
         return Dictionary(
@@ -43,11 +36,9 @@ public struct Bill: Sendable, Hashable, Identifiable {
 public struct Folder: Sendable, Hashable, Identifiable {
     public var url: URL
     public var name: String
-    /// 按名称排序，顺序同 Finder。
     public var folders: [Folder]
-    /// 按文件名排序，顺序同 Finder。
     public var bills: [Bill]
-    /// 列不出内容时为 false。文件夹仍然列出，但没有子项。
+    /// 无法列出内容的目录仍显示在侧栏，子项为空。
     public var isReadable: Bool
 
     public var id: URL { url }
@@ -56,13 +47,9 @@ public struct Folder: Sendable, Hashable, Identifiable {
 public enum Library {
     public static let billExtension = "sumfold"
 
-    /// 读取 `root` 下的整棵树并计算每张账单。同步执行且不碰共享状态，应放到主 actor 之外调用。
-    ///
-    /// 跳过隐藏项、package 和符号链接。链接不跟进，以免形成环；也不列为账单，因为原子保存会把链接换成副本，
-    /// 链接指向的文件反而没被改到。
-    ///
-    /// - Throws: `root` 自己列不出来。子文件夹列不出来时不抛错，只把它标成 `isReadable == false`，
-    ///   一个没权限的子目录不该让整个资料库打不开。
+    /// 同步扫描整棵目录树并计算合计，需在主 actor 之外调用。
+    /// 跳过隐藏项、文件包和符号链接，避免循环遍历或在保存时替换链接。
+    /// 根目录不可读时抛错。子目录不可读时只标记 `isReadable` 为 false。
     public static func scan(_ root: URL, precision: Int, rates: ExchangeRates) throws -> Folder {
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey,
@@ -72,7 +59,7 @@ public enum Library {
         var folders: [Folder] = []
         var bills: [Bill] = []
         for item in items {
-            // 列目录之后被删掉的项读不到属性，跳过即可，下一次 watcher 事件会重新扫描。
+            // 列出目录后文件可能已被删除，下一次扫描会更新列表。
             guard let values = try? item.resourceValues(forKeys: Set(keys)) else { continue }
             if values.isSymbolicLink == true { continue }
             if values.isDirectory == true {
@@ -97,7 +84,6 @@ public enum Library {
     private static func bill(
         at url: URL, created: Date, modified: Date, precision: Int, rates: ExchangeRates
     ) -> Bill {
-        // 列目录之后文件被删掉，或文件不是 UTF-8，都保留在列表里但没有合计；前一种情况由下一次 watcher 事件重新扫描。
         guard let text = try? read(url) else {
             return Bill(
                 url: url, title: url.deletingPathExtension().lastPathComponent, preview: "", text: "",

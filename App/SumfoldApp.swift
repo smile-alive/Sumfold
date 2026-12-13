@@ -13,7 +13,7 @@ struct SumfoldApp: App {
                 .modifier(SceneActionsBridge(delegate: appDelegate))
         }
         .defaultSize(width: 1280, height: 800)
-        // 每次启动都显示主窗口。状态栏图标要靠主窗口根视图交出的 openWindow 和 openSettings 才能打开窗口。
+        // 菜单栏依赖主窗口首次出现时提供的窗口操作。
         .defaultLaunchBehavior(.presented)
         .onChange(of: showsStatusItem, initial: true) { appDelegate.setStatusItemVisible(showsStatusItem) }
         .commands {
@@ -25,7 +25,7 @@ struct SumfoldApp: App {
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(library.document == nil)
             }
-            // ⌘F 留给编辑区的查找栏，搜索全部账单用备忘录的 ⌥⌘F。
+            // Cmd+F 留给编辑器内的查找。
             CommandGroup(after: .textEditing) {
                 Button("Search") {
                     appDelegate.showMainWindow()
@@ -45,8 +45,7 @@ struct SumfoldApp: App {
     }
 }
 
-/// 「文件」菜单。新建、导入和选择资料库会先打开主窗口。结果和错误弹窗都只在主窗口里显示，窗口关着时
-/// 命令会在后台执行，用户看不到反馈。
+/// 新建、导入和选择资料库前先打开主窗口，用户才能看到结果和错误。
 private struct LibraryCommands: Commands {
     let library: LibraryModel
     let showMainWindow: () -> Void
@@ -74,7 +73,7 @@ private struct LibraryCommands: Commands {
             if let item {
                 MoveToMenu(model: library, item: item.url)
             } else {
-                // 空的 Menu 加 .disabled 在菜单栏里仍显示为可用的空子菜单，所以用按钮占位。
+                // 菜单栏仍会显示可用的空子菜单，改用禁用的按钮占位。
                 Button("Move To") {}
                     .disabled(true)
             }
@@ -90,7 +89,7 @@ private struct LibraryCommands: Commands {
             .disabled(item == nil)
             Divider()
             Button("Move to Trash") {
-                // 只在侧栏或列表有焦点时可用；万一焦点值没跟上，也不能在打字时把账单移到废纸篓。
+                // 焦点值可能滞后。编辑文本时不能把账单移到废纸篓。
                 guard let item, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
                 library.trash(item.url)
             }

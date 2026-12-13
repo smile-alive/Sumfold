@@ -3,7 +3,7 @@ import SumfoldEngine
 import SumfoldLibrary
 import Testing
 
-/// 按请求里的 `app_id` 决定返回什么，不用共享的可变状态，测试可以并行跑。只要 session 里装的是它，请求就不会出网。
+/// 按 app_id 返回本地响应，避免并行测试共享可变状态。
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
     static let ratesJSON = #"{"base":"USD","timestamp":1796889601,"rates":{"CNY":6.672,"EUR":0.920332}}"#
 

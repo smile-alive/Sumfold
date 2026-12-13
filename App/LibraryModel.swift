@@ -4,8 +4,7 @@ import SumfoldLibrary
 import UniformTypeIdentifiers
 
 extension UTType {
-    /// 按扩展名查到 project.yml 里 UTExportedTypeDeclarations 声明的类型，标识符只写在那里。账单只读 UTF-8，
-    /// 所以符合 utf8-plain-text。
+    /// 类型标识符只在 project.yml 中声明。
     static let sumfoldBill: UTType = {
         guard let type = UTType(filenameExtension: Library.billExtension, conformingTo: .utf8PlainText) else {
             preconditionFailure("the .\(Library.billExtension) type does not conform to utf8-plain-text")
@@ -40,7 +39,6 @@ struct UnsavedSwitch {
     var message: String
 }
 
-/// 内容列的一段。不按日期分组时只有一段，`group` 为 nil，不显示段标题。
 struct BillSection: Identifiable {
     var group: DateGroup?
     var bills: [Bill]
@@ -56,14 +54,13 @@ final class LibraryModel {
     static let precisionRange = 0...10
     private static let currencyKey = "DisplayCurrency"
     private static let listSettingsKey = "ListSettings"
-    // 文件夹的键是相对资料库根目录的路径；文件名不能含「/」，所以单独一个「/」不会和任何文件夹冲突。
+    // 文件夹键是相对路径，不会与单独的斜杠冲突。
     private static let allBillsKey = "/"
     private static let bundleID = Bundle.main.bundleIdentifier ?? "app.sumfold.Sumfold"
 
     private(set) var root: URL?
     private(set) var tree: Folder?
-    /// 相对路径到这个位置 `…` 菜单设置的映射，镜像偏好里的 `ListSettings`。在应用内改名或移动文件夹时键跟着改；
-    /// 在 Finder 里改名或移动的文件夹查不到，回到默认（docs/prd.md 3.3）。
+    /// 按相对路径保存设置。只有在应用内移动或改名时才能同步更新路径。
     private var allListSettings: [String: ListSettings] {
         didSet {
             UserDefaults.standard.set(try? JSONEncoder().encode(allListSettings), forKey: Self.listSettingsKey)
@@ -74,20 +71,16 @@ final class LibraryModel {
     var sidebarSelection: SidebarItem? = .allBills {
         didSet { galleryDocument = nil }
     }
-    /// 非空时内容列显示全部账单里的搜索结果，见 docs/prd.md 3.3。
     var searchText = "" {
         didSet { if !searchText.isEmpty { galleryDocument = nil } }
     }
-    /// 画廊视图里打开的账单。它是当前文档时编辑区占满内容区，回到画廊或切换位置后清掉，和备忘录一样。
-    /// 记文档而不是路径，改标题让文件改名时编辑区不会被关掉。
+    /// 用文档身份跟踪打开的账单，避免标题改名时退回画廊。
     var galleryDocument: ObjectIdentifier?
-    /// 菜单栏的「搜索」命令设为 true，主窗口把焦点移到搜索栏后改回 false。
     var isSearchFocusRequested = false
     var selectedBill: URL? {
         didSet { openSelectedBill() }
     }
     private(set) var document: BillDocument?
-    /// 最近新建的账单的文档，它的编辑区出现时直接拿到键盘焦点。
     private(set) var newBillDocument: ObjectIdentifier?
     var isChoosingRoot = false
     var renaming: URL?
@@ -95,7 +88,7 @@ final class LibraryModel {
     var errorMessage: String?
     var unsavedSwitch: UnsavedSwitch?
 
-    /// 只用于金额排序，排序在读取列表时现算，所以改了不用重新扫描。
+    /// 显示币种只影响金额排序，无需重新扫描。
     var currency: String {
         didSet { UserDefaults.standard.set(currency, forKey: Self.currencyKey) }
     }
@@ -115,9 +108,8 @@ final class LibraryModel {
     private var scanGeneration = 0
 
     init() {
-        // 只读一次，和下面的 root 一样，因为启动参数在整个运行期间覆盖已保存的值。
+        // 启动参数始终优先于偏好。只在初始化时读取，避免覆盖用户后续的选择。
         let defaults = UserDefaults.standard
-        // integer(forKey:) 也能解析 `-Precision 4` 这种以字符串传入的启动参数。
         let saved =
             defaults.object(forKey: Self.precisionKey) == nil
             ? Self.defaultPrecision : defaults.integer(forKey: Self.precisionKey)
@@ -131,16 +123,14 @@ final class LibraryModel {
             self?.document?.rates = rates
             Task { await self?.rescan() }
         }
-        // 只读一次。`-LibraryRootPath` 启动参数在整个运行期间覆盖已保存的值，
-        // `chooseRoot` 之后再读会撤销用户的选择。
         if let path = UserDefaults.standard.string(forKey: Self.rootKey), !path.isEmpty {
             errorMessage = open(URL(filePath: path, directoryHint: .isDirectory))
         }
     }
 
-    /// - Returns: 出错时的说明，由调用方显示在自己的窗口里。从设置页更改时主窗口可能关着，它的弹窗看不到。
+    /// 主窗口可能已关闭，由发起操作的窗口显示错误。
     func chooseRoot(_ url: URL) -> String? {
-        // 不走 saveDocument()，因为它把错误写进 errorMessage，主窗口下次打开时会再弹一次。
+        // saveDocument 会让主窗口再次弹出同一错误。
         do {
             try document?.save()
         } catch {
@@ -158,13 +148,13 @@ final class LibraryModel {
         searchText = ""
         selectedBill = nil
         watchTask?.cancel()
-        // 先开始监听再首次扫描，扫描期间发生的变化会再触发一次扫描。
+        // 先监听，避免漏掉首次扫描期间的变化。
         let changes: AsyncStream<Void>
         var warning: String?
         do {
             changes = try DirectoryWatcher.changes(of: url)
         } catch {
-            // 没有监听也能用，只是应用外的改动要等下一次应用内操作才出现，所以照常扫描，只提示一次。
+            // 监听失败不影响扫描。外部改动要等下一次扫描才可见。
             warning = Self.message(for: error)
             changes = AsyncStream { $0.finish() }
         }
@@ -196,14 +186,13 @@ final class LibraryModel {
             pruneSelection()
         case .failure(let error):
             scanError = error.localizedDescription
-            // 根目录没了还显示旧树，编辑会一直静默写不进去；清掉树，界面显示「无法打开资料库」。
+            // 根目录不可用时清空旧列表，避免继续编辑无法保存的账单。
             if !FileManager.default.fileExists(atPath: root.path) {
                 tree = nil
                 selectedBill = nil
             }
         }
-        // 只读打开的那一个文件，不依赖整树扫描成功。放在套用快照之后，因为保存可能让账单跟着标题改名，
-        // 改名后的路径不在这次快照里，先套快照再改名，选中项才不会被 pruneSelection 清掉。
+        // 重新加载可能触发保存和改名。先处理扫描结果，避免旧快照清掉新路径的选中状态。
         do {
             try document?.reloadFromDisk()
         } catch {
@@ -218,8 +207,7 @@ final class LibraryModel {
         try Library.scan(root, precision: precision, rates: rates)
     }
 
-    /// 把选中项指向扫描得到的 URL，项目已不存在则清空。按路径比较，因为文件操作构造的 URL
-    /// 可能和扫描结果不同，例如末尾多一个斜杠。
+    /// 按路径匹配，忽略目录 URL 末尾斜杠的差异。
     private func pruneSelection() {
         if let selected = selectedBill {
             let match = allBills.first { $0.url.path == selected.path }?.url
@@ -233,13 +221,13 @@ final class LibraryModel {
 
     // MARK: The open bill
 
-    // 路径相同时沿用已打开的文档，例如重新扫描后 `pruneSelection` 重新赋值，保留光标和撤销历史。
+    // 复用同一路径的文档，保留光标和撤销历史。
     private func openSelectedBill() {
         if let document, let selectedBill, let current = document.currentURL(of: selectedBill) {
             if current.path == selectedBill.path {
                 document.url = selectedBill
             } else {
-                // 跟着标题改名后、重新扫描完成前，列表里的行还是改名前的路径；点它按旧路径重开会报「文件不存在」。
+                // 改名后到下次扫描前，列表仍指向旧路径。
                 self.selectedBill = current
             }
             return
@@ -248,14 +236,14 @@ final class LibraryModel {
             do {
                 try document.save()
             } catch {
-                // 未保存的文本只存在于这个文档里，先留在屏幕上，用户可以复制、重试，或明确放弃修改再切换。
+                // 保存失败时保留原账单，直到用户明确放弃修改。
                 unsavedSwitch = UnsavedSwitch(target: selectedBill, message: Self.message(for: error))
                 selectedBill = document.url
                 return
             }
         }
         document = nil
-        // 释放后的地址会被新文档复用，不清掉的话点开别的账单也会抢走焦点。
+        // 新文档可能复用旧文档的内存地址，导致误判焦点。
         newBillDocument = nil
         galleryDocument = nil
         guard let selectedBill else { return }
@@ -276,12 +264,12 @@ final class LibraryModel {
 
     private func billDidRename(from old: URL, to new: URL) {
         relocate(old, to: new)
-        // 在途的扫描读的是改名前的磁盘，套用它会因为找不到新路径而清掉选中项。
+        // 旧快照里没有新路径，会清掉选中项。
         scanGeneration += 1
         Task { await rescan() }
     }
 
-    /// - Returns: false 表示编辑没能写入，调用方必须保持文档打开。
+    /// 保存失败时返回 false，调用方须保留文档。
     @discardableResult
     func saveDocument() -> Bool {
         do {
@@ -309,7 +297,6 @@ final class LibraryModel {
 
     var isSearching: Bool { !searchText.trimmingCharacters(in: .whitespaces).isEmpty }
 
-    /// 内容列当前位置的账单，未排序：搜索时是全部账单里的匹配项，选中文件夹时是直接放在里面的账单。
     private var listedBills: [Bill] {
         guard let tree else { return [] }
         if isSearching { return Self.bills(under: tree).filter { $0.matches(searchText) } }
@@ -317,7 +304,6 @@ final class LibraryModel {
         return Self.bills(under: tree)
     }
 
-    /// 内容列显示的账单，按当前位置的设置排序并按日期分组，见 docs/prd.md 3.3。
     var billSections: [BillSection] {
         let settings = listSettings
         let sort = settings.effectiveSort
@@ -330,7 +316,7 @@ final class LibraryModel {
             .map { BillSection(group: $0.group, bills: $0.bills) }
     }
 
-    /// 当前位置 `…` 菜单的设置。搜索结果用「全部账单」的设置。
+    /// 搜索结果沿用全部账单的列表设置。
     var listSettings: ListSettings {
         get { allListSettings[listSettingsKey] ?? ListSettings() }
         set { allListSettings[listSettingsKey] = newValue.isDefault ? nil : newValue }
@@ -350,7 +336,6 @@ final class LibraryModel {
         guard let root else { return folder.lastPathComponent }
         let components = folder.standardizedFileURL.pathComponents.dropFirst(
             root.standardizedFileURL.pathComponents.count)
-        // 根目录在 iCloud 容器里叫 Documents，对用户显示成应用名，见 docs/prd.md 3.5。
         return components.isEmpty ? "Sumfold" : components.joined(separator: " / ")
     }
 
@@ -375,7 +360,7 @@ final class LibraryModel {
         root?.standardizedFileURL.path == url.standardizedFileURL.path
     }
 
-    /// 侧栏里资料库根目录就是「全部账单」，没有自己的一项。选中项写成根目录的话，菜单的改名、移到废纸篓会作用于整个资料库。
+    /// 根目录对应全部账单，不能成为重命名或移到废纸篓的目标。
     private func sidebarItem(for folder: URL) -> SidebarItem {
         isRoot(folder) ? .allBills : .folder(folder)
     }
@@ -385,27 +370,23 @@ final class LibraryModel {
         perform {
             selectedBill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
             newBillDocument = document.map(ObjectIdentifier.init)
-            // 新账单是空的，搜不到；退出搜索，在它所在的文件夹里显示。
+            // 空白账单匹配不到搜索词。
             searchText = ""
-            // 新账单在当前列表里看得到时不切换侧栏，例如选着「全部账单」。
             if !Library.listShowsBills(in: folder, whenSelected: selectedFolder) {
                 sidebarSelection = sidebarItem(for: folder)
             }
-            // 画廊视图里新建的账单直接打开，否则没有地方打字。
             galleryDocument = newBillDocument
         }
     }
 
-    /// 画廊视图里双击卡片：选中并占满内容区打开。
     func openInGallery(_ bill: URL) {
         selectedBill = bill
-        // 当前账单存不了盘时不会切换，留在画廊里显示提示。
+        // 如果保存失败，模型仍指向原账单。
         guard let document, document.url.path == bill.path else { return }
         galleryDocument = ObjectIdentifier(document)
     }
 
-    /// 出现在当前列表里的选中账单。切换侧栏或搜索不会清掉选中账单，它可能已经不在当前列表里，
-    /// 这时新建账单不该放到它旁边，⌘⌫ 也不该把看不到的它移到废纸篓。
+    /// 切换位置或搜索后，选中项可能不可见。文件命令只能操作当前列表里的账单。
     var shownSelectedBill: URL? {
         guard let selectedBill else { return nil }
         if isSearching { return listedBills.contains { $0.url.path == selectedBill.path } ? selectedBill : nil }
@@ -447,7 +428,7 @@ final class LibraryModel {
         guard panel.runModal() == .OK else { return }
         perform {
             let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
-            // 导入文件夹时不选里面的账单，因为列表按各自的排序方式排，哪一张是第一张没有明确答案。
+            // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
             if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
                 selectedBill = first
             }
@@ -465,7 +446,6 @@ final class LibraryModel {
         panel.canCreateDirectories = true
         panel.prompt = String(localized: "Export")
         guard panel.runModal() == .OK, let destination = panel.url else { return }
-        // 经 perform(on:) 先保存，这样账单的未保存改动会随文件一起导出，保存引起的改名也会跟上。
         perform(on: url) { _ = try Library.export($0, to: destination, libraryRoot: root) }
     }
 
@@ -479,11 +459,10 @@ final class LibraryModel {
         NSPasteboard.general.setString(string, forType: .string)
     }
 
-    /// 执行文件操作，报告错误，并立即重新扫描，不等监听触发。先保存打开的账单，
-    /// 这样最新的文本会随文件一起移动或进入废纸篓。
+    /// 移动、删除或导出前先保存，确保操作包含最新编辑。
     private func perform(_ operation: () throws -> Void) {
         guard saveDocument() else { return }
-        // 在途的扫描读的是操作前的磁盘，套用它会清掉刚设好的选中项。
+        // 操作前的扫描结果会清掉新选中项。
         scanGeneration += 1
         do {
             try operation()
@@ -493,9 +472,7 @@ final class LibraryModel {
         Task { await rescan() }
     }
 
-    /// 同 `perform`，操作对象是 `url`。保存可能让打开的账单跟着标题改名，菜单或导出面板开着时自动保存
-    /// 也可能已经改过名。如果 `url` 指向打开的账单，包括改名前的路径，`operation` 会拿到保存之后的路径。
-    /// 移动、移到废纸篓、导出都经过这里。界面上选不中根目录，万一传进来也不动整个资料库。
+    /// 菜单或面板打开期间，自动保存可能触发改名。操作时要用保存后的路径。
     private func perform(on url: URL, _ operation: (URL) throws -> Void) {
         guard !isRoot(url) else { return assertionFailure("operating on the library root") }
         perform { try operation(document?.currentURL(of: url) ?? url) }
@@ -505,7 +482,7 @@ final class LibraryModel {
         func moved(_ url: URL) -> URL? {
             Library.relocatedPath(url.path, from: old.path, to: new.path).map { URL(filePath: $0) }
         }
-        // 先改 document.url。selectedBill 的 didSet 看到路径相同才沿用文档，撤销历史和光标才能保留。
+        // 先更新文档路径，避免 selectedBill 的 didSet 重新打开文档并清空撤销历史。
         if let document, let url = moved(document.url) { document.url = url }
         if let selected = selectedBill, let url = moved(selected) { selectedBill = url }
         if case .folder(let folder) = sidebarSelection, let url = moved(folder) { sidebarSelection = .folder(url) }

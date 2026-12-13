@@ -1,31 +1,24 @@
 import Foundation
 import SumfoldEngine
 
-/// 内容列的排序方式，见 docs/prd.md 3.3。rawValue 存进偏好，改名会让已保存的选择回到默认。
+/// 偏好中保存的是 rawValue。改名会重置用户的排序设置。
 public enum BillSort: String, Sendable, Codable, CaseIterable {
     case modified, created, title, amount
 
-    /// 「默认」对应的排序。
     public static let standard = BillSort.modified
 
-    /// 按日期分组用的日期，也是行上显示的日期。按标题或金额排序时不分组，行上显示编辑日期。
+    /// 按标题或金额排序时，列表仍显示编辑日期。
     public func date(of bill: Bill) -> Date {
         self == .created ? bill.created : bill.modified
     }
 
-    /// 只有按日期排序时才能按日期分组，和备忘录一样。
     public var groupsByDate: Bool { self == .modified || self == .created }
 
-    /// - Parameters:
-    ///   - reversed: 换成另一个方向：日期变成最旧的排最前，标题变成降序，金额变成从小到大。金额排序里纯数字和没有值的
-    ///     账单仍然排在后面，方向只改变各段内部的顺序。
-    ///   - currency: 金额排序换算到的显示币种。
-    ///   - titles: 行上显示的文字，见 `Bill.listTitles`。不在里面的账单按 `displayTitle`。
+    /// 标题按列表显示的文字排序。金额统一换算为 `currency`。
+    /// 金额排序反转时，只改变金额和纯数字各自的顺序，无值账单始终排在最后。
     public func sorted(
         _ bills: [Bill], reversed: Bool = false, currency: String, rates: ExchangeRates, titles: [URL: String] = [:]
     ) -> [Bill] {
-        // 标题比行上显示的文字，重名行显示文件名就按文件名排，顺序和屏幕上一致。
-        // 文字相同时再比文件名，排序结果不依赖输入顺序。
         func compareTitles(_ lhs: Bill, _ rhs: Bill) -> ComparisonResult {
             let left = titles[lhs.url] ?? lhs.displayTitle
             let right = titles[rhs.url] ?? rhs.displayTitle
@@ -34,7 +27,7 @@ public enum BillSort: String, Sendable, Codable, CaseIterable {
             return lhs.url.lastPathComponent.localizedStandardCompare(rhs.url.lastPathComponent)
         }
         func byTitle(_ lhs: Bill, _ rhs: Bill) -> Bool { compareTitles(lhs, rhs) == .orderedAscending }
-        // 默认方向下 lhs 是否排在前面；相等时返回 nil，交给标题升序。
+        // 相等时返回 nil，由调用方按标题升序排列。
         func first<Value: Comparable>(_ lhs: Value, _ rhs: Value, descending: Bool) -> Bool? {
             guard lhs != rhs else { return nil }
             return (lhs > rhs) == (descending != reversed)
@@ -64,10 +57,9 @@ public enum BillSort: String, Sendable, Codable, CaseIterable {
     }
 }
 
-/// 一个位置（「全部账单」或某个文件夹）在内容列 `…` 菜单里的设置。nil 表示「默认」。
+/// 每个文件夹和全部账单各存一份设置，nil 表示使用默认值。
 public struct ListSettings: Sendable, Hashable, Codable {
     public var sort: BillSort?
-    /// 换成另一个方向，见 `BillSort.sorted(_:reversed:currency:rates:titles:)`。
     public var reversed = false
     public var groupsByDate: Bool?
 
@@ -79,16 +71,14 @@ public struct ListSettings: Sendable, Hashable, Codable {
 
     public var effectiveSort: BillSort { sort ?? .standard }
 
-    /// 默认开；按标题或金额排序时不分组。
     public var effectiveGroupsByDate: Bool { effectiveSort.groupsByDate && (groupsByDate ?? true) }
 
     public var isDefault: Bool { self == ListSettings() }
 }
 
-/// 按日期分组的组，见 docs/prd.md 3.3。
 public enum DateGroup: Sendable, Hashable {
     case today, yesterday, previous7Days, previous30Days
-    /// 今年里更早的月份，1 到 12。
+    /// 当年月份，从 1 开始。
     case month(Int)
     case year(Int)
 
@@ -109,7 +99,7 @@ public enum DateGroup: Sendable, Hashable {
         }
     }
 
-    /// 把已经按日期排好的账单切成连续的组。组的先后跟着排序方向，没有账单的组不出现。
+    /// 输入须已按 `sort` 对应的日期排序。分组保留输入顺序。
     public static func grouping(
         _ bills: [Bill], by sort: BillSort, now: Date, calendar: Calendar
     ) -> [(group: DateGroup, bills: [Bill])] {
@@ -127,8 +117,7 @@ public enum DateGroup: Sendable, Hashable {
 }
 
 extension Library {
-    /// 每个位置的设置按文件夹相对资料库根目录的路径存进偏好。文件夹 `old` 改名或移动成 `new` 后，
-    /// 它自己和子孙文件夹的键换成新路径，设置保留在新路径下；新路径上原有的键被覆盖。
+    /// 移动文件夹时同步迁移子目录的设置，源路径的设置优先。
     public static func relocatingKeys<Value>(
         _ values: [String: Value], from old: String, to new: String
     ) -> [String:
@@ -146,7 +135,6 @@ extension Library {
 }
 
 extension Bill {
-    /// 返回金额排序的键。带币种的合计换算成 `currency`；纯数字不带币种，标记后排在所有金额之后，不和金额混比。
     fileprivate func amount(in currency: String, rates: ExchangeRates) -> (isNumber: Bool, value: Decimal)? {
         switch total?.kind {
         case .number: total.map { (true, $0.value) }
@@ -156,7 +144,7 @@ extension Bill {
         }
     }
 
-    /// 搜索：标题或正文含有 `query`，不区分大小写和变音符号。空白的查询不匹配任何账单。
+    /// 匹配标题或正文，忽略大小写和变音符号。空白查询不匹配任何账单。
     public func matches(_ query: String) -> Bool {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return false }
