@@ -111,6 +111,20 @@ struct TransferTests {
         }
     }
 
+    @Test func refusesPackagesBecauseTheLibrarySkipsThem() async throws {
+        try await withTemporaryDirectory { directory in
+            let (library, outside) = try layout(in: directory)
+            let package = outside.appending(path: "Expenses.app", directoryHint: .isDirectory)
+            try write("a", to: package.appending(path: "a.sumfold"))
+
+            let result = Library.importItems([package], into: library, libraryRoot: library)
+
+            #expect(result.imported.isEmpty)
+            #expect(result.failures.first?.error as? LibraryError == .notABill("Expenses.app"))
+            #expect(try names(in: library).isEmpty)
+        }
+    }
+
     @Test func refusesHiddenSourcesAndStillImportsTheRest() async throws {
         try await withTemporaryDirectory { directory in
             let (library, outside) = try layout(in: directory)

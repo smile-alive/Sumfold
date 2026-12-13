@@ -31,12 +31,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯日期" } }
       }
     },
-    "Default (Date Edited)" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认（编辑日期）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設（編輯日期）" } }
-      }
-    },
     "Title" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标题" } },
@@ -91,12 +85,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依日期分組" } }
       }
     },
-    "Default (On)" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认（开）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設（開啟）" } }
-      }
-    },
     "On" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开" } },
@@ -119,6 +107,30 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝" } }
+      }
+    },
+    "Create" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "创建" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "建立" } }
+      }
+    },
+    "Format Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "整理格式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "整理格式" } }
+      }
+    },
+    "Shortcut" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "快捷键" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "快速鍵" } }
+      }
+    },
+    "Format Automatically" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "自动整理格式" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "自動整理格式" } }
       }
     },
     "Paste" : {
@@ -393,10 +405,22 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾" } }
       }
     },
-    "No Bills" : {
+    "New bills will appear here." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "没有账单" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沒有帳單" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建的账单会出现在这里。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新建的帳單會出現在這裡。" } }
+      }
+    },
+    "No bills in “%@” yet" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」里还没有账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」裡還沒有帳單" } }
+      }
+    },
+    "No bills yet" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有帳單" } }
       }
     },
     "OK" : {
@@ -432,10 +456,16 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 無法監看資料庫檔案夾，在 Sumfold 之外做的改動不會自動顯示。" } }
       }
     },
-    "The name \"%@\" can't be used. Names can't be empty, start with a period, or contain \"/\" or \":\"." : {
+    "The name \"%@\" can't be used. Names can't be empty, start with a period, contain \"/\" or \":\", or end with an extension like .app that turns a folder into a package." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名称「%@」。名称不能为空，不能以句点开头，也不能包含「/」或「:」。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名稱「%@」。名稱不能為空，不能以句點開頭，也不能包含「/」或「:」。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名称「%@」。名称不能为空，不能以句点开头，不能包含「/」或「:」，也不能以 .app 这类会让文件夹变成文件包的扩展名结尾。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名稱「%@」。名稱不能為空，不能以句點開頭，不能包含「/」或「:」，也不能以 .app 這類會讓檔案夾變成檔案包的副檔名結尾。" } }
+      }
+    },
+    "This key can't be used for menu shortcuts." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个按键不能用作菜单快捷键。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這個按鍵不能用作選單快速鍵。" } }
       }
     },
     "This list may be out of date: %@" : {

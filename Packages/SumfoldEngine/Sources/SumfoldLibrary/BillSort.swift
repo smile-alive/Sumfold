@@ -5,8 +5,6 @@ import SumfoldEngine
 public enum BillSort: String, Sendable, Codable, CaseIterable {
     case modified, created, title, amount
 
-    public static let standard = BillSort.modified
-
     /// 按标题或金额排序时，列表仍显示编辑日期。
     public func date(of bill: Bill) -> Date {
         self == .created ? bill.created : bill.modified
@@ -57,21 +55,20 @@ public enum BillSort: String, Sendable, Codable, CaseIterable {
     }
 }
 
-/// 每个文件夹和全部账单各存一份设置，nil 表示使用默认值。
+/// 每个文件夹和全部账单各存一份设置，默认值不存。
 public struct ListSettings: Sendable, Hashable, Codable {
-    public var sort: BillSort?
-    public var reversed = false
-    public var groupsByDate: Bool?
+    public var sort: BillSort
+    public var reversed: Bool
+    public var groupsByDate: Bool
 
-    public init(sort: BillSort? = nil, reversed: Bool = false, groupsByDate: Bool? = nil) {
+    public init(sort: BillSort = .modified, reversed: Bool = false, groupsByDate: Bool = true) {
         self.sort = sort
         self.reversed = reversed
         self.groupsByDate = groupsByDate
     }
 
-    public var effectiveSort: BillSort { sort ?? .standard }
-
-    public var effectiveGroupsByDate: Bool { effectiveSort.groupsByDate && (groupsByDate ?? true) }
+    /// 按标题或金额排序时不分组，菜单里保留用户的选择。
+    public var effectiveGroupsByDate: Bool { sort.groupsByDate && groupsByDate }
 
     public var isDefault: Bool { self == ListSettings() }
 }

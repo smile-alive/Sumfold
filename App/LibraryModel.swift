@@ -34,6 +34,11 @@ nonisolated enum LibraryItem: Hashable {
     }
 }
 
+enum FolderNaming {
+    case create(in: URL)
+    case rename(URL)
+}
+
 struct UnsavedSwitch {
     var target: URL?
     var message: String
@@ -51,7 +56,8 @@ final class LibraryModel {
     private static let rootKey = "LibraryRootPath"
     private static let precisionKey = "Precision"
     static let defaultPrecision = 2
-    static let precisionRange = 0...10
+    /// 利率、单价最多用到四到六位，再多只是噪声。
+    static let precisionRange = 0...6
     private static let currencyKey = "DisplayCurrency"
     private static let listSettingsKey = "ListSettings"
     // 文件夹键是相对路径，不会与单独的斜杠冲突。
@@ -83,8 +89,8 @@ final class LibraryModel {
     private(set) var document: BillDocument?
     private(set) var newBillDocument: ObjectIdentifier?
     var isChoosingRoot = false
-    var renaming: URL?
-    var renameText = ""
+    var folderNaming: FolderNaming?
+    var folderName = ""
     var errorMessage: String?
     var unsavedSwitch: UnsavedSwitch?
 
@@ -306,7 +312,7 @@ final class LibraryModel {
 
     var billSections: [BillSection] {
         let settings = listSettings
-        let sort = settings.effectiveSort
+        let sort = settings.sort
         let bills = listedBills
         let sorted = sort.sorted(
             bills, reversed: settings.reversed, currency: currency, rates: rates, titles: Bill.listTitles(bills))
@@ -394,20 +400,27 @@ final class LibraryModel {
             ? selectedBill : nil
     }
 
+    /// 先问名称，确认后才创建。
     func newFolder(in folder: URL? = nil) {
         guard let folder = folder ?? targetFolder else { return }
-        perform { beginRename(try Library.createFolder(in: folder, base: String(localized: "Untitled Folder"))) }
+        folderNaming = .create(in: folder)
+        folderName = String(localized: "Untitled Folder")
     }
 
     func beginRename(_ folder: URL) {
-        renaming = folder
-        renameText = folder.lastPathComponent
+        folderNaming = .rename(folder)
+        folderName = folder.lastPathComponent
     }
 
-    func commitRename(_ url: URL) {
-        renaming = nil
-        guard !isRoot(url) else { return assertionFailure("renaming the library root") }
-        perform { relocate(url, to: try Library.rename(url, to: renameText)) }
+    func commitFolderName(_ naming: FolderNaming) {
+        folderNaming = nil
+        switch naming {
+        case .create(let parent):
+            perform { _ = try Library.createFolder(in: parent, base: folderName) }
+        case .rename(let url):
+            guard !isRoot(url) else { return assertionFailure("renaming the library root") }
+            perform { relocate(url, to: try Library.rename(url, to: folderName)) }
+        }
     }
 
     func move(_ url: URL, into folder: URL) {
@@ -498,7 +511,7 @@ final class LibraryModel {
         case LibraryError.invalidName(let name):
             String(
                 localized:
-                    "The name \"\(name)\" can't be used. Names can't be empty, start with a period, or contain \"/\" or \":\"."
+                    "The name \"\(name)\" can't be used. Names can't be empty, start with a period, contain \"/\" or \":\", or end with an extension like .app that turns a folder into a package."
             )
         case LibraryError.moveIntoItself:
             String(localized: "A folder can't be moved into itself.")

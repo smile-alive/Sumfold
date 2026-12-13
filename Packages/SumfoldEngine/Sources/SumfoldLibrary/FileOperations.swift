@@ -1,5 +1,6 @@
 import Foundation
 import SumfoldEngine
+import UniformTypeIdentifiers
 
 public enum LibraryError: Error, Hashable {
     /// 以点开头的名称会让资料库跳过该项。
@@ -19,9 +20,10 @@ extension Library {
         }
     }
 
-    /// 重名时从 2 开始追加序号。
+    /// `base` 是用户输入的名称。重名时从 2 开始追加序号。
     public static func createFolder(in folder: URL, base: String) throws -> URL {
-        try createUnique(in: folder, base: base, pathExtension: nil) { url in
+        try validateFolderName(base)
+        return try createUnique(in: folder, base: base, pathExtension: nil) { url in
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         }
     }
@@ -45,10 +47,21 @@ extension Library {
 
     /// 文件夹重名时抛错，不自动追加序号。
     public static func rename(_ folder: URL, to name: String) throws -> URL {
-        guard !name.isEmpty, !name.contains("/"), !name.contains(":"), !name.hasPrefix(".") else {
+        try validateFolderName(name)
+        return try moveItem(folder, to: folder.deletingLastPathComponent().appending(path: name))
+    }
+
+    /// 按 Unicode 标量检查：句点或斜杠后跟组合符时，按字符比较会漏掉它们。
+    /// 扩展名属于文件包（如 `.app`）的文件夹会被扫描跳过，建好也看不到。
+    private static func validateFolderName(_ name: String) throws {
+        let scalars = name.unicodeScalars
+        let isPackage =
+            UTType(filenameExtension: (name as NSString).pathExtension, conformingTo: .directory)?
+            .conforms(to: .package) ?? false
+        guard !scalars.isEmpty, scalars.first != ".", !scalars.contains("/"), !scalars.contains(":"), !isPackage
+        else {
             throw LibraryError.invalidName(name)
         }
-        return try moveItem(folder, to: folder.deletingLastPathComponent().appending(path: name))
     }
 
     /// 标题清洗后为空或与当前文件名相同时返回原路径。与其他文件重名时追加序号。

@@ -40,8 +40,11 @@ struct FixtureCase: Decodable, Sendable, CustomTestStringConvertible {
     }
 
     func evaluate() throws -> Evaluation {
-        let snapshot = try rates.map { try JSONDecoder().decode(ExchangeRates.self, from: fixtureData($0)) }
-        return Calculator.evaluate(input, precision: precision ?? 2, rates: snapshot)
+        Calculator.evaluate(input, precision: precision ?? 2, rates: try ratesSnapshot())
+    }
+
+    func ratesSnapshot() throws -> ExchangeRates? {
+        try rates.map { try JSONDecoder().decode(ExchangeRates.self, from: fixtureData($0)) }
     }
 
     func expectTotal(_ evaluation: Evaluation) {

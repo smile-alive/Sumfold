@@ -85,7 +85,7 @@ struct BillSortTests {
     }
 
     @Test func settingsDefaultToDateEditedNewestFirstGroupedAndGroupOnlyByDate() {
-        #expect(ListSettings().effectiveSort == .modified)
+        #expect(ListSettings().sort == .modified)
         #expect(ListSettings().effectiveGroupsByDate)
         #expect(ListSettings().isDefault)
         #expect(!ListSettings(sort: .created, groupsByDate: false).effectiveGroupsByDate)

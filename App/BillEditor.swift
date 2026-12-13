@@ -8,6 +8,7 @@ struct BillEditor: View {
     @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultValue
     let document: BillDocument
     @State private var totalIssueHeld = false
+    @State private var isEditing = false
 
     var body: some View {
         let evaluation = document.evaluation
@@ -19,7 +20,8 @@ struct BillEditor: View {
             EditorView(
                 document: document, fontSize: fontSize,
                 takesFocus: [model.newBillDocument, model.galleryDocument].contains(ObjectIdentifier(document)),
-                onError: model.reportSaveError, onTotalIssueHeldChange: { totalIssueHeld = $0 })
+                onError: model.reportSaveError, onTotalIssueHeldChange: { totalIssueHeld = $0 },
+                onFocusChange: { isEditing = $0 })
             Divider()
             HStack {
                 Text("Total")
@@ -41,7 +43,13 @@ struct BillEditor: View {
             .padding(.horizontal, 16)
             .frame(height: 32)
         }
+        .focusedSceneValue(\.isEditingBill, isEditing)
     }
+}
+
+extension FocusedValues {
+    /// 编辑区是第一响应者时为 true，作用于编辑区的菜单命令据此启用。
+    @Entry var isEditingBill: Bool?
 }
 
 struct BuiltInRatesBanner: View {
@@ -96,6 +104,7 @@ struct EditorView: NSViewRepresentable {
     let takesFocus: Bool
     let onError: (any Error) -> Void
     let onTotalIssueHeldChange: (Bool) -> Void
+    let onFocusChange: (Bool) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(document: document, onError: onError)
@@ -106,7 +115,14 @@ struct EditorView: NSViewRepresentable {
         textView.fontSize = fontSize
         textView.takesFocusWhenShown = takesFocus
         textView.onTotalIssueHeldChange = onTotalIssueHeldChange
+        textView.onFocusChange = onFocusChange
         textView.delegate = context.coordinator
+        textView.formatter = { [document] text, line in
+            // 编辑后文档已同步重算；组字等情况下文本可能尚未同步，此时让整理自己计算。
+            let evaluation = text.utf16.elementsEqual(document.text.utf16) ? document.evaluation : nil
+            return BillFormatter.format(
+                text, line: line, precision: document.precision, rates: document.rates, evaluation: evaluation)
+        }
         context.coordinator.textView = textView
         textView.load(document.text, evaluation: document.evaluation)
         context.coordinator.reloadCount = document.reloadCount
@@ -201,6 +217,21 @@ final class EditorTextView: NSTextView {
     private var evaluatedLineStarts = [0]
     private var heldHintLine: Int?
     var onTotalIssueHeldChange: ((Bool) -> Void)?
+    var onFocusChange: ((Bool) -> Void)?
+
+    // 第一响应者可能在 SwiftUI 更新视图的过程中变化，等更新结束再改状态。
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { Task { [onFocusChange] in onFocusChange?(true) } }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { Task { [onFocusChange] in onFocusChange?(false) } }
+        return accepted
+    }
+
     private var totalIssueHeld = false {
         didSet {
             guard totalIssueHeld != oldValue else { return }
@@ -275,6 +306,8 @@ final class EditorTextView: NSTextView {
         menu.addItem(withTitle: String(localized: "Cut"), action: #selector(cut(_:)), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Copy"), action: #selector(copy(_:)), keyEquivalent: "")
         menu.addItem(withTitle: String(localized: "Paste"), action: #selector(paste(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: String(localized: "Format Bill"), action: #selector(formatBill(_:)), keyEquivalent: "")
         return menu
     }
 
@@ -599,6 +632,44 @@ final class EditorTextView: NSTextView {
             setSelectedRange(NSRange(location: affectedCharRange.location + (normalized as NSString).length, length: 0))
         }
         return false
+    }
+
+    // MARK: Formatting
+
+    /// 由 `EditorView` 提供，使用文档当前的精度和汇率校验整理结果。
+    var formatter: ((_ text: String, _ line: Int?) -> String)?
+
+    private var formatsAutomatically: Bool { UserDefaults.standard.bool(forKey: FormatSettings.autoFormatKey) }
+
+    @objc func formatBill(_ sender: Any?) {
+        applyFormatting(line: nil)
+    }
+
+    /// 自动整理参考 VS Code 的 formatOnType：回车后整理刚写完的一行。
+    /// 不在自动保存或失去焦点时整理：失去焦点可能发生在 SwiftUI 移除编辑器的更新中，此时改文本会重入布局。
+    override func insertNewline(_ sender: Any?) {
+        super.insertNewline(sender)
+        guard formatsAutomatically else { return }
+        let line = lineIndex(at: selectedRange().location) - 1
+        if line >= 0 { applyFormatting(line: line) }
+    }
+
+    /// 只替换有变化的一段，撤销一步即可恢复。组字期间不整理，避免打断输入法。
+    private func applyFormatting(line: Int?) {
+        guard !hasMarkedText(), isEditable, let formatter, let storage = textStorage else { return }
+        guard let edit = TextReplacement(from: Array(string.utf16), to: Array(formatter(string, line).utf16)) else {
+            return
+        }
+        let range = NSRange(location: edit.range.lowerBound, length: edit.range.count)
+        let replacement = String(decoding: edit.replacement, as: UTF16.self)
+        let selection = selectedRange()
+        let start = edit.map(selection.location)
+        let end = edit.map(NSMaxRange(selection))
+        breakUndoCoalescing()
+        guard shouldChangeText(in: range, replacementString: replacement) else { return }
+        storage.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: plainAttributes))
+        didChangeText()
+        setSelectedRange(NSRange(location: start, length: max(end - start, 0)))
     }
 
     @objc func copyLineResult(_ sender: Any?) {
