@@ -18,27 +18,54 @@ struct KeyboardCurrencyPicker: View {
 
     var body: some View {
         let selected = KeyboardCurrencies.codes(stored)
+        let shown = selected.filter(matches)
         let others = model.rates.rates.keys.filter { !selected.contains($0) && matches($0) }.sorted()
         List {
-            Section {
-                ForEach(selected.filter(matches), id: \.self) { code in
-                    row(code, isSelected: true)
-                        // 搜索时只列出部分行，拖动的下标对不上完整列表。
-                        .moveDisabled(!searchText.isEmpty)
-                }
-                .onMove(perform: move)
-            } header: {
-                Text("In Toolbar")
-            } footer: {
-                Text("Touch and hold a currency, then drag to reorder.")
+            if searchText.isEmpty || !shown.isEmpty {
+                toolbarSection(shown)
             }
-            Section("All Currencies") {
-                ForEach(others, id: \.self) { row($0, isSelected: false) }
+            if !others.isEmpty {
+                Section("All Currencies") {
+                    ForEach(others, id: \.self) { code in
+                        Button {
+                            stored = (selected + [code]).joined(separator: ",")
+                        } label: {
+                            label(code)
+                        }
+                        .tint(.primary)
+                    }
+                }
             }
         }
-        .searchable(text: $searchText)
+        .overlay {
+            if !searchText.isEmpty, shown.isEmpty, others.isEmpty {
+                ContentUnavailableView.search(text: searchText)
+            }
+        }
+        .committedSearchable($searchText)
         .navigationTitle("Toolbar Currencies")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func toolbarSection(_ shown: [String]) -> some View {
+        Section {
+            ForEach(shown, id: \.self) { code in
+                HStack {
+                    label(code)
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                // 搜索时只列出部分行，拖动的下标对不上完整列表。
+                .moveDisabled(!searchText.isEmpty)
+            }
+            .onMove(perform: move)
+            .onDelete { offsets in remove(offsets.map { shown[$0] }) }
+        } header: {
+            Text("In Toolbar")
+        } footer: {
+            Text("Swipe left to remove. Touch and hold to reorder.")
+        }
     }
 
     private func move(from source: IndexSet, to destination: Int) {
@@ -57,24 +84,16 @@ struct KeyboardCurrencyPicker: View {
         Locale.current.localizedString(forCurrencyCode: code) ?? code
     }
 
-    private func row(_ code: String, isSelected: Bool) -> some View {
-        Button {
-            var codes = KeyboardCurrencies.codes(stored)
-            if isSelected { codes.removeAll { $0 == code } } else { codes.append(code) }
-            stored = codes.joined(separator: ",")
-        } label: {
-            HStack {
-                Text(verbatim: "\(name(code)) (\(code))")
-                Spacer()
-                Text(verbatim: Calculator.keyboardMark(ofCurrency: code).text)
-                    .foregroundStyle(.secondary)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Color.accentColor)
-                }
-            }
+    private func remove(_ codes: [String]) {
+        stored = KeyboardCurrencies.codes(stored).filter { !codes.contains($0) }.joined(separator: ",")
+    }
+
+    private func label(_ code: String) -> some View {
+        HStack {
+            Text(verbatim: "\(name(code)) (\(code))")
+            Spacer()
+            Text(verbatim: Calculator.keyboardMark(ofCurrency: code).text)
+                .foregroundStyle(.secondary)
         }
-        .tint(.primary)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -888,10 +888,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依此順序顯示在鍵盤工具列中。" } }
       }
     },
-    "Touch and hold a currency, then drag to reorder." : {
+    "Swipe left to remove. Touch and hold to reorder." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按住币种拖动即可调整顺序。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "按住幣別拖移即可調整順序。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "左滑可移除，按住拖动可调整顺序。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "向左滑動可移除，按住拖移可調整順序。" } }
       }
     },
     "In Toolbar" : {

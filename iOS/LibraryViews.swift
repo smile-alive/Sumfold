@@ -25,7 +25,7 @@ struct FolderList: View {
             }
         }
         .navigationTitle("Folders")
-        .searchable(text: $model.searchText)
+        .committedSearchable($model.searchText)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
@@ -104,7 +104,7 @@ struct BillListScreen: View {
         @Bindable var model = model
         BillListContent()
             .navigationTitle(title)
-            .searchable(text: $model.searchText)
+            .committedSearchable($model.searchText)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("View Options", systemImage: "ellipsis") {
