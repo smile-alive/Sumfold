@@ -197,7 +197,7 @@ struct EditorView: NSViewRepresentable {
 final class EditorTextView: NSTextView {
     private static let gutter: CGFloat = 16
 
-    private static let defaultFont = menlo(size: 13)
+    private static let defaultFont = editorFont(size: 13)
 
     var fontSize = EditorFontSize.defaultValue {
         didSet { applyFontSize() }
@@ -212,9 +212,9 @@ final class EditorTextView: NSTextView {
     private let contentStorage: NSTextContentStorage
     private let resultsView = ResultsView(font: defaultFont, boldFont: bold(defaultFont))
     private var lines: [LineEvaluation] = []
-    private var lineStarts = [0]
-    // 计算时的 UTF-16 行首偏移。组字期间，编辑器里的行首位置可能已经改变。
-    private var evaluatedLineStarts = [0]
+    private var lineStarts = LineStarts("")
+    // 计算时的行首偏移。组字期间，编辑器里的行首位置可能已经改变。
+    private var evaluatedLineStarts = LineStarts("")
     private var heldHintLine: Int?
     var onTotalIssueHeldChange: ((Bool) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
@@ -329,7 +329,7 @@ final class EditorTextView: NSTextView {
         let spokenBefore = cursorLineSpokenResult
         let before = lines
         lines = evaluation.lines
-        lineStarts = currentLineStarts()
+        lineStarts = LineStarts(string)
         evaluatedLineStarts = lineStarts
         let cursorLine = lineIndex(at: selectedRange().location)
         let totalIssueWasShown = totalCannotCalculate && !totalIssueHeld
@@ -415,16 +415,8 @@ final class EditorTextView: NSTextView {
     }
 
     func compositionDidChange() {
-        lineStarts = currentLineStarts()
+        lineStarts = LineStarts(string)
         decorateViewport()
-    }
-
-    private func currentLineStarts() -> [Int] {
-        var starts = [0]
-        for (offset, unit) in string.utf16.enumerated() where unit == 0x0A {
-            starts.append(offset + 1)
-        }
-        return starts
     }
 
     // MARK: Width
@@ -444,8 +436,9 @@ final class EditorTextView: NSTextView {
 
     // MARK: Font
 
-    private static func menlo(size: CGFloat) -> NSFont {
-        NSFont(name: "Menlo", size: size) ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+    /// 不用 Menlo：它的 `$` 比字母细。
+    private static func editorFont(size: CGFloat) -> NSFont {
+        .monospacedSystemFont(ofSize: size, weight: .regular)
     }
 
     /// 用 lineSpacing 调整行距，避免 lineHeightMultiple 抬高插入点和结果基线。
@@ -463,7 +456,7 @@ final class EditorTextView: NSTextView {
     private func applyFontSize() {
         let size = fontSize.pointSize(forWidth: bounds.width)
         guard size != regularFont.pointSize else { return }
-        regularFont = Self.menlo(size: size)
+        regularFont = Self.editorFont(size: size)
         boldFont = Self.bold(regularFont)
         defaultParagraphStyle = Self.paragraph(for: regularFont)
         typingAttributes = plainAttributes
@@ -548,13 +541,7 @@ final class EditorTextView: NSTextView {
     }
 
     private func lineIndex(at offset: Int) -> Int {
-        var low = 0
-        var high = lineStarts.count
-        while high - low > 1 {
-            let middle = (low + high) / 2
-            if lineStarts[middle] <= offset { low = middle } else { high = middle }
-        }
-        return low
+        lineStarts.line(at: offset)
     }
 
     // MARK: Syntax
@@ -816,18 +803,6 @@ extension ResultsView: NSViewToolTipOwner {
     ) -> String {
         let point = convert(point, from: view)
         return truncatedHints.first { $0.rect.contains(point) }?.text ?? ""
-    }
-}
-
-extension LineIssue {
-    var hint: String {
-        switch self {
-        case .cannotCalculate: String(localized: "Can't calculate")
-        case .nameIsReserved(let name): String(localized: "\"\(name)\" is reserved")
-        case .nameStartsWithDigit: String(localized: "Names can't start with a digit")
-        case .unknownWord(let word): String(localized: "Unknown \"\(word)\"")
-        case .sumMixesNumbers(let line): String(localized: "Line \(line) has no currency and can't be added to amounts")
-        }
     }
 }
 

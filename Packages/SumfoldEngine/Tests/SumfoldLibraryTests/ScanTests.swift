@@ -31,6 +31,23 @@ struct ScanTests {
         }
     }
 
+    /// iOS 的 Documents 在 /var 下，/var 是指向 /private/var 的链接。
+    @Test func keepsTheRootPathThroughASymlinkedParent() async throws {
+        try await withTemporaryDirectory { directory in
+            try write("$1", to: directory.appending(path: "real/Documents/Rent/a.sumfold"))
+            let link = directory.appending(path: "link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: directory.appending(path: "real"))
+            let root = link.appending(path: "Documents", directoryHint: .isDirectory)
+            try write("$2", to: root.appending(path: "b.sumfold"))
+
+            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+
+            #expect(library.bills.map(\.url.path) == [root.appending(path: "b.sumfold").path])
+            #expect(library.folders.first?.url.path == root.appending(path: "Rent").path)
+            #expect(library.folders.first?.bills.map(\.url.path) == [root.appending(path: "Rent/a.sumfold").path])
+        }
+    }
+
     @Test func fileThatIsNotUTF8IsListedWithoutTotal() async throws {
         try await withTemporaryDirectory { root in
             try Data([0x24, 0x31, 0xFF, 0xFE]).write(to: root.appending(path: "Broken.sumfold"))

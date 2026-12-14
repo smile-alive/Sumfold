@@ -29,13 +29,14 @@ struct CalculatorTests {
         #expect(line.spans.map(\.category) == [.currency, .number])
     }
 
-    @Test func headerNeedsSpaceAfterHash() {
-        let lines = Calculator.evaluate("$1\n#标题\n$2\n#\n$3\nsum").lines
+    @Test func lineStartingWithHashIsAHeader() {
+        let lines = Calculator.evaluate("$1\n#标题\n$2\n#\n$3\nsum\n$4 #备注").lines
 
-        #expect(lines.map(\.result) == ["1.00 USD", nil, "2.00 USD", nil, "3.00 USD", "3.00 USD"])
-        #expect(lines[1].spans.isEmpty)
-        #expect(lines[1].issue == .unknownWord("#"))
+        #expect(lines.map(\.result) == ["1.00 USD", nil, "2.00 USD", nil, "3.00 USD", "3.00 USD", nil])
+        #expect(lines[1].spans.map(\.category) == [.header])
+        #expect(lines[1].issue == nil)
         #expect(lines[3].spans.map(\.category) == [.header])
+        #expect(lines[6].issue == .unknownWord("#"))
     }
 
     @Test func headerTrailingCommentIsAComment() {
@@ -75,6 +76,18 @@ struct CalculatorTests {
         }
         // 若先舍入到 3.33 AUD，合计会变成 4,815.54 CNY。
         #expect(Calculator.format(sum, currency: "CNY") == "4,815.56 CNY")
+    }
+
+    @Test func keyboardMarksAreValidSpellings() {
+        let cases: [(code: String, text: String, isPrefix: Bool)] = [
+            ("CNY", "¥", true), ("HKD", "HK$", true), ("JPY", "円", false), ("AED", "AED", false),
+        ]
+        for (code, text, isPrefix) in cases {
+            let mark = Calculator.keyboardMark(ofCurrency: code)
+            #expect(mark.text == text && mark.isPrefix == isPrefix)
+            let line = isPrefix ? "\(text)5" : "5\(text == code ? " " : "")\(text)"
+            #expect(Calculator.evaluate(line).lines[0].result?.hasSuffix(code) == true, "\(line)")
+        }
     }
 
     /// 这些精确值都在舍入中点，先除后乘可能使结果偏小。

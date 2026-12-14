@@ -129,11 +129,10 @@
     "note": "定义的右边再出现 = 报 无法计算，不把 ¥30 悄悄赋给 数量，也不定义 数量。"
   },
   {
-    "name": "hash-then-tab-is-not-a-header",
+    "name": "hash-then-tab-is-a-header",
     "input": "#\t餐饮",
     "expected": [null],
-    "issues": ["unknownWord:#"],
-    "note": "# 后面只认空格（NBSP、全角空格换成的空格也算），制表符不算。"
+    "note": "第一个非空白字符是 # 就是标题，后面跟什么都一样。"
   },
   {
     "name": "header-wins-over-definition",

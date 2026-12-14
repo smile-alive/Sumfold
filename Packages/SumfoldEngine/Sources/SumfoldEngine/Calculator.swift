@@ -105,6 +105,14 @@ public enum Calculator {
         }
     }
 
+    /// 键盘栏上的币种写法：前置符号 `¥`，没有时用单字中文名 `円`，再没有用代码 `AED`。
+    public static func keyboardMark(ofCurrency code: String) -> (text: String, isPrefix: Bool) {
+        let currency = Currencies.table.first { $0.code == code }
+        if let symbol = currency?.symbols.first { return (symbol, true) }
+        if let name = currency?.chinese.first(where: { $0.count == 1 }) { return (name, false) }
+        return (code, false)
+    }
+
     /// `currency` 为 nil 时按 `precision` 格式化纯数字，金额使用币种的小数位。
     public static func format(_ value: Decimal, currency: String?, precision: Int = 2) -> String {
         Quantity(value: value, unit: currency.map(Unit.currency)).formatted(precision: precision)
@@ -191,9 +199,7 @@ private struct DocumentEvaluator {
             if commentStart == nil { block = Block() }
             return Outcome()
         }
-        if bytes[first..<codeEnd].starts(with: Self.headerMark)
-            || bytes[first..<codeEnd].elementsEqual(Self.headerMark.prefix(1))
-        {
+        if bytes[first] == UInt8(ascii: "#") {
             spans.append(RawSpan(range: first..<codeEnd, category: .header))
             block = Block()
             return Outcome()
@@ -371,8 +377,6 @@ private struct DocumentEvaluator {
     private func utf16Range(_ range: Range<Int>) -> Range<Int> {
         utf16Offsets[range.lowerBound]..<utf16Offsets[range.upperBound]
     }
-
-    private static let headerMark = Array("# ".utf8)
 }
 
 /// 逐行累加，避免每次遇到 `sum` 都重扫整段。首个金额决定合计币种。

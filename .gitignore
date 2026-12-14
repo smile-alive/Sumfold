@@ -7,7 +7,7 @@ Config/Local.xcconfig
 
 # 由 project.yml 经 XcodeGen 生成
 *.xcodeproj
-Config/Info.plist
+Config/Info-*.plist
 
 .build/
 build/

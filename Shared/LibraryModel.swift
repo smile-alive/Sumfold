@@ -1,11 +1,16 @@
-import AppKit
 import SumfoldEngine
 import SumfoldLibrary
 import UniformTypeIdentifiers
 
+#if os(macOS)
+    import AppKit
+#elseif os(iOS)
+    import UIKit
+#endif
+
 extension UTType {
     /// 类型标识符只在 project.yml 中声明。
-    static let sumfoldBill: UTType = {
+    nonisolated static let sumfoldBill: UTType = {
         guard let type = UTType(filenameExtension: Library.billExtension, conformingTo: .utf8PlainText) else {
             preconditionFailure("the .\(Library.billExtension) type does not conform to utf8-plain-text")
         }
@@ -53,7 +58,6 @@ struct BillSection: Identifiable {
 
 @Observable
 final class LibraryModel {
-    private static let rootKey = "LibraryRootPath"
     private static let precisionKey = "Precision"
     static let defaultPrecision = 2
     /// 利率、单价最多用到四到六位，再多只是噪声。
@@ -108,7 +112,18 @@ final class LibraryModel {
     let ratesModel = RatesModel(bundleID: bundleID)
     var rates: ExchangeRates { ratesModel.rates }
 
-    var settingsTab = SettingsTab.general
+    /// 平台各自实现：macOS 存路径，iOS 存 security-scoped bookmark。
+    var rootStore = LibraryRootStore()
+    /// 换库时加一。根目录被移动时 root 也会变，界面靠它区分两种情况。
+    private(set) var openCount = 0
+
+    // 存储属性不能放进各端的扩展里。
+    #if os(macOS)
+        var settingsTab = SettingsTab.general
+    #elseif os(iOS)
+        /// 编辑器的汇率横幅也要能打开设置。
+        var isShowingSettings = false
+    #endif
 
     private var watchTask: Task<Void, Never>?
     private var scanGeneration = 0
@@ -129,8 +144,10 @@ final class LibraryModel {
             self?.document?.rates = rates
             Task { await self?.rescan() }
         }
-        if let path = UserDefaults.standard.string(forKey: Self.rootKey), !path.isEmpty {
-            errorMessage = open(URL(filePath: path, directoryHint: .isDirectory))
+        let restored = rootStore.restore()
+        if let root = restored.root {
+            let warning = open(root)
+            errorMessage = restored.warning ?? warning
         }
     }
 
@@ -139,38 +156,66 @@ final class LibraryModel {
         // saveDocument 会让主窗口再次弹出同一错误。
         do {
             try document?.save()
+            try rootStore.select(url)
         } catch {
             return Self.message(for: error)
         }
-        UserDefaults.standard.set(url.path, forKey: Self.rootKey)
         return open(url)
     }
 
-    private func open(_ url: URL) -> String? {
+    /// 换库时清空位置、搜索和选中项。根目录被移动时不能调用，否则会关掉正在编辑的账单。
+    func open(_ url: URL) -> String? {
+        openCount += 1
         root = url
         tree = nil
         scanError = nil
         sidebarSelection = .allBills
         searchText = ""
         selectedBill = nil
+        return startWatching()
+    }
+
+    /// 先监听再扫描，避免漏掉扫描期间的变化。返回监听失败的说明，扫描照常进行。
+    @discardableResult
+    func startWatching() -> String? {
+        guard let root else { return nil }
         watchTask?.cancel()
-        // 先监听，避免漏掉首次扫描期间的变化。
-        let changes: AsyncStream<Void>
+        let changes: AsyncStream<URL>
         var warning: String?
         do {
-            changes = try DirectoryWatcher.changes(of: url)
+            changes = try rootStore.changes(of: root)
         } catch {
-            // 监听失败不影响扫描。外部改动要等下一次扫描才可见。
+            // 外部改动要等下一次扫描才可见。
             warning = Self.message(for: error)
             changes = AsyncStream { $0.finish() }
         }
         watchTask = Task { [weak self] in
             await self?.rescan()
-            for await _ in changes {
-                await self?.rescan()
+            // 和监听时的根路径比较，不和 self.root 比：换库后旧任务残留的通知不能把根目录改回去。
+            var watched = root.standardizedFileURL.path
+            for await current in changes {
+                guard let self, !Task.isCancelled else { return }
+                if current.standardizedFileURL.path != watched {
+                    watched = current.standardizedFileURL.path
+                    rootDidMove(to: current)
+                }
+                await rescan()
             }
         }
         return warning
+    }
+
+    func stopWatching() {
+        watchTask?.cancel()
+        watchTask = nil
+    }
+
+    /// 根目录被外部移动或改名时，沿用新路径，打开的账单和未保存的修改都保留。
+    private func rootDidMove(to new: URL) {
+        guard let old = root else { return }
+        root = new
+        rootStore.rootDidMove(to: new)
+        relocateSelection(from: old, to: new)
     }
 
     func rescan() async {
@@ -187,15 +232,20 @@ final class LibraryModel {
         guard generation == scanGeneration, root == self.root else { return }
         switch result {
         case .success(let scanned):
-            tree = scanned
+            #if os(iOS)
+                tree = pendingTrash.map { Self.removing($0.url, from: scanned) } ?? scanned
+            #else
+                tree = scanned
+            #endif
             scanError = nil
             pruneSelection()
         case .failure(let error):
             scanError = error.localizedDescription
             // 根目录不可用时清空旧列表，避免继续编辑无法保存的账单。
+            // 有未保存修改时留着文档，用户还能拷走内容，不悄悄丢掉。
             if !FileManager.default.fileExists(atPath: root.path) {
                 tree = nil
-                selectedBill = nil
+                if document?.hasUnsavedEdits != true { selectedBill = nil }
             }
         }
         // 重新加载可能触发保存和改名。先处理扫描结果，避免旧快照清掉新路径的选中状态。
@@ -431,36 +481,87 @@ final class LibraryModel {
         perform(on: url) { _ = try Library.trash($0) }
     }
 
-    func importItems() {
-        guard let root, let folder = targetFolder else { return }
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.sumfoldBill, .folder]
-        panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = true
-        panel.prompt = String(localized: "Import")
-        guard panel.runModal() == .OK else { return }
-        perform {
-            let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
-            // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
-            if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
-                selectedBill = first
-            }
-            if !result.failures.isEmpty {
-                errorMessage = result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n")
+    #if os(iOS)
+        struct PendingTrash: Identifiable {
+            let id = UUID()
+            let url: URL
+            let title: String
+        }
+
+        /// 删除先只从列表隐藏，提示条收起后才移到废纸篓：iCloud 的废纸篓在授权文件夹之外，移不回来。
+        /// 已知限制：等待期间 app 被系统终止，账单不会被删除。
+        private(set) var pendingTrash: PendingTrash?
+        private var pendingTrashTask: Task<Void, Never>?
+
+        func trashBill(_ url: URL, title: String) {
+            commitPendingTrash()
+            let url = document?.currentURL(of: url) ?? url
+            if selectedBill?.path == url.path { selectedBill = nil }
+            // 关闭时保存失败会留在账单页，这时不删。
+            guard selectedBill?.path != url.path else { return }
+            pendingTrash = PendingTrash(url: url, title: title)
+            tree = tree.map { Self.removing(url, from: $0) }
+            pendingTrashTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+                self?.commitPendingTrash()
             }
         }
-    }
 
-    func exportItem(_ url: URL) {
-        guard let root else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.prompt = String(localized: "Export")
-        guard panel.runModal() == .OK, let destination = panel.url else { return }
-        perform(on: url) { _ = try Library.export($0, to: destination, libraryRoot: root) }
-    }
+        func undoTrash() {
+            pendingTrashTask?.cancel()
+            pendingTrash = nil
+            Task { await rescan() }
+        }
+
+        /// 提示条到时、再删一份或 app 进入后台时，真正移到废纸篓。
+        func commitPendingTrash() {
+            pendingTrashTask?.cancel()
+            guard let pending = pendingTrash else { return }
+            pendingTrash = nil
+            perform(on: pending.url) { _ = try Library.trash($0) }
+        }
+
+        private static func removing(_ url: URL, from folder: Folder) -> Folder {
+            var folder = folder
+            folder.bills.removeAll { $0.url.path == url.path }
+            folder.folders = folder.folders.map { removing(url, from: $0) }
+            return folder
+        }
+    #endif
+
+    #if os(macOS)
+        func importItems() {
+            guard let root, let folder = targetFolder else { return }
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.sumfoldBill, .folder]
+            panel.allowsMultipleSelection = true
+            panel.canChooseDirectories = true
+            panel.prompt = String(localized: "Import")
+            guard panel.runModal() == .OK else { return }
+            perform {
+                let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
+                // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
+                if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
+                    selectedBill = first
+                }
+                if !result.failures.isEmpty {
+                    errorMessage = result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n")
+                }
+            }
+        }
+
+        func exportItem(_ url: URL) {
+            guard let root else { return }
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.canCreateDirectories = true
+            panel.prompt = String(localized: "Export")
+            guard panel.runModal() == .OK, let destination = panel.url else { return }
+            perform(on: url) { _ = try Library.export($0, to: destination, libraryRoot: root) }
+        }
+    #endif
 
     func copyTotal(of bill: Bill) {
         guard let total = bill.total else { return }
@@ -468,8 +569,12 @@ final class LibraryModel {
     }
 
     func copy(_ string: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
+        #if os(macOS)
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(string, forType: .string)
+        #elseif os(iOS)
+            UIPasteboard.general.string = string
+        #endif
     }
 
     /// 移动、删除或导出前先保存，确保操作包含最新编辑。
@@ -492,6 +597,16 @@ final class LibraryModel {
     }
 
     private func relocate(_ old: URL, to new: URL) {
+        relocateSelection(from: old, to: new)
+        if let root {
+            let relocated = Library.relocatingKeys(
+                allListSettings, from: Self.relativePath(of: old, in: root), to: Self.relativePath(of: new, in: root))
+            if relocated != allListSettings { allListSettings = relocated }
+        }
+    }
+
+    /// 列表设置按相对根目录的路径保存，根目录本身移动时不用改。
+    private func relocateSelection(from old: URL, to new: URL) {
         func moved(_ url: URL) -> URL? {
             Library.relocatedPath(url.path, from: old.path, to: new.path).map { URL(filePath: $0) }
         }
@@ -499,11 +614,6 @@ final class LibraryModel {
         if let document, let url = moved(document.url) { document.url = url }
         if let selected = selectedBill, let url = moved(selected) { selectedBill = url }
         if case .folder(let folder) = sidebarSelection, let url = moved(folder) { sidebarSelection = .folder(url) }
-        if let root {
-            let relocated = Library.relocatingKeys(
-                allListSettings, from: Self.relativePath(of: old, in: root), to: Self.relativePath(of: new, in: root))
-            if relocated != allListSettings { allListSettings = relocated }
-        }
     }
 
     private static func message(for error: any Error) -> String {

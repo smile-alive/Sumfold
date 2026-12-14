@@ -1,6 +1,6 @@
 import Foundation
 
-/// 只调整空白：运算符、括号、`%`、`=` 和 `in` 两边，金额里币种和数字之间，以及行尾；`in` 写成小写。
+/// 只调整空白：运算符、括号、`%`、`=` 和 `in` 两边，金额里币种和数字之间，`#` 和 `//` 之后，以及行尾；`in` 写成小写。
 /// 变量、标题、注释内容和报错的行保持原文。记号的位置和种类来自计算时的扫描，这里只决定空白。
 public enum BillFormatter {
     /// `line` 为 nil 时整理全文，否则只整理这一行（从 0 开始）。
@@ -23,6 +23,16 @@ public enum BillFormatter {
             return text
         }
         return formatted
+    }
+
+    /// `#老六` -> `# 老六`。记号后已有空白、到了行尾，或紧跟同一字符（`##`、`///`）时不动。
+    private static func spacing(_ line: [UInt16], after start: Int?, mark: Int) -> [UInt16] {
+        guard let start, start + mark < line.count else { return line }
+        let next = line[start + mark]
+        guard !Byte.isSpace(utf16: next), next != line[start] else { return line }
+        var line = line
+        line.insert(0x20, at: start + mark)
+        return line
     }
 
     /// 未经重算校验的整理结果，供测试确认规则本身不改变含义。
@@ -92,7 +102,12 @@ public enum BillFormatter {
         let symbols = evaluation.symbols.map { Piece(range: local($0.range), kind: .symbol($0.kind)) }
         let pieces = (values + symbols).sorted { $0.range.lowerBound < $1.range.lowerBound }
         // 空行、标题和单独的注释没有可整理的算式。
-        guard evaluation.result != nil, let first = pieces.first else { return trimmingTrailingSpace(source) }
+        guard evaluation.result != nil, let first = pieces.first else {
+            let headerStart = evaluation.spans.first { $0.category == .header }.map { local($0.range).lowerBound }
+            // 先补后面的注释，前面插入空格不会挪动注释的位置。
+            let commented = spacing(trimmingTrailingSpace(source), after: commentStart, mark: 2)
+            return spacing(commented, after: headerStart, mark: 1)
+        }
         // 无报错的行里，记号之间只有空白；出现别的字符说明扫描漏记了记号，保守地保留原文。
         var position = 0
         for piece in pieces {
@@ -116,7 +131,7 @@ public enum BillFormatter {
         }
         if let commentStart {
             output.append(0x20)
-            output += trimmingTrailingSpace(Array(source[commentStart...]))
+            output += spacing(trimmingTrailingSpace(Array(source[commentStart...])), after: 0, mark: 2)
         }
         return output
     }

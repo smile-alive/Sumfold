@@ -48,7 +48,7 @@ struct DirectoryWatcherTests {
         }
     }
 
-    private func firstChange(of changes: AsyncStream<Void>) async -> Bool {
+    private func firstChange(of changes: AsyncStream<URL>) async -> Bool {
         await withTaskGroup(of: Bool.self) { group in
             group.addTask {
                 for await _ in changes { return true }

@@ -2,7 +2,7 @@ import Foundation
 import SumfoldEngine
 import Testing
 
-/// 核对 docs/rules.md 第 10.1 节与 App/Localizable.xcstrings 中的错误文案。
+/// 核对 docs/rules.md 第 10.1 节与 Shared/Localizable.xcstrings 中的错误文案。
 struct IssueTextTests {
     private struct Catalog: Decodable {
         struct Entry: Decodable {
@@ -41,7 +41,7 @@ struct IssueTextTests {
     @Test func rulesTableMatchesTheStringCatalog() throws {
         let rules = try String(contentsOf: Self.root.appending(path: "docs/rules.md"), encoding: .utf8)
         let catalog = try JSONDecoder().decode(
-            Catalog.self, from: Data(contentsOf: Self.root.appending(path: "App/Localizable.xcstrings")))
+            Catalog.self, from: Data(contentsOf: Self.root.appending(path: "Shared/Localizable.xcstrings")))
         var rows: [String: [String]] = [:]
         for line in rules.split(separator: "\n") where line.hasPrefix("| `") {
             let cells = line.dropFirst(2).dropLast(2).components(separatedBy: " | ")
