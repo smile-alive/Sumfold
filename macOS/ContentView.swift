@@ -201,10 +201,6 @@ extension Folder {
     fileprivate var subfolders: [Folder]? { folders.isEmpty ? nil : folders }
 }
 
-enum BillViewMode: String {
-    case list, gallery
-}
-
 struct BillList: View {
     @Environment(LibraryModel.self) private var model
     /// 点击空白处会清除 List 的高亮。保留本地选中项，才能恢复高亮。
@@ -381,147 +377,10 @@ private struct EmptyBillRows: View {
     }
 }
 
-/// 画廊为空时的插图：一叠错开的空白账单卡片。
-private struct EmptyCardStack: View {
-    var body: some View {
-        ZStack {
-            card.rotationEffect(.degrees(-8)).opacity(0.55)
-            card.rotationEffect(.degrees(7)).opacity(0.75)
-            card
-                .overlay(alignment: .topLeading) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        line(70)
-                        line(100)
-                        line(84)
-                        Capsule().fill(.tint.opacity(0.2)).frame(width: 46, height: 5)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 12)
-                }
-                .shadow(color: .black.opacity(0.08), radius: 6, y: 4)
-                .offset(y: 4)
-        }
-        .frame(width: 200, height: 130)
-        .accessibilityHidden(true)
-    }
-
-    private var card: some View {
-        RoundedRectangle(cornerRadius: 9)
-            .fill(.background)
-            .strokeBorder(.separator)
-            .frame(width: 140, height: 105)
-    }
-
-    private func line(_ width: CGFloat) -> some View {
-        Capsule().fill(.quaternary).frame(width: width, height: 5)
-    }
-}
-
-private struct EmptyBillMessage: View {
-    @Environment(LibraryModel.self) private var model
-    /// nil 表示「全部账单」。
-    let folderName: String?
-
-    var body: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Group {
-                    if let folderName {
-                        Text("No bills in “\(folderName)” yet")
-                    } else {
-                        Text("No bills yet")
-                    }
-                }
-                .font(.headline)
-                Text("New bills will appear here.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .multilineTextAlignment(.center)
-            Button {
-                model.newBill()
-            } label: {
-                HStack(spacing: 6) {
-                    Label("New Bill", systemImage: "plus")
-                    // 快捷键由菜单里的「新建账单」提供，这里只做提示。
-                    Text(verbatim: "⌘N").foregroundStyle(.tertiary)
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-    }
-}
-
 private struct ListIdentity: Hashable {
     var location: SidebarItem?
     var isSearching: Bool
     var isEmpty: Bool
-}
-
-struct ListSettingsMenus: View {
-    @Binding var settings: ListSettings
-
-    var body: some View {
-        let sort = settings.sort
-        Menu("Sort By") {
-            Picker("Sort By", selection: $settings.sort) {
-                Text("Date Edited").tag(BillSort.modified)
-                Text("Date Created").tag(BillSort.created)
-                Text("Title").tag(BillSort.title)
-                Text("Amount").tag(BillSort.amount)
-            }
-            .pickerStyle(.inline)
-            Divider()
-            Picker("Order", selection: $settings.reversed) {
-                switch sort {
-                case .modified, .created:
-                    Text("Newest First").tag(false)
-                    Text("Oldest First").tag(true)
-                case .title:
-                    Text("Ascending").tag(false)
-                    Text("Descending").tag(true)
-                case .amount:
-                    Text("Largest First").tag(false)
-                    Text("Smallest First").tag(true)
-                }
-            }
-            .pickerStyle(.inline)
-        }
-        Menu("Group By Date") {
-            Picker("Group By Date", selection: $settings.groupsByDate) {
-                Text("On").tag(true)
-                Text("Off").tag(false)
-            }
-            .pickerStyle(.inline)
-        }
-        .disabled(!sort.groupsByDate)
-    }
-}
-
-struct RowStyle {
-    var sort: BillSort
-    var showsFolder: Bool
-
-    func date(of bill: Bill) -> String {
-        let date = sort.date(of: bill)
-        let today = Calendar.current.isDateInToday(date)
-        return date.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
-    }
-}
-
-extension DateGroup {
-    var title: String {
-        switch self {
-        case .today: String(localized: "Today")
-        case .yesterday: String(localized: "Yesterday")
-        case .previous7Days: String(localized: "Previous 7 Days")
-        case .previous30Days: String(localized: "Previous 30 Days")
-        case .month(let month): Calendar.current.standaloneMonthSymbols[month - 1]
-        case .year(let year):
-            Calendar.current.date(from: DateComponents(year: year)).map { $0.formatted(.dateTime.year()) }
-                ?? "\(year)"
-        }
-    }
 }
 
 struct BillRow: View {
@@ -696,34 +555,20 @@ struct ItemActions: View {
     }
 }
 
-/// 菜单栏拿不到视图环境里的模型，调用方需显式传入。
-struct MoveToMenu: View {
-    let model: LibraryModel
-    let item: URL
-
-    var body: some View {
-        Menu("Move To") {
-            if let tree = model.tree {
-                ForEach(Library.moveDestinations(for: item, in: tree)) { folder in
-                    Button(model.displayPath(of: folder.url)) { model.move(item, into: folder.url) }
-                        .disabled(Library.isCurrentFolder(folder.url, of: item))
-                }
-            }
-        }
-    }
-}
-
 extension FocusedValues {
     /// 编辑区获得焦点时为 nil，保留 Cmd+Delete 删除到行首的行为。
     @Entry var libraryItem: LibraryItem?
 }
 
 struct ShareButton: View {
+    @Environment(LibraryModel.self) private var model
     let bill: URL?
 
     var body: some View {
         if let bill {
-            ShareLink(item: bill)
+            ShareLink(
+                item: model.share(of: bill),
+                preview: SharePreview(bill.deletingPathExtension().lastPathComponent))
         } else {
             Button("Share", systemImage: "square.and.arrow.up") {}
                 .disabled(true)

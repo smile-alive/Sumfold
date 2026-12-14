@@ -1,0 +1,241 @@
+import XCTest
+
+/// 在模拟器里走一遍主要流程，每一步留截图供人工检查。
+/// 每次测试用一个临时账单库，不碰 app 自己的 Documents 和用户选过的文件夹。
+final class SmokeTests: XCTestCase {
+    /// 启动后新建的代理都指向同一个运行中的 app。
+    @MainActor private var app: XCUIApplication { XCUIApplication() }
+    private var library: URL!
+    private var lockedFolder: URL { library.appending(path: "Locked") }
+
+    @MainActor
+    override func setUp() async throws {
+        continueAfterFailure = false
+        // 模拟器里的 app 和测试进程共用 Mac 的文件系统，app 能直接打开这个目录。真机上两者隔离，打不开。
+        #if !targetEnvironment(simulator)
+            throw XCTSkip("The fixture library only works on a simulator.")
+        #endif
+        library = FileManager.default.temporaryDirectory.appending(path: "SumfoldUITests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: lockedFolder, withIntermediateDirectories: true)
+        try Data("# Locked Bill\n1".utf8).write(to: lockedFolder.appending(path: "Locked Bill.sumfold"))
+        try Data("# Notes\n1".utf8).write(to: library.appending(path: "Notes.sumfold"))
+        // 文件夹只读时保存一定失败，用来检查保存失败时的导航。
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: lockedFolder.path)
+
+        let app = XCUIApplication()
+        // 固定英文界面，查询控件时才能按英文标签匹配。
+        app.launchArguments = [
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-LibraryRootPath", library.path,
+        ]
+        app.launch()
+    }
+
+    override func tearDown() async throws {
+        guard library != nil else { return }
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedFolder.path)
+        try FileManager.default.removeItem(at: library)
+    }
+
+    @MainActor
+    func testCreateEditBrowseAndDeleteBill() throws {
+        snapshot("1-folders")
+        app.buttons["Settings"].firstMatch.tap()
+        snapshot("1a-settings")
+        app.buttons["Exchange Rates"].tap()
+        snapshot("1b-rates")
+        app.navigationBars["Exchange Rates"].buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+
+        app.buttons["New Bill"].firstMatch.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        dismissKeyboardOnboarding()
+        let title = "Smoke \(UUID().uuidString.prefix(6))"
+        editor.typeText("# \(title)\n$5")
+        app.buttons["×"].tap()
+        editor.typeText("2")
+        app.buttons["+"].tap()
+        editor.typeText("$3")
+        app.buttons["Comment"].tap()
+        editor.typeText("lunch\n")
+        app.buttons["Parentheses"].tap()
+        app.buttons["Currency"].tap()
+        snapshot("2b-currencies")
+        app.buttons["US Dollar"].tap()
+        editor.typeText("1")
+        // 括号里已有内容，再按一次括号键跳到 `)` 后面。
+        app.buttons["Parentheses"].tap()
+        app.buttons["Convert"].tap()
+        snapshot("2a-scrolled-bar")
+        editor.typeText("USD")
+        XCTAssertEqual(editor.value as? String, "# \(title)\n$5 × 2 + $3 // lunch\n($1) in USD")
+        XCTAssertTrue(element(containing: "14.00 USD").waitForExistence(timeout: 5), "the total should update")
+        snapshot("2-editing")
+
+        app.buttons["Done"].tap()
+        snapshot("3-editor")
+        app.buttons["Share…"].firstMatch.tap()
+        // 分享面板在系统进程里，按系统语言显示，只能按标识查找。
+        let shareSheet = app.descendants(matching: .any)["ShareSheet.RemoteContainerView"].firstMatch
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5), "sharing should open the share sheet")
+        snapshot("3a-share")
+        // 点面板外的空白处关闭。
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
+        XCTAssertTrue(shareSheet.waitForNonExistence(timeout: 5), "the share sheet should close")
+        app.buttons["More"].tap()
+        snapshot("4-editor-menu")
+        app.buttons["Format Bill"].tap()
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["All Bills"].tap()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the new bill should be listed")
+        snapshot("5-list")
+
+        app.buttons["View Options"].tap()
+        snapshot("6-list-menu")
+        app.buttons["View as Gallery"].tap()
+        snapshot("7-gallery")
+        app.buttons["View Options"].tap()
+        app.buttons["View as List"].tap()
+
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText(title)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "search should find the new bill")
+        snapshot("7a-search")
+        app.buttons["close"].firstMatch.tap()
+
+        row.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "a deleted bill should leave the list")
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 2), "deleting a bill should offer undo")
+        snapshot("8-undo-bar")
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "undo should bring the bill back")
+
+        row.swipeLeft()
+        app.buttons["Delete"].tap()
+        // 已知限制：trashItem 只在 app 容器里有废纸篓，测试库在容器外，移到废纸篓会失败。只放过这一种失败。
+        let noTrash = XCTExpectedFailure.Options()
+        noTrash.isStrict = false
+        noTrash.issueMatcher = { $0.compactDescription.contains("doesn’t have one") }
+        XCTExpectFailure("no trash outside the app container", options: noTrash) {
+            // 撤销提示条收起后才真正移到废纸篓。
+            if app.alerts.firstMatch.waitForExistence(timeout: 8) {
+                snapshot("8-delete-error")
+                XCTFail(
+                    "deleting failed: \(app.alerts.firstMatch.label) \(app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label))"
+                )
+            }
+        }
+        if app.alerts.firstMatch.exists { app.alerts.firstMatch.buttons["OK"].tap() }
+        snapshot("8-after-delete")
+    }
+
+    /// 返回时保存失败，要留在账单页并提示，不能丢掉修改。
+    @MainActor
+    func testStaysOnTheBillWhenSavingFails() throws {
+        app.buttons["Locked"].firstMatch.tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Locked Bill")).firstMatch.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        dismissKeyboardOnboarding()
+        editor.typeText("9")
+        // 自动保存失败的提示可能先弹出。
+        let autosaveError = app.alerts["Couldn't Complete the Action"]
+        if autosaveError.waitForExistence(timeout: 3) { autosaveError.buttons["OK"].tap() }
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let unsaved = app.alerts["Your latest changes to this bill couldn't be saved."]
+        XCTAssertTrue(unsaved.waitForExistence(timeout: 5), "leaving should report the failed save")
+        snapshot("9-save-failed")
+        unsaved.buttons["Cancel"].tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 2), "the bill should stay open")
+        XCTAssertTrue((editor.value as? String)?.contains("9") == true, "the edit should be kept")
+        snapshot("9a-still-editing")
+    }
+
+    /// 后台期间的外部改动在回到前台时出现；根目录被移走后，打开的账单仍保存到新位置。
+    @MainActor
+    func testFollowsExternalChanges() throws {
+        app.buttons["All Bills"].tap()
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Notes")).firstMatch.tap()
+        let editor = app.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        dismissKeyboardOnboarding()
+        editor.typeText("5")
+
+        XCUIDevice.shared.press(.home)
+        try Data("# Outside\n2".utf8).write(to: library.appending(path: "Outside.sumfold"))
+        app.activate()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "the bill should stay open")
+        XCTAssertTrue((editor.value as? String)?.contains("5") == true, "the edit should survive")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let outside = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Outside")).firstMatch
+        XCTAssertTrue(outside.waitForExistence(timeout: 5), "a bill added in the background should be listed")
+        snapshot("10-after-background")
+
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Notes")).firstMatch.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        editor.typeText("7")
+        let moved = library.deletingLastPathComponent().appending(path: library.lastPathComponent + "-moved")
+        try coordinatedMove(library, to: moved)
+        library = moved
+        // 等 app 收到移动通知并改用新路径。
+        Thread.sleep(forTimeInterval: 2)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "saving after the move should succeed")
+        snapshot("11-after-move")
+        // 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。
+        let saved = try FileManager.default.contentsOfDirectory(at: moved, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "sumfold" }
+            .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+            .first { $0.contains("Notes") }
+        XCTAssertTrue(
+            saved?.contains("5") == true && saved?.contains("7") == true,
+            "the edits should be saved at the new path: \(saved ?? "missing")")
+    }
+
+    private func coordinatedMove(_ source: URL, to destination: URL) throws {
+        let coordinator = NSFileCoordinator()
+        var coordinationError: NSError?
+        var moveError: (any Error)?
+        coordinator.coordinate(
+            writingItemAt: source, options: .forMoving, writingItemAt: destination, options: .forReplacing,
+            error: &coordinationError
+        ) { from, to in
+            do {
+                try FileManager.default.moveItem(at: from, to: to)
+                coordinator.item(at: from, didMoveTo: to)
+            } catch {
+                moveError = error
+            }
+        }
+        if let error = coordinationError ?? moveError { throw error }
+    }
+
+    /// 新模拟器第一次弹出键盘时，系统会先介绍滑行输入。
+    @MainActor
+    private func dismissKeyboardOnboarding() {
+        let next = app.buttons["Continue"]
+        if next.waitForExistence(timeout: 2) { next.tap() }
+    }
+
+    @MainActor
+    private func element(containing text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    @MainActor
+    private func snapshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

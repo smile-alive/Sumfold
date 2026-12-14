@@ -30,8 +30,16 @@ struct BillFormatterTests {
     }
 
     @Test func leavesHeadersErrorsAndBlankLinesAlone() {
-        let text = "# 餐饮  \n#餐饮\n3.5 万+1\n\n   \n// 注释  \nsum"
-        #expect(BillFormatter.format(text) == "# 餐饮\n#餐饮\n3.5 万+1\n\n\n// 注释\nsum")
+        let text = "# 餐饮  \n##餐饮\n3.5 万+1\n\n   \n// 注释  \nsum"
+        #expect(BillFormatter.format(text) == "# 餐饮\n##餐饮\n3.5 万+1\n\n\n// 注释\nsum")
+        #expect(BillFormatter.format("$5 #备注") == "$5 #备注")
+    }
+
+    @Test func spacesHeaderAndCommentMarks() {
+        #expect(BillFormatter.format("#老六\n1\n2\nsum") == "# 老六\n1\n2\nsum")
+        #expect(BillFormatter.format("  #老六 //午饭") == "  # 老六 // 午饭")
+        #expect(BillFormatter.format("//注释\n$5 //午饭\n/// 保留\n$5//午饭") == "// 注释\n$5 // 午饭\n/// 保留\n$5//午饭")
+        #expect(BillFormatter.format("#a\n#b", line: 1) == "#a\n# b")
     }
 
     @Test func formatsOnlyTheRequestedLine() {

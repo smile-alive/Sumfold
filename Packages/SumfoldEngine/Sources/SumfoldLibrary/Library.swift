@@ -58,10 +58,15 @@ public enum Library {
             at: root, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
         var folders: [Folder] = []
         var bills: [Bill] = []
-        for item in items {
+        for listed in items {
             // 列出目录后文件可能已被删除，下一次扫描会更新列表。
-            guard let values = try? item.resourceValues(forKeys: Set(keys)) else { continue }
+            guard let values = try? listed.resourceValues(forKeys: Set(keys)) else { continue }
             if values.isSymbolicLink == true { continue }
+            // 列出的路径会展开上层的符号链接，例如 iOS 的 /var 变成 /private/var。
+            // 沿用根目录的写法，否则和新建、改名得到的路径对不上。
+            let item = root.appending(
+                path: listed.lastPathComponent, directoryHint: values.isDirectory == true ? .isDirectory : .notDirectory
+            )
             if values.isDirectory == true {
                 if values.isPackage != true {
                     folders.append(

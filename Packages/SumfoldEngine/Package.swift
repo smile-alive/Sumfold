@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "SumfoldEngine",
-    platforms: [.macOS(.v27)],
+    platforms: [.macOS(.v27), .iOS(.v27)],
     products: [
         .library(name: "SumfoldEngine", targets: ["SumfoldEngine"]),
         .library(name: "SumfoldLibrary", targets: ["SumfoldLibrary"]),
