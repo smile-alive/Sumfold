@@ -621,7 +621,7 @@ final class LibraryModel {
         case LibraryError.invalidName(let name):
             String(
                 localized:
-                    "The name \"\(name)\" can't be used. Names can't be empty, start with a period, contain \"/\" or \":\", or end with an extension like .app that turns a folder into a package."
+                    "\"\(name)\" isn't a valid name. Avoid leading dots, \"/\" or \":\", and extensions like .app."
             )
         case LibraryError.moveIntoItself:
             String(localized: "A folder can't be moved into itself.")
@@ -630,14 +630,11 @@ final class LibraryModel {
         case LibraryError.alreadyInLibrary(let name):
             String(localized: "\"\(name)\" is already in the library.")
         case LibraryError.copyIntoItself(let name):
-            String(localized: "\"\(name)\" contains the folder it would be imported into.")
+            String(localized: "\"\(name)\" contains the destination folder.")
         case LibraryError.exportIntoLibrary:
             String(localized: "Choose a folder outside the library to export to.")
         case DirectoryWatcherError.unavailable:
-            String(
-                localized:
-                    "Sumfold can't watch the library folder, so changes made outside Sumfold won't appear automatically."
-            )
+            String(localized: "Can't watch the library folder. External changes won't update automatically.")
         default:
             error.localizedDescription
         }

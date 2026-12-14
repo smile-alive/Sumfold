@@ -165,7 +165,7 @@ private struct AppearanceSettings: View {
                 }
             } footer: {
                 if fontSize == .dynamic {
-                    Text("Dynamic follows the width of the editor.")
+                    Text("Dynamic adjusts font size to the editor width.")
                         .foregroundStyle(.secondary)
                 }
             }

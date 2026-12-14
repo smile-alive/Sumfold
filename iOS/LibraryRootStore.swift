@@ -29,7 +29,7 @@ struct LibraryRootStore {
             // 文件夹被删或权限失效时退回 app 文件夹，并告诉用户原因。
             let warning = String(
                 localized:
-                    "Sumfold couldn't open your chosen folder and is using its own folder instead. \(error.localizedDescription)"
+                    "Couldn't open the selected folder. Using the default folder instead. \(error.localizedDescription)"
             )
             return (.documentsDirectory, warning)
         }

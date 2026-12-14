@@ -66,7 +66,7 @@ struct FolderList: View {
         .listStyle(.insetGrouped)
         // confirmationDialog 在 iPhone 上会画成盖住列表的气泡，这里用居中弹窗。
         .alert(
-            "Delete “\(folderToDelete?.name ?? "")” and its bills?",
+            "Delete \"\(folderToDelete?.name ?? "")\" and its bills?",
             isPresented: Binding(get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }),
             presenting: folderToDelete
         ) { folder in
@@ -437,7 +437,7 @@ private struct UndoTrashBar: ViewModifier {
                     if let bill = model.pendingTrash {
                         HStack(spacing: 12) {
                             Image(systemName: "checkmark")
-                            Text("Deleted “\(bill.title)”")
+                            Text("Deleted \"\(bill.title)\"")
                                 .lineLimit(1)
                             Spacer()
                             Button("Undo") { model.undoTrash() }

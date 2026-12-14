@@ -20,10 +20,8 @@ struct ContentView: View {
                 ContentUnavailableView {
                     Label("Welcome to Sumfold", systemImage: "folder")
                 } description: {
-                    Text(
-                        "Choose a folder as your library. Its subfolders are Sumfold's folders, and each .\(Library.billExtension) file in them is a bill."
-                    )
-                    Text("Keep it in iCloud Drive to sync across your Macs.")
+                    Text("Choose a folder to store your bills (.\(Library.billExtension) files).")
+                    Text("Store it in iCloud Drive to sync across your devices.")
                 } actions: {
                     chooseFolderButton
                 }
