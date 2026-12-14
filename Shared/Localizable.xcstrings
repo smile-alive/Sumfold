@@ -3,8 +3,8 @@
   "strings" : {
     "A folder can't be moved into itself." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹不能移到它自己里面。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾不能搬移到它自己裡面。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不能将文件夹移到自身内。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能將檔案夾搬移到自身內。" } }
       }
     },
     "All Bills" : {
@@ -45,14 +45,14 @@
     },
     "Newest First" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最新的排最前" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最新的排最前" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从新到旧" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "由新到舊" } }
       }
     },
     "Oldest First" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最旧的排最前" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "最舊的排最前" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从旧到新" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "由舊到新" } }
       }
     },
     "Ascending" : {
@@ -221,8 +221,8 @@
     },
     "Sorting by amount converts totals to this currency." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按金额排序时，合计换算成这个币种再比较。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依金額排序時，合計換算成這個幣別再比較。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按金额排序时，先换算为此币种。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依金額排序時，先換算為此幣別。" } }
       }
     },
     "Sort By" : {
@@ -243,10 +243,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開資料庫" } }
       }
     },
-    "\"%@\" contains the folder it would be imported into." : {
+    "\"%@\" contains the destination folder." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含要导入的目标文件夹，不能导入。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含要輸入的目標檔案夾，不能輸入。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含目标文件夹，无法导入。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」包含目標檔案夾，無法輸入。" } }
       }
     },
     "\"%@\" is already in the library." : {
@@ -273,10 +273,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "請選擇資料庫以外的檔案夾來輸出。" } }
       }
     },
-    "Choose a folder as your library. Its subfolders are Sumfold's folders, and each .%@ file in them is a bill." : {
+    "Choose a folder to store your bills (.%@ files)." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选一个文件夹作为资料库。里面的子文件夹就是 Sumfold 的文件夹，每个 .%@ 文件就是一份账单。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選一個檔案夾作為資料庫。裡面的子檔案夾就是 Sumfold 的檔案夾，每個 .%@ 檔案就是一份帳單。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择一个文件夹存放账单（.%@ 文件）。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選擇一個檔案夾存放帳單（.%@ 檔案）。" } }
       }
     },
     "Choose Folder…" : {
@@ -357,10 +357,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "輸入⋯" } }
       }
     },
-    "Keep it in iCloud Drive to sync across your Macs." : {
+    "Store it in iCloud Drive to sync across your devices." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "放在 iCloud 云盘里，多台 Mac 自动同步。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "放在 iCloud 雲碟裡，多台 Mac 自動同步。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "存放在 iCloud 云盘中，即可在各设备间同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "存放在 iCloud 雲碟中，即可在各裝置間同步。" } }
       }
     },
     "Keychain error %d: %@" : {
@@ -405,13 +405,7 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾" } }
       }
     },
-    "New bills will appear here." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建的账单会出现在这里。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新建的帳單會出現在這裡。" } }
-      }
-    },
-    "No bills in “%@” yet" : {
+    "No bills in \"%@\" yet" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」里还没有账单" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」裡還沒有帳單" } }
@@ -450,22 +444,22 @@
     "Sumfold" : {
       "shouldTranslate" : false
     },
-    "Sumfold can't watch the library folder, so changes made outside Sumfold won't appear automatically." : {
+    "Can't watch the library folder. External changes won't update automatically." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 无法监视资料库文件夹，在 Sumfold 之外做的改动不会自动显示。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 無法監看資料庫檔案夾，在 Sumfold 之外做的改動不會自動顯示。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法监听资料库文件夹，外部更改不会自动同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法監看資料庫檔案夾，外部更改不會自動同步。" } }
       }
     },
-    "The name \"%@\" can't be used. Names can't be empty, start with a period, contain \"/\" or \":\", or end with an extension like .app that turns a folder into a package." : {
+    "\"%@\" isn't a valid name. Avoid leading dots, \"/\" or \":\", and extensions like .app." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名称「%@」。名称不能为空，不能以句点开头，不能包含「/」或「:」，也不能以 .app 这类会让文件夹变成文件包的扩展名结尾。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不能使用名稱「%@」。名稱不能為空，不能以句點開頭，不能包含「/」或「:」，也不能以 .app 這類會讓檔案夾變成檔案包的副檔名結尾。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "名称「%@」无效。不能留空、以「.」开头、包含「/」「:」，或使用 .app 等系统扩展名。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "名稱「%@」無效。不能留空、以「.」開頭、包含「/」「:」，或使用 .app 等系統副檔名。" } }
       }
     },
     "This key can't be used for menu shortcuts." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这个按键不能用作菜单快捷键。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這個按鍵不能用作選單快速鍵。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此按键不能用作快捷键。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "此按鍵不能用作快速鍵。" } }
       }
     },
     "This list may be out of date: %@" : {
@@ -654,10 +648,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態" } }
       }
     },
-    "Dynamic follows the width of the editor." : {
+    "Dynamic adjusts font size to the editor width." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态档按编辑区宽度调整字号。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態檔會依編輯區寬度調整字體大小。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态字号随编辑区宽度自动调整。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態字體大小隨編輯區寬度自動調整。" } }
       }
     },
     "Editor Font Size" : {
@@ -666,34 +660,34 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯區字體大小" } }
       }
     },
-    "Exchange rates are not updating. Currency conversion uses built-in rates (%@)." : {
+    "Using built-in exchange rates (%@)." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率未更新，货币换算使用内置汇率（%@）。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率未更新，貨幣換算使用內建匯率（%@）。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当前使用内置汇率（%@）。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前使用內建匯率（%@）。" } }
       }
     },
     "Applies to plain numbers and percentages. Currencies use their standard decimal places." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只作用于纯数字和百分比。货币按各自的标准小数位显示。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "只作用於純數字和百分比。貨幣按各自的標準小數位顯示。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅影响纯数字和百分比，货币按各自标准小数位显示。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅影響純數字和百分比，貨幣按各自標準小數位顯示。" } }
       }
     },
     "Line %lld has no currency and can't be added to amounts" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行没写币种，不能和金额相加" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行沒寫幣別，不能和金額相加" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行缺少币种，无法与金额相加" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "第 %lld 行缺少幣別，無法與金額相加" } }
       }
     },
     "Unknown \"%@\"" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不认识「%@」" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不認識「%@」" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法识别「%@」" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法辨識「%@」" } }
       }
     },
     "\"%@\" is reserved" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已有含义，不能用作变量名" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」已有含義，不能用作變數名稱" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」为保留名称" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "「%@」為保留名稱" } }
       }
     },
     "Names can't start with a digit" : {
@@ -762,34 +756,34 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } }
       }
     },
-    "The last update failed. Open Exchange Rates couldn't be reached." : {
+    "Update failed. Couldn't reach Open Exchange Rates." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。连不上 Open Exchange Rates，请检查网络。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。連不上 Open Exchange Rates，請檢查網路。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，无法连接 Open Exchange Rates。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，無法連線到 Open Exchange Rates。" } }
       }
     },
-    "The last update failed. Open Exchange Rates sent a response that couldn't be read." : {
+    "Update failed. Open Exchange Rates returned invalid data." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。Open Exchange Rates 返回的数据无法识别。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。Open Exchange Rates 回傳的資料無法辨識。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，无法解析 Open Exchange Rates 返回的数据。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，無法解析 Open Exchange Rates 回傳的資料。" } }
       }
     },
-    "The last update failed. The App ID isn't valid." : {
+    "Update failed. The App ID isn't valid." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。App ID 无效。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。App ID 無效。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，App ID 无效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，App ID 無效。" } }
       }
     },
-    "The last update failed. Your Open Exchange Rates plan doesn't allow it, or this month's quota is used up." : {
+    "Update failed. Check your Open Exchange Rates plan or monthly quota." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败。Open Exchange Rates 套餐不支持，或本月额度已用完。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗。Open Exchange Rates 方案不支援，或本月額度已用完。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，请检查 Open Exchange Rates 套餐或本月额度。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，請檢查 Open Exchange Rates 方案或本月額度。" } }
       }
     },
-    "The rates were updated but couldn't be saved, so the next launch starts with older rates." : {
+    "Rates updated, but couldn't be saved locally." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率已更新但没能保存，下次启动会先用旧汇率。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率已更新但沒能儲存，下次啟動會先用舊匯率。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "汇率已更新，但未能保存到本地。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "匯率已更新，但未能儲存至本機。" } }
       }
     },
     "Untitled" : {
@@ -819,10 +813,10 @@
     "Delete…" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除…" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "刪除…" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "刪除⋯" } }
       }
     },
-    "Delete “%@” and its bills?" : {
+    "Delete \"%@\" and its bills?" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除「%@」及其中的账单？" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "刪除「%@」及其中的帳單？" } }
@@ -846,7 +840,7 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "標題" } }
       }
     },
-    "Deleted “%@”" : {
+    "Deleted \"%@\"" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已删除「%@」" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已刪除「%@」" } }
@@ -858,7 +852,7 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還原" } }
       }
     },
-    "Delete “%@”?" : {
+    "Delete \"%@\"?" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除「%@」？" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "刪除「%@」？" } }
@@ -873,7 +867,7 @@
     "Copy Line Result %@" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拷贝当前行结果 %@" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝當前行結果 %@" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝目前行結果 %@" } }
       }
     },
     "Find in Bill" : {
@@ -888,10 +882,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "所有幣別" } }
       }
     },
-    "Currency keys in the toolbar above the keyboard, in the order you set." : {
+    "Currencies shown on the keyboard toolbar, in order." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "键盘上方工具栏里的币种键，按这里排好的顺序显示。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "鍵盤上方工具列裡的幣別鍵，依這裡排好的順序顯示。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按此顺序显示在键盘工具栏中。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依此順序顯示在鍵盤工具列中。" } }
       }
     },
     "Touch and hold a currency, then drag to reorder." : {
@@ -930,16 +924,16 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "合計" } }
       }
     },
-    "Inserts sum, which adds up the lines above." : {
+    "Inserts sum to total the lines above." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "插入 sum，汇总上面的各行。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "插入 sum，彙總上面的各行。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "插入 sum，计算上方各行合计。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "插入 sum，計算上方各行合計。" } }
       }
     },
     "Library" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账单库" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "帳單庫" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "资料库" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "資料庫" } }
       }
     },
     "Location" : {
@@ -948,22 +942,22 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "位置" } }
       }
     },
-    "Sumfold's Own Folder" : {
+    "Default Folder" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 自己的文件夹" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 自己的檔案夾" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預設檔案夾" } }
       }
     },
-    "Use Sumfold's Own Folder" : {
+    "Use Default Folder" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "改用 Sumfold 自己的文件夹" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "改用 Sumfold 自己的檔案夾" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用默认文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "使用預設檔案夾" } }
       }
     },
-    "Each subfolder is a folder in Sumfold, and each .sumfold file is a bill. Choose a folder in iCloud Drive to share bills with your Mac." : {
+    "Bills are stored as .sumfold files. Choose a folder in iCloud Drive to sync with your Mac." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每个子文件夹是 Sumfold 里的一个文件夹，每个 .sumfold 文件是一份账单。选 iCloud 云盘里的文件夹，就能和 Mac 共用账单。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "每個子檔案夾是 Sumfold 裡的一個檔案夾，每個 .sumfold 檔案是一份帳單。選 iCloud 雲碟裡的檔案夾，就能和 Mac 共用帳單。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账单以 .sumfold 文件保存。选择 iCloud 云盘中的文件夹，即可与 Mac 同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "帳單以 .sumfold 檔案儲存。選擇 iCloud 雲碟中的檔案夾，即可與 Mac 同步。" } }
       }
     },
     "Sumfold doesn't have permission to open this folder." : {
@@ -972,10 +966,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 沒有權限打開這個檔案夾。" } }
       }
     },
-    "Sumfold couldn't open your chosen folder and is using its own folder instead. %@" : {
+    "Couldn't open the selected folder. Using the default folder instead. %@" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 打不开你选的文件夹，已改用自己的文件夹。%@" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "Sumfold 打不開你選的檔案夾，已改用自己的檔案夾。%@" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开所选文件夹，已改用默认文件夹。%@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開所選檔案夾，已改用預設檔案夾。%@" } }
       }
     }
   },

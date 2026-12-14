@@ -13,14 +13,14 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Location") {
                         if model.rootStore.isUsingAppFolder {
-                            Text("Sumfold's Own Folder")
+                            Text("Default Folder")
                         } else {
                             Text(verbatim: model.root?.lastPathComponent ?? "")
                         }
                     }
                     Button("Choose Folder…") { isChoosingRoot = true }
                     if !model.rootStore.isUsingAppFolder {
-                        Button("Use Sumfold's Own Folder") { model.useAppFolder() }
+                        Button("Use Default Folder") { model.useAppFolder() }
                     }
                 } header: {
                     Text("Library")
@@ -30,7 +30,7 @@ struct SettingsView: View {
                             Text(chooseError)
                         }
                         Text(
-                            "Each subfolder is a folder in Sumfold, and each .sumfold file is a bill. Choose a folder in iCloud Drive to share bills with your Mac."
+                            "Bills are stored as .sumfold files. Choose a folder in iCloud Drive to sync with your Mac."
                         )
                     }
                 }
@@ -38,7 +38,7 @@ struct SettingsView: View {
                 Section {
                     NavigationLink("Toolbar Currencies") { KeyboardCurrencyPicker() }
                 } footer: {
-                    Text("Currency keys in the toolbar above the keyboard, in the order you set.")
+                    Text("Currencies shown on the keyboard toolbar, in order.")
                 }
                 Section {
                     NavigationLink("Exchange Rates") {

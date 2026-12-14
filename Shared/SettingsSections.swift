@@ -136,18 +136,12 @@ struct RatesSections: View {
 
     private static func message(for error: RatesError) -> String {
         switch error {
-        case .invalidKey: String(localized: "The last update failed. The App ID isn't valid.")
+        case .invalidKey: String(localized: "Update failed. The App ID isn't valid.")
         case .quotaOrPlan:
-            String(
-                localized:
-                    "The last update failed. Your Open Exchange Rates plan doesn't allow it, or this month's quota is used up."
-            )
-        case .network: String(localized: "The last update failed. Open Exchange Rates couldn't be reached.")
-        case .badResponse:
-            String(localized: "The last update failed. Open Exchange Rates sent a response that couldn't be read.")
-        case .cacheNotSaved:
-            String(
-                localized: "The rates were updated but couldn't be saved, so the next launch starts with older rates.")
+            String(localized: "Update failed. Check your Open Exchange Rates plan or monthly quota.")
+        case .network: String(localized: "Update failed. Couldn't reach Open Exchange Rates.")
+        case .badResponse: String(localized: "Update failed. Open Exchange Rates returned invalid data.")
+        case .cacheNotSaved: String(localized: "Rates updated, but couldn't be saved locally.")
         }
     }
 }

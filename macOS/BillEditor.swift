@@ -61,7 +61,7 @@ struct BuiltInRatesBanner: View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor)
-            Text("Exchange rates are not updating. Currency conversion uses built-in rates (\(date)).")
+            Text("Using built-in exchange rates (\(date)).")
             Spacer()
             Button("Rates Settings…") {
                 model.settingsTab = .rates

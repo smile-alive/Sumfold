@@ -43,19 +43,14 @@ struct EmptyBillMessage: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Group {
-                    if let folderName {
-                        Text("No bills in “\(folderName)” yet")
-                    } else {
-                        Text("No bills yet")
-                    }
+            Group {
+                if let folderName {
+                    Text("No bills in \"\(folderName)\" yet")
+                } else {
+                    Text("No bills yet")
                 }
-                .font(.headline)
-                Text("New bills will appear here.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
+            .font(.headline)
             .multilineTextAlignment(.center)
             #if os(macOS)
                 Button {

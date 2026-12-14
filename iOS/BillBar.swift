@@ -25,7 +25,7 @@ struct BillBar: View {
                     symbolStrip
                         .barGroup("strip", in: glass)
                     key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
-                        .accessibilityHint("Inserts sum, which adds up the lines above.")
+                        .accessibilityHint("Inserts sum to total the lines above.")
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
                 } else {

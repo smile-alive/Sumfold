@@ -35,7 +35,7 @@ private struct DocumentScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         // 工具栏菜单弹出的 confirmationDialog 在 iPhone 上会画成指向菜单的气泡，这里用居中弹窗。
-        .alert("Delete “\(document.displayTitle)”?", isPresented: $isConfirmingDelete) {
+        .alert("Delete \"\(document.displayTitle)\"?", isPresented: $isConfirmingDelete) {
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) {
                 model.trashBill(document.url, title: document.displayTitle)
@@ -81,7 +81,7 @@ private struct BuiltInRatesBanner: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor)
-            Text("Exchange rates are not updating. Currency conversion uses built-in rates (\(date)).")
+            Text("Using built-in exchange rates (\(date)).")
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Settings") { model.isShowingSettings = true }
                 .font(.footnote.weight(.semibold))
