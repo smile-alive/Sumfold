@@ -1,0 +1,184 @@
+import SumfoldEngine
+import SumfoldLibrary
+import SwiftUI
+
+/// 照备忘录，浏览和编辑共用一条底栏，编辑时随键盘升起。
+/// 中文键盘要切到符号层才能打出这些符号，所以放进栏里。
+struct BillBar: View {
+    @Environment(LibraryModel.self) private var model
+    @AppStorage(KeyboardCurrencies.key) private var keyboardCurrencies = KeyboardCurrencies.defaultValue
+    /// 两种状态同高，键盘起落时底栏只移动，高度不变。
+    @ScaledMetric(relativeTo: .title3) private var height: CGFloat = 48
+    @Namespace private var glass
+    /// 币种在栏内换层，不用系统菜单：菜单从键盘栏弹出时，iPhone 镜像里位置会错。
+    @State private var showsCurrencies = false
+    let document: BillDocument
+    let editor: EditorController
+
+    var body: some View {
+        GlassEffectContainer(spacing: 8) {
+            HStack(spacing: 8) {
+                if editor.isEditing {
+                    conversionKeys
+                        .padding(.horizontal, 4)
+                        .barGroup("leading", in: glass)
+                    symbolStrip
+                        .barGroup("strip", in: glass)
+                    key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
+                        .accessibilityHint("Inserts sum, which adds up the lines above.")
+                        .frame(width: height)
+                        .barGroup("trailing", in: glass)
+                } else {
+                    TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
+                        .padding(.horizontal, 16)
+                        .barGroup("leading", in: glass, interactive: false)
+                    Spacer(minLength: 0)
+                    key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
+                        .frame(width: height)
+                        .barGroup("trailing", in: glass)
+                }
+            }
+            .frame(height: height)
+        }
+        .font(.title3)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var conversionKeys: some View {
+        HStack(spacing: 0) {
+            key(systemImage: showsCurrencies ? "dollarsign.circle.fill" : "dollarsign.circle", label: "Currency") {
+                showsCurrencies.toggle()
+            }
+            .accessibilityAddTraits(showsCurrencies ? .isSelected : [])
+            key("in") { editor.insert("in", spaced: true) }
+                .accessibilityLabel("Convert")
+        }
+    }
+
+    private var symbolStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                if showsCurrencies { currencyKeys } else { symbolKeys }
+            }
+            // 末尾留出渐隐的宽度，滑到底时最后一个键完整可见。
+            .padding(.leading, 4)
+            .padding(.trailing, 28)
+        }
+        // 换层时回到开头。
+        .id(showsCurrencies)
+        .scrollIndicators(.hidden)
+        .mask {
+            LinearGradient(
+                stops: [.init(color: .black, location: 0.85), .init(color: .clear, location: 1)],
+                startPoint: .leading, endPoint: .trailing)
+        }
+    }
+
+    /// 显示币种没勾选时补在最前面。
+    private var currencies: [String] {
+        let codes = KeyboardCurrencies.codes(keyboardCurrencies)
+        return (codes.contains(model.currency) ? codes : [model.currency] + codes)
+            .filter { document.rates.rates[$0] != nil }
+    }
+
+    @ViewBuilder private var currencyKeys: some View {
+        ForEach(currencies, id: \.self) { code in
+            let mark = Calculator.keyboardMark(ofCurrency: code)
+            key(mark.text) {
+                // 只有代码要和数字隔一个空格。
+                editor.insert(mark.text, spaced: mark.text == code)
+                showsCurrencies = false
+            }
+            .accessibilityLabel(Text(verbatim: Locale.current.localizedString(forCurrencyCode: code) ?? code))
+        }
+    }
+
+    @ViewBuilder private var symbolKeys: some View {
+        ForEach(["+", "−", "×", "÷", "="], id: \.self) { symbol in
+            key(symbol) { editor.insert(symbol, spaced: true) }
+        }
+        key("%") { editor.insert("%", spaced: false) }
+        key("( )", action: editor.insertParentheses)
+            .accessibilityLabel("Parentheses")
+        key("#", action: editor.insertHeader)
+            .accessibilityLabel("Header")
+        key("//") { editor.insert("//", spaced: true) }
+            .accessibilityLabel("Comment")
+        key("^") { editor.insert("^", spaced: true) }
+    }
+
+    private func key(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(verbatim: label)
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func key(systemImage: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// 两种状态里同一位置的玻璃共用 ID，变形时形状连续。
+    fileprivate func barGroup(_ id: String, in namespace: Namespace.ID, interactive: Bool = true) -> some View {
+        frame(maxHeight: .infinity)
+            .clipShape(.capsule)
+            .glassEffect(.regular.interactive(interactive), in: .capsule)
+            .glassEffectID(id, in: namespace)
+            .transition(.barContent)
+    }
+}
+
+extension Animation {
+    /// iPhone 录屏实测键盘起落 83ms 走一半、180ms 走九成，和这条无回弹弹簧一致。
+    static let keyboardSpring = Animation.spring(duration: 0.27, bounce: 0)
+}
+
+extension AnyTransition {
+    /// 旧内容淡出后新内容才淡入，同一位置不会两层重影。
+    fileprivate static let barContent = AnyTransition.asymmetric(
+        insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.1)),
+        removal: .opacity.animation(.easeIn(duration: 0.08)))
+}
+
+private struct TotalLabel: View {
+    let total: BillTotal
+    /// 合计错误随行内提示一起延迟，规则见 `HintDelay`。
+    let isIssueHeld: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Total")
+                .foregroundStyle(.secondary)
+            switch total {
+            case .value(let total):
+                Text(total.result)
+                    .monospacedDigit()
+                    .fontWeight(.semibold)
+            case .cannotCalculate where !isIssueHeld:
+                Text(LineIssue.cannotCalculate.hint)
+                    .foregroundStyle(.secondary)
+            case .cannotCalculate, .empty:
+                EmptyView()
+            }
+        }
+        .font(.body)
+        .lineLimit(1)
+        // 金额很长时缩小字号，不挤掉右边的新建按钮。
+        .minimumScaleFactor(0.6)
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -23,13 +23,15 @@ private struct DocumentScreen: View {
     var body: some View {
         EditorView(
             document: document, controller: editor,
-            takesFocus: model.newBillDocument == ObjectIdentifier(document),
-            displayCurrency: model.currency, onError: model.reportSaveError
+            takesFocus: model.newBillDocument == ObjectIdentifier(document), onError: model.reportSaveError
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.ratesModel.source == .builtIn {
                 BuiltInRatesBanner()
             }
+        }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            BillBar(document: document, editor: editor)
         }
         .navigationBarTitleDisplayMode(.inline)
         // 工具栏菜单弹出的 confirmationDialog 在 iPhone 上会画成指向菜单的气泡，这里用居中弹窗。
@@ -51,13 +53,6 @@ private struct DocumentScreen: View {
                         .buttonStyle(.glassProminent)
                 }
             }
-            ToolbarItem(placement: .bottomBar) {
-                TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
-            }
         }
     }
 
@@ -75,35 +70,6 @@ private struct DocumentScreen: View {
         MoveToMenu(model: model, item: document.url)
         Divider()
         Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
-    }
-}
-
-private struct TotalLabel: View {
-    let total: BillTotal
-    /// 合计错误随行内提示一起延迟，规则见 `HintDelay`。
-    let isIssueHeld: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Text("Total")
-                .foregroundStyle(.secondary)
-            switch total {
-            case .value(let total):
-                Text(total.result)
-                    .monospacedDigit()
-                    .fontWeight(.semibold)
-            case .cannotCalculate where !isIssueHeld:
-                Text(LineIssue.cannotCalculate.hint)
-                    .foregroundStyle(.secondary)
-            case .cannotCalculate, .empty:
-                EmptyView()
-            }
-        }
-        .lineLimit(1)
-        // 金额很长时缩小字号，不挤掉右边的新建按钮。
-        .minimumScaleFactor(0.6)
-        .padding(.horizontal, 8)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -136,6 +102,9 @@ final class EditorController {
     @ObservationIgnored weak var textView: EditorTextView?
 
     func endEditing() { textView?.resignFirstResponder() }
+    func insert(_ token: String, spaced: Bool) { textView?.insert(token, spaced: spaced) }
+    func insertHeader() { textView?.insertHeader() }
+    func insertParentheses() { textView?.insertParentheses() }
     func formatBill() { textView?.applyFormatting() }
     func find() { textView?.findInteraction?.presentFindNavigator(showingReplace: false) }
 }

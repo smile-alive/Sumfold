@@ -58,17 +58,32 @@ struct RatesSections: View {
 
     var body: some View {
         let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let field = SecureField("App ID", text: $apiKey, prompt: Text("Paste your App ID"))
+            .labelsHidden()
+            .onSubmit(save)
+            .onAppear { apiKey = model.apiKey ?? "" }
+        let saveButton = Button("Save", action: save)
+            .disabled(key == (model.apiKey ?? ""))
         Section {
-            LabeledContent("App ID") {
-                HStack {
-                    SecureField("App ID", text: $apiKey, prompt: Text("Paste your App ID"))
-                        .labelsHidden()
-                        .onSubmit(save)
-                        .onAppear { apiKey = model.apiKey ?? "" }
-                    Button("Save", action: save)
-                        .disabled(key == (model.apiKey ?? ""))
+            #if os(iOS)
+                // iOS 的 LabeledContent 放不下长输入框时会换到标签下一行，这里固定成一行。
+                HStack(spacing: 16) {
+                    Text("App ID")
+                    // 按全文宽度排版再裁剪，失焦时圆点不会截成省略号。
+                    field
+                        .fixedSize()
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                        .clipped()
+                    saveButton.buttonStyle(.bordered)
                 }
-            }
+            #else
+                LabeledContent("App ID") {
+                    HStack {
+                        field
+                        saveButton
+                    }
+                }
+            #endif
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let error = saveError ?? model.apiKeyError {

@@ -50,6 +50,8 @@ final class SmokeTests: XCTestCase {
         let editor = app.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         dismissKeyboardOnboarding()
+        XCTAssertTrue(app.buttons["Sum"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["New Bill"].waitForNonExistence(timeout: 5))
         let title = "Smoke \(UUID().uuidString.prefix(6))"
         editor.typeText("# \(title)\n$5")
         app.buttons["×"].tap()
@@ -69,10 +71,14 @@ final class SmokeTests: XCTestCase {
         snapshot("2a-scrolled-bar")
         editor.typeText("USD")
         XCTAssertEqual(editor.value as? String, "# \(title)\n$5 × 2 + $3 // lunch\n($1) in USD")
-        XCTAssertTrue(element(containing: "14.00 USD").waitForExistence(timeout: 5), "the total should update")
         snapshot("2-editing")
 
         app.buttons["Done"].tap()
+        // 合计只在退出编辑后显示。
+        XCTAssertTrue(element(containing: "14.00 USD").waitForExistence(timeout: 5), "the total should update")
+        XCTAssertTrue(app.buttons["New Bill"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Sum"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Currency"].waitForNonExistence(timeout: 5))
         snapshot("3-editor")
         app.buttons["Share…"].firstMatch.tap()
         // 分享面板在系统进程里，按系统语言显示，只能按标识查找。

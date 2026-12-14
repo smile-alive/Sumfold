@@ -7,7 +7,6 @@ struct EditorView: UIViewRepresentable {
     let document: BillDocument
     let controller: EditorController
     let takesFocus: Bool
-    let displayCurrency: String
     let onError: (any Error) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -27,12 +26,6 @@ struct EditorView: UIViewRepresentable {
         }
         textView.onCursorLineResultChange = { [controller] in controller.cursorLineResult = $0 }
         textView.onTotalIssueHeldChange = { [controller] in controller.totalIssueHeld = $0 }
-        let keyboardBar = UIHostingController(rootView: keyboardBar(for: textView))
-        keyboardBar.view.backgroundColor = .clear
-        // 按动态字体放大高度，按键文字变大时不被截断。
-        keyboardBar.view.frame.size.height = UIFontMetrics(forTextStyle: .title3).scaledValue(for: 60)
-        textView.inputAccessoryView = keyboardBar.view
-        coordinator.keyboardBar = keyboardBar
         coordinator.textView = textView
         controller.textView = textView
         coordinator.observeUndo(of: textView)
@@ -44,9 +37,6 @@ struct EditorView: UIViewRepresentable {
 
     func updateUIView(_ textView: EditorTextView, context: Context) {
         let coordinator = context.coordinator
-        if let keyboardBar = coordinator.keyboardBar, keyboardBar.rootView.currencies != currencies() {
-            keyboardBar.rootView = self.keyboardBar(for: textView)
-        }
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount
             textView.load(document.text, evaluation: document.evaluation)
@@ -57,31 +47,12 @@ struct EditorView: UIViewRepresentable {
         coordinator.shown = document.evaluation
     }
 
-    /// 文本视图持有键盘栏，键盘栏只能弱引用它。
-    private func keyboardBar(for textView: EditorTextView) -> KeyboardBar {
-        KeyboardBar(
-            currencies: currencies(),
-            insert: { [weak textView] token, spaced in textView?.insert(token, spaced: spaced) },
-            header: { [weak textView] in textView?.insertHeader() },
-            parentheses: { [weak textView] in textView?.insertParentheses() })
-    }
-
-    @AppStorage(KeyboardCurrencies.key) private var keyboardCurrencies = KeyboardCurrencies.defaultValue
-
-    /// 显示币种没勾选时补在最前面。
-    private func currencies() -> [String] {
-        let codes = KeyboardCurrencies.codes(keyboardCurrencies)
-        return (codes.contains(displayCurrency) ? codes : [displayCurrency] + codes)
-            .filter { document.rates.rates[$0] != nil }
-    }
-
     final class Coordinator: NSObject, UITextViewDelegate {
         let document: BillDocument
         let controller: EditorController
         let onError: (any Error) -> Void
         var reloadCount = 0
         var shown: Evaluation?
-        var keyboardBar: UIHostingController<KeyboardBar>?
         weak var textView: EditorTextView?
 
         init(document: BillDocument, controller: EditorController, onError: @escaping (any Error) -> Void) {
@@ -111,11 +82,18 @@ struct EditorView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            controller.isEditing = true
+            setEditing(true)
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
-            controller.isEditing = false
+            setEditing(false)
+        }
+
+        /// 完成按钮和底栏都读这个状态，放进动画后才会随键盘一起变形。
+        private func setEditing(_ isEditing: Bool) {
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .keyboardSpring) {
+                controller.isEditing = isEditing
+            }
         }
 
         /// 插入前统一换行和空格，让文本存储与计算使用相同的偏移。
@@ -141,119 +119,6 @@ struct EditorView: UIViewRepresentable {
             textView.show(document.evaluation, afterEdit: true)
             shown = document.evaluation
         }
-    }
-}
-
-/// 中文键盘要切到符号层才能打出这些符号，所以放进键盘栏。
-struct KeyboardBar: View {
-    let currencies: [String]
-    let insert: (_ token: String, _ spaced: Bool) -> Void
-    let header: () -> Void
-    let parentheses: () -> Void
-    /// 币种在栏内换层，不用系统菜单：菜单从键盘栏弹出时，iPhone 镜像里位置会错。
-    @State private var showsCurrencies = false
-
-    var body: some View {
-        GlassEffectContainer(spacing: 8) {
-            HStack(spacing: 8) {
-                HStack(spacing: 0) {
-                    key(
-                        systemImage: showsCurrencies ? "dollarsign.circle.fill" : "dollarsign.circle", label: "Currency"
-                    ) {
-                        showsCurrencies.toggle()
-                    }
-                    .accessibilityAddTraits(showsCurrencies ? .isSelected : [])
-                    key("in") { insert("in", true) }
-                        .accessibilityLabel("Convert")
-                }
-                .padding(.horizontal, 4)
-                .barGroup()
-                ScrollView(.horizontal) {
-                    HStack(spacing: 0) {
-                        if showsCurrencies { currencyKeys } else { symbolKeys }
-                    }
-                    // 末尾留出渐隐的宽度，滑到底时最后一个键完整可见。
-                    .padding(.leading, 4)
-                    .padding(.trailing, 28)
-                }
-                // 换层时回到开头。
-                .id(showsCurrencies)
-                .scrollIndicators(.hidden)
-                .mask {
-                    LinearGradient(
-                        stops: [.init(color: .black, location: 0.85), .init(color: .clear, location: 1)],
-                        startPoint: .leading, endPoint: .trailing)
-                }
-                .barGroup()
-                key(systemImage: "sum", label: "Sum") { insert("sum", false) }
-                    .accessibilityHint("Inserts sum, which adds up the lines above.")
-                    .padding(.horizontal, 4)
-                    .barGroup()
-            }
-        }
-        .font(.title3)
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-    }
-
-    @ViewBuilder private var currencyKeys: some View {
-        ForEach(currencies, id: \.self) { code in
-            let mark = Calculator.keyboardMark(ofCurrency: code)
-            // 只有代码要和数字隔一个空格。
-            key(mark.text) { pick(mark.text, spaced: mark.text == code) }
-                .accessibilityLabel(Text(verbatim: Locale.current.localizedString(forCurrencyCode: code) ?? code))
-        }
-    }
-
-    private func pick(_ currency: String, spaced: Bool) {
-        insert(currency, spaced)
-        showsCurrencies = false
-    }
-
-    @ViewBuilder private var symbolKeys: some View {
-        ForEach(["+", "−", "×", "÷", "="], id: \.self) { symbol in
-            key(symbol) { insert(symbol, true) }
-        }
-        key("%") { insert("%", false) }
-        key("( )", action: parentheses)
-            .accessibilityLabel("Parentheses")
-        key("#", action: header)
-            .accessibilityLabel("Header")
-        key("//") { insert("//", true) }
-            .accessibilityLabel("Comment")
-        key("^") { insert("^", true) }
-    }
-
-    private func key(_ label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: label)
-                .lineLimit(1)
-                .padding(.horizontal, 8)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func key(systemImage: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-}
-
-extension View {
-    fileprivate func barGroup() -> some View {
-        clipShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            // 玻璃按背后内容的明暗切换深浅。键盘弹出途中背后还没有页面内容，会先变深再变浅。
-            // 垫一层页面底色，深浅只跟系统外观走。
-            .background(Color(.systemBackground), in: .capsule)
     }
 }
 
