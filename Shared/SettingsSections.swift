@@ -2,6 +2,17 @@ import SumfoldEngine
 import SumfoldLibrary
 import SwiftUI
 
+extension View {
+    /// iOS 脚注本身就是次要色，再叠一层会更浅；macOS 脚注默认是主色。
+    func settingsFooterStyle() -> some View {
+        #if os(macOS)
+            foregroundStyle(.secondary)
+        #else
+            self
+        #endif
+    }
+}
+
 /// 两端设置共用的表单分组，外层的 Form 由各端提供。
 struct CalculationSections: View {
     @Environment(LibraryModel.self) private var model
@@ -20,7 +31,7 @@ struct CalculationSections: View {
             }
         } footer: {
             Text("Applies to plain numbers and percentages. Currencies use their standard decimal places.")
-                .foregroundStyle(.secondary)
+                .settingsFooterStyle()
         }
         Section {
             Picker("Display Currency", selection: $model.currency) {
@@ -30,7 +41,7 @@ struct CalculationSections: View {
             }
         } footer: {
             Text("Sorting by amount converts totals to this currency.")
-                .foregroundStyle(.secondary)
+                .settingsFooterStyle()
         }
     }
 
@@ -88,7 +99,7 @@ struct RatesSections: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let error = saveError ?? model.apiKeyError {
                     Text(error)
-                        .foregroundStyle(.secondary)
+                        .settingsFooterStyle()
                 }
                 Link("Get a free App ID from Open Exchange Rates", destination: Self.signUpURL)
             }
@@ -120,7 +131,7 @@ struct RatesSections: View {
         } footer: {
             if model.apiKey != nil, let error = model.status.lastError {
                 Text(Self.message(for: error))
-                    .foregroundStyle(.secondary)
+                    .settingsFooterStyle()
             }
         }
     }
