@@ -29,9 +29,7 @@ struct BillBar: View {
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
                 } else {
-                    TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
-                        .padding(.horizontal, 16)
-                        .barGroup("leading", in: glass, interactive: false)
+                    totalGroup
                     Spacer(minLength: 0)
                     key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
                         .frame(width: height)
@@ -44,6 +42,21 @@ struct BillBar: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var totalGroup: some View {
+        let label = TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
+            .padding(.horizontal, 16)
+        if let total = document.evaluation.total.fileTotal {
+            Menu {
+                Button("Copy Total \(total.result)", systemImage: "doc.on.doc") { model.copy(total.result) }
+            } label: {
+                label
+            }
+            .barGroup("leading", in: glass)
+        } else {
+            label.barGroup("leading", in: glass, interactive: false)
+        }
     }
 
     private var conversionKeys: some View {

@@ -75,7 +75,7 @@ private struct LibraryCommands: Commands {
             }
             .keyboardShortcut("n")
             .disabled(library.tree == nil)
-            Button("New Folder") {
+            Button("New Folder…") {
                 showMainWindow()
                 library.newFolder()
             }

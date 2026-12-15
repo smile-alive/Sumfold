@@ -58,22 +58,26 @@ struct ContentView: View {
         .fileImporter(isPresented: $model.isChoosingRoot, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url):
-                if let message = model.chooseRoot(url) { model.errorMessage = message }
-            case .failure(let error): model.errorMessage = error.localizedDescription
+                if let message = model.chooseRoot(url) {
+                    model.failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                }
+            case .failure(let error):
+                model.failure = Failure(
+                    title: String(localized: "Couldn't Open the Folder"), message: error.localizedDescription)
             }
         }
         .alert(folderNamingTitle, item: $model.folderNaming) { naming in
             TextField("Name", text: $model.folderName)
             switch naming {
-            case .create: Button("Create") { model.commitFolderName(naming) }
-            case .rename: Button("Rename") { model.commitFolderName(naming) }
+            case .create: Button("Create") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
+            case .rename: Button("Rename") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
             }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Couldn't Complete the Action", item: $model.errorMessage) { _ in
+        .alert(model.failure?.title ?? "", item: $model.failure) { _ in
             Button("OK") {}
-        } message: { message in
-            Text(message)
+        } message: { failure in
+            Text(failure.message)
         }
         .alert("Your latest changes to this bill couldn't be saved.", item: $model.unsavedSwitch) { unsaved in
             Button("Discard Changes", role: .destructive) { model.discardUnsavedChanges(andOpen: unsaved.target) }
@@ -532,7 +536,7 @@ struct FolderMenu: View {
 
     var body: some View {
         Button("New Bill") { model.newBill(in: folder) }
-        Button("New Folder") { model.newFolder(in: folder) }
+        Button("New Folder…") { model.newFolder(in: folder) }
         Divider()
         ItemActions(model: model, item: .folder(folder))
     }

@@ -118,16 +118,31 @@ struct RatesSections: View {
                     Text(fetchedAt, format: .dateTime.year().month().day().hour().minute())
                 }
             }
-            LabeledContent {
-                Button("Refresh Now") { Task { await model.refresh() } }
-                    .disabled(model.apiKey == nil || model.isRefreshing)
-            } label: {
-                // 保留进度条的位置，避免刷新时按钮移动。
-                ProgressView()
-                    .controlSize(.small)
-                    .opacity(model.isRefreshing ? 1 : 0)
-                    .accessibilityHidden(!model.isRefreshing)
-            }
+            // 保留进度条的位置，避免刷新时按钮移动。
+            let progress = ProgressView()
+                .controlSize(.small)
+                .opacity(model.isRefreshing ? 1 : 0)
+                .accessibilityHidden(!model.isRefreshing)
+            #if os(iOS)
+                // 整行做成按钮，点按区域不只是文字。
+                Button {
+                    Task { await model.refresh() }
+                } label: {
+                    HStack {
+                        Text("Refresh Now")
+                        Spacer()
+                        progress
+                    }
+                }
+                .disabled(model.apiKey == nil || model.isRefreshing)
+            #else
+                LabeledContent {
+                    Button("Refresh Now") { Task { await model.refresh() } }
+                        .disabled(model.apiKey == nil || model.isRefreshing)
+                } label: {
+                    progress
+                }
+            #endif
         } footer: {
             if model.apiKey != nil, let error = model.status.lastError {
                 Text(Self.message(for: error))

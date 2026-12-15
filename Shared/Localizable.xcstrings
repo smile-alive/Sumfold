@@ -85,18 +85,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依日期分組" } }
       }
     },
-    "On" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "開啟" } }
-      }
-    },
-    "Off" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉" } }
-      }
-    },
     "Cut" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "剪切" } },
@@ -309,10 +297,76 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "拷貝合計 %@" } }
       }
     },
-    "Couldn't Complete the Action" : {
+    "Couldn't Open the Folder" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法完成操作" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法完成操作" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開檔案夾" } }
+      }
+    },
+    "Folder Changes Won't Sync" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件夹改动不会自动同步" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "檔案夾改動不會自動同步" } }
+      }
+    },
+    "Couldn't Reload the Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法重新载入账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法重新載入帳單" } }
+      }
+    },
+    "Couldn't Open the Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開帳單" } }
+      }
+    },
+    "Couldn't Save the Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法保存账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法儲存帳單" } }
+      }
+    },
+    "Couldn't Create the Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法新建账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法新增帳單" } }
+      }
+    },
+    "Couldn't Create the Folder" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法新建文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法新增檔案夾" } }
+      }
+    },
+    "Couldn't Rename the Folder" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法重命名文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法重新命名檔案夾" } }
+      }
+    },
+    "Couldn't Move" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法移动" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法移動" } }
+      }
+    },
+    "Couldn't Delete" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法删除" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法刪除" } }
+      }
+    },
+    "Couldn't Import" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法导入" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法匯入" } }
+      }
+    },
+    "Couldn't Export" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法导出" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法匯出" } }
       }
     },
     "Discard Changes" : {
@@ -405,6 +459,12 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾" } }
       }
     },
+    "New Folder…" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新建文件夹…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾⋯" } }
+      }
+    },
     "No bills in \"%@\" yet" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」里还没有账单" } },
@@ -439,6 +499,18 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "结果" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結果" } }
+      }
+    },
+    "Choose Folder in Settings" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在设置中选择文件夹" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在設定中選擇檔案夾" } }
+      }
+    },
+    "Search All Bills" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "搜索全部账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "搜尋全部帳單" } }
       }
     },
     "Sumfold" : {

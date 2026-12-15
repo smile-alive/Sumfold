@@ -151,7 +151,7 @@ final class SmokeTests: XCTestCase {
         dismissKeyboardOnboarding()
         editor.typeText("9")
         // 自动保存失败的提示可能先弹出。
-        let autosaveError = app.alerts["Couldn't Complete the Action"]
+        let autosaveError = app.alerts["Couldn't Save the Bill"]
         if autosaveError.waitForExistence(timeout: 3) { autosaveError.buttons["OK"].tap() }
 
         app.navigationBars.buttons.element(boundBy: 0).tap()

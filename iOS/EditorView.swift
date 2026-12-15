@@ -29,6 +29,7 @@ struct EditorView: UIViewRepresentable {
         coordinator.textView = textView
         controller.textView = textView
         coordinator.observeUndo(of: textView)
+        coordinator.observeKeyboardHide()
         textView.load(document.text, evaluation: document.evaluation)
         coordinator.reloadCount = document.reloadCount
         coordinator.shown = document.evaluation
@@ -73,6 +74,16 @@ struct EditorView: UIViewRepresentable {
             sync()
         }
 
+        /// 查找栏关闭时没有回调，键盘收起就算结束。等键盘落定再显示底栏，否则底栏会跟着键盘往下掉。
+        func observeKeyboardHide() {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(keyboardDidHide), name: UIResponder.keyboardDidHideNotification, object: nil)
+        }
+
+        @objc private func keyboardDidHide(_ notification: Notification) {
+            controller.setFinding(false)
+        }
+
         func textViewDidChange(_ textView: UITextView) {
             sync()
         }
@@ -82,6 +93,8 @@ struct EditorView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
+            // 查找时点进正文，系统会关掉查找栏。
+            controller.setFinding(false)
             setEditing(true)
         }
 
@@ -126,9 +139,9 @@ final class EditorTextView: UITextView {
     private static let gutter: CGFloat = 12
     private static let sideInset: CGFloat = 16
 
-    private let regularFont: UIFont
-    private let boldFont: UIFont
-    private let plainAttributes: [NSAttributedString.Key: Any]
+    private var regularFont: UIFont
+    private var boldFont: UIFont
+    private var plainAttributes: [NSAttributedString.Key: Any]
     private let resultsView: ResultsView
     private var lines: [LineEvaluation] = []
     private var lineStarts = LineStarts("")
@@ -157,19 +170,27 @@ final class EditorTextView: UITextView {
         }
     }
 
-    init() {
+    private static func fonts(
+        for traits: UITraitCollection?
+    ) -> (
+        regular: UIFont, bold: UIFont, plain: [NSAttributedString.Key: Any]
+    ) {
         // 不用 Menlo：它的 `$` 比字母细。
         let base = UIFont.monospacedSystemFont(ofSize: 16, weight: .regular)
-        // 字号只在打开账单时跟随动态字体，阅读中途改系统字号要重新打开账单才生效。
-        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: base)
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: base, compatibleWith: traits)
         let bold = font.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? font
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = (font.pointSize * 0.35).rounded()
-        regularFont = font
-        boldFont = bold
-        plainAttributes = [.font: font, .foregroundColor: UIColor.label, .paragraphStyle: paragraph]
-        resultsView = ResultsView(font: font, boldFont: bold)
+        return (font, bold, [.font: font, .foregroundColor: UIColor.label, .paragraphStyle: paragraph])
+    }
+
+    init() {
+        (regularFont, boldFont, plainAttributes) = Self.fonts(for: nil)
+        resultsView = ResultsView(font: regularFont, boldFont: boldFont)
         super.init(frame: .zero, textContainer: nil)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+            self.contentSizeCategoryDidChange()
+        }
         // 访问 layoutManager 会让 UITextView 永久退回 TextKit 1。
         precondition(textLayoutManager != nil, "the editor relies on TextKit 2")
 
@@ -212,6 +233,17 @@ final class EditorTextView: UITextView {
         }
     }
 
+    private func contentSizeCategoryDidChange() {
+        (regularFont, boldFont, plainAttributes) = Self.fonts(for: traitCollection)
+        resultsView.setFonts(regular: regularFont, bold: boldFont)
+        typingAttributes = plainAttributes
+        // 语法颜色是渲染属性，不在文本存储里，整段重设字体不会丢。标题加粗随后由 boldHeaders 补回。
+        textStorage.setAttributes(plainAttributes, range: NSRange(location: 0, length: textStorage.length))
+        boldHeaders()
+        lineElements = nil
+        setNeedsLayout()
+    }
+
     func load(_ text: String, evaluation: Evaluation) {
         let selection = selectedRange
         textStorage.setAttributedString(NSAttributedString(string: text, attributes: plainAttributes))
@@ -245,6 +277,8 @@ final class EditorTextView: UITextView {
         boldHeaders()
         decorateViewport()
         updateCursorLineResult(announce: afterEdit)
+        lineElements = nil
+        if !isFirstResponder { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
     }
 
     func compositionDidChange() {
@@ -480,6 +514,82 @@ final class EditorTextView: UITextView {
         replace(range, withText: String(decoding: edit.replacement, as: UTF16.self))
         selectedRange = NSRange(location: start, length: max(end - start, 0))
     }
+
+    // MARK: Accessibility
+
+    // 结果是画上去的，文本视图本身读不到。不在编辑时逐行读「原文，结果」；
+    // 编辑时交回文本视图，光标行的结果另有播报。
+    override var isAccessibilityElement: Bool {
+        get { isFirstResponder }
+        set {}
+    }
+
+    // 系统不持有这些元素，每次现建会被立即释放，所以缓存，内容或宽度变了再重建。
+    private var lineElements: (width: CGFloat, elements: [Any])?
+
+    override var accessibilityElements: [Any]? {
+        get {
+            guard !isFirstResponder else { return nil }
+            if let lineElements, lineElements.width == bounds.width { return lineElements.elements }
+            let elements = lineAccessibilityElements()
+            lineElements = (bounds.width, elements)
+            return elements
+        }
+        set {}
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became { UIAccessibility.post(notification: .layoutChanged, argument: self) }
+        return became
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let resigned = super.resignFirstResponder()
+        if resigned { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+        return resigned
+    }
+
+    private func lineAccessibilityElements() -> [Any] {
+        guard let layoutManager = textLayoutManager,
+            let contentStorage = layoutManager.textContentManager as? NSTextContentStorage
+        else { return [] }
+        let documentStart = contentStorage.documentRange.location
+        let text = textStorage.string as NSString
+        var elements: [Any] = []
+        layoutManager.enumerateTextLayoutFragments(from: documentStart, options: [.ensuresLayout]) { fragment in
+            let range = fragment.rangeInElement
+            let start = contentStorage.offset(from: documentStart, to: range.location)
+            let length = contentStorage.offset(from: range.location, to: range.endLocation)
+            let source = text.substring(with: NSRange(location: start, length: length))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !source.isEmpty else { return true }
+            let line = lineIndex(at: start)
+            let detail = line < lines.count ? lines[line].result ?? lines[line].issue?.hint : nil
+            let element = LineElement(accessibilityContainer: self)
+            element.editor = self
+            element.offset = start
+            element.accessibilityLabel = [source, detail].compactMap { $0 }.joined(separator: ", ")
+            // 宽度铺到右边，把结果列也算进这一行。
+            var frame = fragment.layoutFragmentFrame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
+            frame.size.width = bounds.width - frame.minX
+            element.accessibilityFrameInContainerSpace = frame
+            elements.append(element)
+            return true
+        }
+        return elements
+    }
+
+    private final class LineElement: UIAccessibilityElement {
+        weak var editor: EditorTextView?
+        var offset = 0
+
+        override func accessibilityActivate() -> Bool {
+            guard let editor else { return false }
+            editor.selectedRange = NSRange(location: offset, length: 0)
+            return editor.becomeFirstResponder()
+        }
+    }
 }
 
 final class ResultsView: UIView {
@@ -495,8 +605,14 @@ final class ResultsView: UIView {
     var items: [Item] = [] {
         didSet { setNeedsDisplay() }
     }
-    private let font: UIFont
-    private let boldFont: UIFont
+    private var font: UIFont
+    private var boldFont: UIFont
+
+    func setFonts(regular: UIFont, bold: UIFont) {
+        font = regular
+        boldFont = bold
+        setNeedsDisplay()
+    }
 
     init(font: UIFont, boldFont: UIFont) {
         self.font = font
