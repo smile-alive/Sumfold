@@ -44,9 +44,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         guard !library.saveDocument() else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = String(localized: "Your latest changes to this bill couldn't be saved.")
-        alert.informativeText = library.errorMessage ?? ""
+        alert.informativeText = library.failure?.message ?? ""
         // 避免主窗口重复报告同一错误。
-        library.errorMessage = nil
+        library.failure = nil
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Quit Anyway"))
         alert.buttons[1].hasDestructiveAction = true

@@ -79,6 +79,6 @@ extension LibraryModel {
     func useAppFolder() {
         guard saveDocument() else { return }
         rootStore.useAppFolder()
-        if let warning = open(.documentsDirectory) { errorMessage = warning }
+        reportWatchWarning(open(.documentsDirectory))
     }
 }

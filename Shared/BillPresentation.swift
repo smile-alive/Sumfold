@@ -35,14 +35,8 @@ struct ListSettingsMenus: View {
             }
             .pickerStyle(.inline)
         }
-        Menu("Group By Date") {
-            Picker("Group By Date", selection: $settings.groupsByDate) {
-                Text("On").tag(true)
-                Text("Off").tag(false)
-            }
-            .pickerStyle(.inline)
-        }
-        .disabled(!sort.groupsByDate)
+        Toggle("Group By Date", isOn: $settings.groupsByDate)
+            .disabled(!sort.groupsByDate)
     }
 }
 
@@ -78,14 +72,24 @@ struct MoveToMenu: View {
     let item: URL
 
     var body: some View {
-        Menu("Move To") {
+        Menu("Move To", systemImage: "folder") {
             if let tree = model.tree {
-                ForEach(Library.moveDestinations(for: item, in: tree)) { folder in
+                ForEach(destinations(in: tree)) { folder in
                     Button(model.displayPath(of: folder.url)) { model.move(item, into: folder.url) }
                         .disabled(Library.isCurrentFolder(folder.url, of: item))
                 }
             }
         }
+    }
+
+    /// iOS 只有上下文菜单，HIG 要求隐藏用不了的项；macOS 菜单栏里照惯例灰显。
+    private func destinations(in tree: Folder) -> [Folder] {
+        let all = Library.moveDestinations(for: item, in: tree)
+        #if os(iOS)
+            return all.filter { !Library.isCurrentFolder($0.url, of: item) }
+        #else
+            return all
+        #endif
     }
 }
 

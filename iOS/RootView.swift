@@ -58,15 +58,15 @@ struct RootView: View {
         .alert(folderNamingTitle, item: $model.folderNaming) { naming in
             TextField("Name", text: $model.folderName)
             switch naming {
-            case .create: Button("Create") { model.commitFolderName(naming) }
-            case .rename: Button("Rename") { model.commitFolderName(naming) }
+            case .create: Button("Create") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
+            case .rename: Button("Rename") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
             }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Couldn't Complete the Action", item: $model.errorMessage) { _ in
+        .alert(model.failure?.title ?? "", item: $model.failure) { _ in
             Button("OK") {}
-        } message: { message in
-            Text(message)
+        } message: { failure in
+            Text(failure.message)
         }
         .alert("Your latest changes to this bill couldn't be saved.", item: $model.unsavedSwitch) { unsaved in
             Button("Discard Changes", role: .destructive) { model.discardUnsavedChanges(andOpen: unsaved.target) }

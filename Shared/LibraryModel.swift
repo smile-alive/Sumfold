@@ -44,6 +44,11 @@ enum FolderNaming {
     case rename(URL)
 }
 
+struct Failure {
+    var title: String
+    var message: String
+}
+
 struct UnsavedSwitch {
     var target: URL?
     var message: String
@@ -95,7 +100,9 @@ final class LibraryModel {
     var isChoosingRoot = false
     var folderNaming: FolderNaming?
     var folderName = ""
-    var errorMessage: String?
+    var failure: Failure?
+    /// iOS 启动时打不开上次的文件夹。弹框一关就看不到原因，所以常驻在列表顶部。
+    private(set) var rootWarning: String?
     var unsavedSwitch: UnsavedSwitch?
 
     /// 显示币种只影响金额排序，无需重新扫描。
@@ -147,7 +154,15 @@ final class LibraryModel {
         let restored = rootStore.restore()
         if let root = restored.root {
             let warning = open(root)
-            errorMessage = restored.warning ?? warning
+            if let message = restored.warning {
+                #if os(iOS)
+                    rootWarning = message
+                #else
+                    failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                #endif
+            } else {
+                reportWatchWarning(warning)
+            }
         }
     }
 
@@ -165,6 +180,7 @@ final class LibraryModel {
 
     /// 换库时清空位置、搜索和选中项。根目录被移动时不能调用，否则会关掉正在编辑的账单。
     func open(_ url: URL) -> String? {
+        rootWarning = nil
         openCount += 1
         root = url
         tree = nil
@@ -203,6 +219,11 @@ final class LibraryModel {
             }
         }
         return warning
+    }
+
+    func reportWatchWarning(_ message: String?) {
+        guard let message else { return }
+        failure = Failure(title: String(localized: "Folder Changes Won't Sync"), message: message)
     }
 
     func stopWatching() {
@@ -252,7 +273,7 @@ final class LibraryModel {
         do {
             try document?.reloadFromDisk()
         } catch {
-            errorMessage = Self.message(for: error)
+            fail(String(localized: "Couldn't Reload the Bill"), error)
         }
     }
 
@@ -309,7 +330,7 @@ final class LibraryModel {
             document.onRename = { [weak self] old, new in self?.billDidRename(from: old, to: new) }
             self.document = document
         } catch {
-            errorMessage = Self.message(for: error)
+            fail(String(localized: "Couldn't Open the Bill"), error)
         }
     }
 
@@ -332,13 +353,17 @@ final class LibraryModel {
             try document?.save()
             return true
         } catch {
-            errorMessage = Self.message(for: error)
+            reportSaveError(error)
             return false
         }
     }
 
     func reportSaveError(_ error: any Error) {
-        errorMessage = Self.message(for: error)
+        fail(String(localized: "Couldn't Save the Bill"), error)
+    }
+
+    private func fail(_ title: String, _ error: any Error) {
+        failure = Failure(title: title, message: Self.message(for: error))
     }
 
     // MARK: Reading the tree
@@ -423,7 +448,7 @@ final class LibraryModel {
 
     func newBill(in folder: URL? = nil) {
         guard let folder = folder ?? shownSelectedBill?.deletingLastPathComponent() ?? targetFolder else { return }
-        perform {
+        perform(String(localized: "Couldn't Create the Bill")) {
             selectedBill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
             newBillDocument = document.map(ObjectIdentifier.init)
             // 空白账单匹配不到搜索词。
@@ -462,23 +487,29 @@ final class LibraryModel {
         folderName = folder.lastPathComponent
     }
 
+    var canCommitFolderName: Bool { !folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     func commitFolderName(_ naming: FolderNaming) {
         folderNaming = nil
         switch naming {
         case .create(let parent):
-            perform { _ = try Library.createFolder(in: parent, base: folderName) }
+            perform(String(localized: "Couldn't Create the Folder")) {
+                _ = try Library.createFolder(in: parent, base: folderName)
+            }
         case .rename(let url):
             guard !isRoot(url) else { return assertionFailure("renaming the library root") }
-            perform { relocate(url, to: try Library.rename(url, to: folderName)) }
+            perform(String(localized: "Couldn't Rename the Folder")) {
+                relocate(url, to: try Library.rename(url, to: folderName))
+            }
         }
     }
 
     func move(_ url: URL, into folder: URL) {
-        perform(on: url) { relocate($0, to: try Library.move($0, into: folder)) }
+        perform(String(localized: "Couldn't Move"), on: url) { relocate($0, to: try Library.move($0, into: folder)) }
     }
 
     func trash(_ url: URL) {
-        perform(on: url) { _ = try Library.trash($0) }
+        perform(String(localized: "Couldn't Delete"), on: url) { _ = try Library.trash($0) }
     }
 
     #if os(iOS)
@@ -492,6 +523,8 @@ final class LibraryModel {
         /// 已知限制：等待期间 app 被系统终止，账单不会被删除。
         private(set) var pendingTrash: PendingTrash?
         private var pendingTrashTask: Task<Void, Never>?
+        /// 摇一摇撤销删除用，由 `TrashUndoResponder` 交给系统。
+        @ObservationIgnored let trashUndoManager = UndoManager()
 
         func trashBill(_ url: URL, title: String) {
             commitPendingTrash()
@@ -501,6 +534,10 @@ final class LibraryModel {
             guard selectedBill?.path != url.path else { return }
             pendingTrash = PendingTrash(url: url, title: title)
             tree = tree.map { Self.removing(url, from: $0) }
+            trashUndoManager.registerUndo(withTarget: self) { $0.undoTrash() }
+            trashUndoManager.setActionName(String(localized: "Delete"))
+            // 提示条 5 秒后收起，VoiceOver 不播报就听不到还能撤销。
+            AccessibilityNotification.Announcement(String(localized: "Deleted \"\(title)\"")).post()
             pendingTrashTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled else { return }
@@ -510,6 +547,8 @@ final class LibraryModel {
 
         func undoTrash() {
             pendingTrashTask?.cancel()
+            // 摇一摇撤销时栈正在出栈，这一步已经清空。
+            if !trashUndoManager.isUndoing { trashUndoManager.removeAllActions() }
             pendingTrash = nil
             Task { await rescan() }
         }
@@ -518,8 +557,10 @@ final class LibraryModel {
         func commitPendingTrash() {
             pendingTrashTask?.cancel()
             guard let pending = pendingTrash else { return }
+            // 真正删除后撤销菜单不能再指向这份账单。
+            trashUndoManager.removeAllActions()
             pendingTrash = nil
-            perform(on: pending.url) { _ = try Library.trash($0) }
+            perform(String(localized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
         }
 
         private static func removing(_ url: URL, from folder: Folder) -> Folder {
@@ -539,14 +580,16 @@ final class LibraryModel {
             panel.canChooseDirectories = true
             panel.prompt = String(localized: "Import")
             guard panel.runModal() == .OK else { return }
-            perform {
+            perform(String(localized: "Couldn't Import")) {
                 let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
                 // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
                 if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
                     selectedBill = first
                 }
                 if !result.failures.isEmpty {
-                    errorMessage = result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n")
+                    failure = Failure(
+                        title: String(localized: "Couldn't Import"),
+                        message: result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n"))
                 }
             }
         }
@@ -559,7 +602,9 @@ final class LibraryModel {
             panel.canCreateDirectories = true
             panel.prompt = String(localized: "Export")
             guard panel.runModal() == .OK, let destination = panel.url else { return }
-            perform(on: url) { _ = try Library.export($0, to: destination, libraryRoot: root) }
+            perform(String(localized: "Couldn't Export"), on: url) {
+                _ = try Library.export($0, to: destination, libraryRoot: root)
+            }
         }
     #endif
 
@@ -578,22 +623,22 @@ final class LibraryModel {
     }
 
     /// 移动、删除或导出前先保存，确保操作包含最新编辑。
-    private func perform(_ operation: () throws -> Void) {
+    private func perform(_ title: String, _ operation: () throws -> Void) {
         guard saveDocument() else { return }
         // 操作前的扫描结果会清掉新选中项。
         scanGeneration += 1
         do {
             try operation()
         } catch {
-            errorMessage = Self.message(for: error)
+            fail(title, error)
         }
         Task { await rescan() }
     }
 
     /// 菜单或面板打开期间，自动保存可能触发改名。操作时要用保存后的路径。
-    private func perform(on url: URL, _ operation: (URL) throws -> Void) {
+    private func perform(_ title: String, on url: URL, _ operation: (URL) throws -> Void) {
         guard !isRoot(url) else { return assertionFailure("operating on the library root") }
-        perform { try operation(document?.currentURL(of: url) ?? url) }
+        perform(title) { try operation(document?.currentURL(of: url) ?? url) }
     }
 
     private func relocate(_ old: URL, to new: URL) {

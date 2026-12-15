@@ -31,7 +31,10 @@ private struct DocumentScreen: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            BillBar(document: document, editor: editor)
+            if !editor.isFinding {
+                BillBar(document: document, editor: editor)
+                    .transition(.opacity)
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
         // 工具栏菜单弹出的 confirmationDialog 在 iPhone 上会画成指向菜单的气泡，这里用居中弹窗。
@@ -57,19 +60,24 @@ private struct DocumentScreen: View {
     }
 
     @ViewBuilder private func menu(_ document: BillDocument) -> some View {
-        if let total = document.evaluation.total.fileTotal {
-            Button("Copy Total \(total.result)", systemImage: "doc.on.doc") { model.copy(total.result) }
-        }
-        if let result = editor.cursorLineResult {
-            Button("Copy Line Result \(result)", systemImage: "text.line.first.and.arrowtriangle.forward") {
-                model.copy(result)
+        Section {
+            if let total = document.evaluation.total.fileTotal {
+                Button("Copy Total \(total.result)", systemImage: "doc.on.doc") { model.copy(total.result) }
+            }
+            if let result = editor.cursorLineResult {
+                Button("Copy Line Result \(result)", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                    model.copy(result)
+                }
             }
         }
-        Button("Format Bill", systemImage: "text.alignleft") { editor.formatBill() }
-        Button("Find in Bill", systemImage: "magnifyingglass") { editor.find() }
-        MoveToMenu(model: model, item: document.url)
-        Divider()
-        Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+        Section {
+            Button("Format Bill", systemImage: "text.alignleft") { editor.formatBill() }
+            Button("Find in Bill", systemImage: "magnifyingglass") { editor.find() }
+        }
+        Section {
+            MoveToMenu(model: model, item: document.url)
+            Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+        }
     }
 }
 
@@ -78,17 +86,27 @@ private struct BuiltInRatesBanner: View {
 
     var body: some View {
         let date = ExchangeRates.builtIn.timestamp.formatted(date: .abbreviated, time: .omitted)
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .symbolRenderingMode(.multicolor)
-            Text("Using built-in exchange rates (\(date)).")
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Settings") { model.isShowingSettings = true }
-                .font(.footnote.weight(.semibold))
+        // 整条提示都能点，「设置」两个字本身不到 44pt。
+        Button {
+            model.isShowingSettings = true
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                Text("Using built-in exchange rates (\(date)).")
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Settings")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.tint)
+            }
+            .font(.footnote)
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
-        .font(.footnote)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .buttonStyle(.plain)
         .background(.bar)
     }
 }
@@ -97,6 +115,8 @@ private struct BuiltInRatesBanner: View {
 @Observable
 final class EditorController {
     var isEditing = false
+    /// 查找栏贴在键盘上方，底栏这时会叠在它上面，所以藏起来。
+    private(set) var isFinding = false
     var cursorLineResult: String?
     var totalIssueHeld = false
     @ObservationIgnored weak var textView: EditorTextView?
@@ -106,5 +126,15 @@ final class EditorController {
     func insertHeader() { textView?.insertHeader() }
     func insertParentheses() { textView?.insertParentheses() }
     func formatBill() { textView?.applyFormatting() }
-    func find() { textView?.findInteraction?.presentFindNavigator(showingReplace: false) }
+    func find() {
+        setFinding(true)
+        textView?.findInteraction?.presentFindNavigator(showingReplace: false)
+    }
+
+    func setFinding(_ isFinding: Bool) {
+        guard isFinding != self.isFinding else { return }
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .keyboardSpring) {
+            self.isFinding = isFinding
+        }
+    }
 }

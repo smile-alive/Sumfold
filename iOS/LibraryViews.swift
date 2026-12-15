@@ -25,12 +25,13 @@ struct FolderList: View {
             }
         }
         .navigationTitle("Folders")
-        .committedSearchable($model.searchText)
+        .committedSearchable($model.searchText, prompt: Text("Search All Bills"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
                     .disabled(model.tree == nil)
             }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { model.isShowingSettings = true }
             }
@@ -40,6 +41,14 @@ struct FolderList: View {
 
     private var folders: some View {
         List {
+            if let warning = model.rootWarning {
+                Section {
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .symbolRenderingMode(.multicolor)
+                        .font(.footnote)
+                    Button("Choose Folder in Settings") { model.isShowingSettings = true }
+                }
+            }
             Section {
                 NavigationLink(value: Route.bills(.allBills)) {
                     Label("All Bills", systemImage: "folder")
@@ -104,7 +113,7 @@ struct BillListScreen: View {
         @Bindable var model = model
         BillListContent()
             .navigationTitle(title)
-            .committedSearchable($model.searchText)
+            .committedSearchable($model.searchText, prompt: Text("Search All Bills"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu("View Options", systemImage: "ellipsis") {
@@ -114,6 +123,15 @@ struct BillListScreen: View {
                         }
                         .pickerStyle(.inline)
                         ListSettingsMenus(settings: $model.listSettings)
+                        if case .folder(let folder) = location {
+                            Section {
+                                Button("New Folder…", systemImage: "folder.badge.plus") {
+                                    model.newFolder(in: folder)
+                                }
+                                Button("Rename…", systemImage: "pencil") { model.beginRename(folder) }
+                                MoveToMenu(model: model, item: folder)
+                            }
+                        }
                     }
                 }
                 LibraryBottomBar(model: model)
@@ -390,6 +408,7 @@ struct BillGallery: View {
                     .clipShape(.rect(cornerRadius: 12))
                     .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
                     .padding(.bottom, 4)
+                    .accessibilityHidden(true)
                 Text(titles[bill.url, default: bill.displayTitle])
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
@@ -440,19 +459,53 @@ private struct UndoTrashBar: ViewModifier {
                             Text("Deleted \"\(bill.title)\"")
                                 .lineLimit(1)
                             Spacer()
-                            Button("Undo") { model.undoTrash() }
-                                .fontWeight(.semibold)
+                            Button {
+                                model.undoTrash()
+                            } label: {
+                                Text("Undo")
+                                    .fontWeight(.semibold)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(.rect)
+                            }
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 14)
+                        .padding(.leading, 20)
+                        .padding(.trailing, 8)
+                        .padding(.vertical, 4)
                         .glassEffect(in: .capsule)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .background(TrashUndoResponder(undoManager: model.trashUndoManager))
                     }
                 }
                 .animation(.default, value: model.pendingTrash?.id)
             }
+    }
+}
+
+/// 系统只向第一响应者要摇一摇撤销用的 UndoManager。列表页平时没有第一响应者，
+/// 所以提示条显示期间放一个隐形视图接住。
+private struct TrashUndoResponder: UIViewRepresentable {
+    let undoManager: UndoManager
+
+    func makeUIView(context: Context) -> ResponderView {
+        let view = ResponderView()
+        view.trashUndoManager = undoManager
+        return view
+    }
+
+    func updateUIView(_ view: ResponderView, context: Context) {}
+
+    final class ResponderView: UIView {
+        var trashUndoManager: UndoManager?
+        override var canBecomeFirstResponder: Bool { true }
+        override var undoManager: UndoManager? { trashUndoManager }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            // 搜索框正在输入时不抢焦点，否则键盘会收起。
+            if window != nil, UIResponder.current == nil { becomeFirstResponder() }
+        }
     }
 }
 
@@ -463,7 +516,7 @@ struct FolderMenu: View {
 
     var body: some View {
         Button("New Bill", systemImage: "square.and.pencil") { model.newBill(in: folder) }
-        Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder(in: folder) }
+        Button("New Folder…", systemImage: "folder.badge.plus") { model.newFolder(in: folder) }
         Divider()
         Button("Rename…", systemImage: "pencil") { model.beginRename(folder) }
         MoveToMenu(model: model, item: folder)
