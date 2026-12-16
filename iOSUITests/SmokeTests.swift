@@ -54,6 +54,9 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["New Bill"].waitForNonExistence(timeout: 5))
         let title = "Smoke \(UUID().uuidString.prefix(6))"
         editor.typeText("# \(title)\n$5")
+        // 打字比点栏里的键慢一拍处理，先等字到位，否则符号会插到前面。
+        let typed = expectation(for: NSPredicate(format: "value == %@", "# \(title)\n$5"), evaluatedWith: editor)
+        wait(for: [typed], timeout: 5)
         app.buttons["×"].tap()
         editor.typeText("2")
         app.buttons["+"].tap()
@@ -63,6 +66,12 @@ final class SmokeTests: XCTestCase {
         app.buttons["Parentheses"].tap()
         app.buttons["Currency"].tap()
         snapshot("2b-currencies")
+        app.buttons["Edit Toolbar Currencies"].tap()
+        let picker = app.navigationBars["Toolbar Currencies"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "the edit key should open the currency list")
+        picker.buttons["Done"].tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 5))
+        // 关掉弹窗后还在编辑，币种层也还在。
         app.buttons["US Dollar"].tap()
         editor.typeText("1")
         // 括号里已有内容，再按一次括号键跳到 `)` 后面。

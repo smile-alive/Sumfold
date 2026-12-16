@@ -36,11 +36,6 @@ struct SettingsView: View {
                 }
                 CalculationSections()
                 Section {
-                    NavigationLink("Toolbar Currencies") { KeyboardCurrencyPicker() }
-                } footer: {
-                    Text("Currencies shown on the keyboard toolbar, in order.")
-                }
-                Section {
                     NavigationLink("Exchange Rates") {
                         Form { RatesSections() }
                             .navigationTitle("Exchange Rates")
