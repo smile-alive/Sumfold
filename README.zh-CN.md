@@ -9,7 +9,7 @@
 一行写一笔，结果实时显示在右边，账单自动合计。每份账单都是你选的文件夹里的一个文本文件。
 
 ![macOS 27+](https://img.shields.io/badge/macOS-27%2B-black?logo=apple)
-![iOS 27+](https://img.shields.io/badge/iOS-27%2B-black?logo=apple)
+![iOS 27.1+](https://img.shields.io/badge/iOS-27.1%2B-black?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -95,6 +95,7 @@
 - 默认资料库在「文件」App 的 Sumfold 文件夹里，也可以在设置里换成别的文件夹。
 - 键盘上方有一排按键：币种、`in`、运算符和 `sum`。
 - 左滑删除账单，点「撤销」或摇一摇就能恢复。
+- 在 iPhone Duo 的内屏上，左边是文件夹和账单列表，右边是编辑区。
 - 旁白逐行朗读账单和每行的结果，编辑区跟随系统字号。
 
 默认跟随系统语言。可以在每台设备的「设置 > 通用 > 语言」里选择英文、简体中文或繁体中文。界面立即切换，Mac 的系统菜单在退出并重新打开 Sumfold 后更新。

@@ -16,6 +16,17 @@ struct BillBar: View {
     @State private var isEditingCurrencies = false
     let document: BillDocument
     let editor: EditorController
+    let newBillPlacement: NewBillPlacement
+    /// iPhone Duo 合上时竖栏只剩键盘上方一小段，完成键会被收进溢出菜单，所以放进这条栏。
+    let showsDoneKey: Bool
+
+    enum NewBillPlacement {
+        /// 新建键和合计同在这条栏里，编辑时变形为符号键。
+        case bar
+        /// 合计和新建都在系统栏里，这条栏只在编辑时出现。
+        case toolbar
+        case hidden
+    }
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
@@ -29,12 +40,22 @@ struct BillBar: View {
                     trailingKey
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
+                    if showsDoneKey {
+                        key(systemImage: "checkmark", label: "Done", action: editor.endEditing)
+                            .frame(width: height, height: height)
+                            .foregroundStyle(.white)
+                            .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+                            .glassEffectID("done", in: glass)
+                            .transition(.barContent)
+                    }
                 } else {
                     totalGroup
                     Spacer(minLength: 0)
-                    key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
-                        .frame(width: height)
-                        .barGroup("trailing", in: glass)
+                    if newBillPlacement == .bar {
+                        key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
+                            .frame(width: height)
+                            .barGroup("trailing", in: glass)
+                    }
                 }
             }
             .frame(height: height)
@@ -56,21 +77,10 @@ struct BillBar: View {
         }
     }
 
-    @ViewBuilder private var totalGroup: some View {
-        let label = TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
+    private var totalGroup: some View {
+        BillTotalMenu(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
             .padding(.horizontal, 16)
-        if let total = document.evaluation.total.fileTotal {
-            Menu {
-                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result(precision: model.precision))
-                }
-            } label: {
-                label
-            }
-            .barGroup("leading", in: glass)
-        } else {
-            label.barGroup("leading", in: glass, interactive: false)
-        }
+            .barGroup("leading", in: glass, interactive: document.evaluation.total.fileTotal != nil)
     }
 
     private var conversionKeys: some View {
@@ -188,6 +198,28 @@ extension AnyTransition {
     fileprivate static let barContent = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.1)),
         removal: .opacity.animation(.easeIn(duration: 0.08)))
+}
+
+/// 有合计时点开可以复制。
+struct BillTotalMenu: View {
+    @Environment(LibraryModel.self) private var model
+    let total: BillTotal
+    let isIssueHeld: Bool
+
+    var body: some View {
+        let label = TotalLabel(total: total, isIssueHeld: isIssueHeld)
+        if let total = total.fileTotal {
+            Menu {
+                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
+                    model.copy(total.result(precision: model.precision))
+                }
+            } label: {
+                label
+            }
+        } else {
+            label
+        }
+    }
 }
 
 private struct TotalLabel: View {

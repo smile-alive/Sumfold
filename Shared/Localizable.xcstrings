@@ -465,6 +465,24 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "新增檔案夾⋯" } }
       }
     },
+    "Close Bill" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭账单" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "關閉帳單" } }
+      }
+    },
+    "Full Screen" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全屏" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全螢幕" } }
+      }
+    },
+    "Exit Full Screen" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "退出全屏" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "結束全螢幕" } }
+      }
+    },
     "No bills in \"%@\" yet" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "「%@」里还没有账单" } },

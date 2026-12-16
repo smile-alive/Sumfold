@@ -3,6 +3,8 @@ import SwiftUI
 
 struct BillGallery: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.showsBillSelection) private var showsSelection
+    @State private var columnCount = 2
     let sections: [BillSection]
     let titles: [URL: String]
     let style: RowStyle
@@ -11,8 +13,7 @@ struct BillGallery: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                // 列数随可用宽度变化，iPhone 竖屏是两列。
-                columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)],
+                columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top), count: columnCount),
                 alignment: .leading, spacing: 20
             ) {
                 ForEach(sections) { section in
@@ -33,10 +34,22 @@ struct BillGallery: View {
             .padding()
         }
         .background(Color(.systemGroupedBackground))
+        .onGeometryChange(for: Int.self, of: Self.columnCount) { columnCount = $0 }
+    }
+
+    /// 每列至少 150pt，iPhone 竖屏是两列。折痕横穿画廊时只排双数列，卡片不会被折在中间。
+    nonisolated private static func columnCount(in proxy: GeometryProxy) -> Int {
+        let count = max(1, Int((proxy.size.width - 32 + 16) / (150 + 16)))
+        // 只有竖着的折痕会切开一行卡片；横屏时折痕是横的，不用取偶数。
+        let isDivided = proxy.reservedRegions(kind: .division).contains {
+            $0.isActive && $0.frame.height > $0.frame.width
+        }
+        return isDivided && count > 1 ? count - count % 2 : count
     }
 
     private func card(_ bill: Bill) -> some View {
-        Button {
+        let isOpen = showsSelection && model.selectedBill?.path == bill.url.path
+        return Button {
             model.selectedBill = bill.url
         } label: {
             VStack(spacing: 4) {
@@ -52,7 +65,13 @@ struct BillGallery: View {
                         .padding(10)
                     }
                     .clipShape(.rect(cornerRadius: 12))
-                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
+                    .overlay {
+                        if isOpen {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3)
+                        } else {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(.separator)
+                        }
+                    }
                     .padding(.bottom, 4)
                     .accessibilityHidden(true)
                 Text(titles[bill.url, default: bill.displayTitle])
@@ -66,6 +85,7 @@ struct BillGallery: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
         .contextMenu { BillMenu(bill: bill) { delete(bill) } }
     }
 }

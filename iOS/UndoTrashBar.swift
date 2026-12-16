@@ -9,6 +9,7 @@ extension View {
 
 private struct UndoTrashBar: ViewModifier {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.isSplitSidebar) private var isSplitSidebar
 
     func body(content: Content) -> some View {
         content
@@ -34,7 +35,8 @@ private struct UndoTrashBar: ViewModifier {
                         .padding(.vertical, 4)
                         .glassEffect(in: .capsule)
                         .padding(.horizontal)
-                        .padding(.bottom, 8)
+                        // 分栏的左栏里，系统报的底部安全区比底栏的玻璃搜索框矮约 14pt，留 8 会贴上。
+                        .padding(.bottom, isSplitSidebar ? 24 : 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                         .background(TrashUndoResponder(undoManager: model.trashUndoManager))
                     }
