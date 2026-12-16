@@ -34,7 +34,7 @@ struct CalculationSections: View {
                 .settingsFooterStyle()
         }
         Section {
-            Picker("Display Currency", selection: $model.currency) {
+            Picker("Conversion Currency", selection: $model.currency) {
                 ForEach(common, id: \.self) { code in Self.currencyItem(code) }
                 Divider()
                 ForEach(others, id: \.self) { code in Self.currencyItem(code) }

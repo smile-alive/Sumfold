@@ -105,7 +105,7 @@ final class LibraryModel {
     private(set) var rootWarning: String?
     var unsavedSwitch: UnsavedSwitch?
 
-    /// 显示币种只影响金额排序，无需重新扫描。
+    /// 换算币种只影响金额排序，无需重新扫描。
     var currency: String {
         didSet { UserDefaults.standard.set(currency, forKey: Self.currencyKey) }
     }
