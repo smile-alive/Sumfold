@@ -164,19 +164,17 @@ struct BillListContent: View {
             case .gallery: BillGallery(sections: sections, titles: titles, style: style, delete: delete)
             }
         }
-        .undoTrashBar()
+        // 空状态盖满整页，放在撤销栏下面一层，撤销按钮才点得到。
         .overlay {
             if bills.isEmpty, model.tree != nil {
                 if model.isSearching {
                     ContentUnavailableView.search(text: model.searchText)
-                } else if viewMode == .gallery {
-                    VStack(spacing: 28) {
-                        EmptyCardStack()
-                        EmptyBillMessage(folderName: emptyFolderName)
-                    }
+                } else {
+                    EmptyBillState(folderName: emptyFolderName, viewMode: viewMode, showsFolder: style.showsFolder)
                 }
             }
         }
+        .undoTrashBar()
         .safeAreaInset(edge: .top) {
             // 扫描失败时列表仍显示上一次的快照。
             if let error = model.scanError {
@@ -195,9 +193,6 @@ struct BillListContent: View {
         _ sections: [BillSection], titles: [URL: String], style: RowStyle, delete: @escaping (Bill) -> Void
     ) -> some View {
         List {
-            if sections.isEmpty, !model.isSearching, model.tree != nil {
-                EmptyBillRows(folderName: emptyFolderName, style: style)
-            }
             ForEach(sections) { section in
                 Section {
                     ForEach(section.bills) { bill in
@@ -222,6 +217,9 @@ struct BillListContent: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 没有行的分组列表会画成白底，自己铺底色，和画廊一致。
+        .scrollContentBackground(.hidden)
+        .background(Color(.systemGroupedBackground))
     }
 
     /// nil 表示「全部账单」。
@@ -307,10 +305,35 @@ struct BillRowLayout<Detail: View>: View {
     }
 }
 
+/// 列表和画廊共用的空状态，贴顶放在账单会出现的位置。两种插图叠在同一块区域里，
+/// 区域按较高的占位行定高，切换视图时下面的提示不会移动。
+private struct EmptyBillState: View {
+    let folderName: String?
+    let viewMode: BillViewMode
+    let showsFolder: Bool
+
+    var body: some View {
+        // 横屏放不下插图和提示时可以滚动。
+        ScrollView {
+            // 卡片贴着插图区底部，和提示的间距与画廊原来的空状态一样。
+            VStack(spacing: 28) {
+                ZStack(alignment: .bottom) {
+                    EmptyBillRows(showsFolder: showsFolder)
+                        .opacity(viewMode == .list ? 1 : 0)
+                    EmptyCardStack()
+                        .opacity(viewMode == .gallery ? 1 : 0)
+                }
+                EmptyBillMessage(folderName: folderName)
+            }
+            .padding()
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
 /// 淡化的占位行提示账单会出现在哪里，样式和 Mac 端一致，内容按真实账单行排。
 private struct EmptyBillRows: View {
-    let folderName: String?
-    let style: RowStyle
+    let showsFolder: Bool
 
     /// 占位样式对中文只量出部分字宽，示例文字用拉丁字符。
     private static let samples = [
@@ -321,11 +344,11 @@ private struct EmptyBillRows: View {
 
     var body: some View {
         let date = Date.now.formatted(date: .omitted, time: .shortened)
-        Section {
+        VStack(spacing: 12) {
             ForEach(Self.samples.indices, id: \.self) { index in
                 let sample = Self.samples[index]
                 BillRowLayout(title: sample.title, amount: sample.amount, date: date) {
-                    BillRowDetail(showsFolder: style.showsFolder, folder: sample.folder, preview: sample.preview)
+                    BillRowDetail(showsFolder: showsFolder, folder: sample.folder, preview: sample.preview)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
@@ -335,23 +358,12 @@ private struct EmptyBillRows: View {
                             .strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                     }
                 }
-                // 分组列表按分区的大圆角裁剪单元格，虚线框往里缩，圆角才不被切掉。
-                .padding(6)
                 .opacity([1, 0.6, 0.3][index])
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
             }
         }
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        Section {
-            EmptyBillMessage(folderName: folderName)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 20)
-                .listRowBackground(Color.clear)
-        }
     }
 }
 
