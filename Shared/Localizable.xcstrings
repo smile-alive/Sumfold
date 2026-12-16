@@ -708,10 +708,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "日期" } }
       }
     },
-    "Display Currency" : {
+    "Conversion Currency" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示币种" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示幣別" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "换算币种" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "換算幣別" } }
       }
     },
     "Dynamic" : {

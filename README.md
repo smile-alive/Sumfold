@@ -85,7 +85,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - You can sort bills by date edited, date created, title or amount, group them by date, and search all bills.
 - You can create, rename, move and delete bills and folders, and import or export `.sumfold` files.
 - The menu bar icon opens the main window. Its right-click menu can start a new bill.
-- Settings cover decimal places, display currency, theme and editor font size.
+- Settings cover decimal places, conversion currency, theme and editor font size.
 
 ### iPhone
 
