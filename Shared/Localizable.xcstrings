@@ -954,10 +954,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "所有幣別" } }
       }
     },
-    "Currencies shown on the keyboard toolbar, in order." : {
+    "Edit Toolbar Currencies" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按此顺序显示在键盘工具栏中。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "依此順序顯示在鍵盤工具列中。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑工具栏币种" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯工具列幣別" } }
       }
     },
     "Swipe left to remove. Touch and hold to reorder." : {

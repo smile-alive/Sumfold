@@ -12,6 +12,7 @@ struct BillBar: View {
     @Namespace private var glass
     /// 币种在栏内换层，不用系统菜单：菜单从键盘栏弹出时，iPhone 镜像里位置会错。
     @State private var showsCurrencies = false
+    @State private var isEditingCurrencies = false
     let document: BillDocument
     let editor: EditorController
 
@@ -24,8 +25,7 @@ struct BillBar: View {
                         .barGroup("leading", in: glass)
                     symbolStrip
                         .barGroup("strip", in: glass)
-                    key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
-                        .accessibilityHint("Inserts sum to total the lines above.")
+                    trailingKey
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
                 } else {
@@ -42,6 +42,17 @@ struct BillBar: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
+        // 挂在整条栏上：编辑态的键会随键盘收起消失，挂在键上弹窗会跟着关掉。
+        .sheet(isPresented: $isEditingCurrencies) {
+            NavigationStack {
+                KeyboardCurrencyPicker()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done", systemImage: "checkmark") { isEditingCurrencies = false }
+                        }
+                    }
+            }
+        }
     }
 
     @ViewBuilder private var totalGroup: some View {
@@ -89,11 +100,20 @@ struct BillBar: View {
         }
     }
 
-    /// 显示币种没勾选时补在最前面。
     private var currencies: [String] {
-        let codes = KeyboardCurrencies.codes(keyboardCurrencies)
-        return (codes.contains(model.currency) ? codes : [model.currency] + codes)
-            .filter { document.rates.rates[$0] != nil }
+        KeyboardCurrencies.codes(keyboardCurrencies).filter { document.rates.rates[$0] != nil }
+    }
+
+    /// 币种层用不到 sum，这个位置换成编辑币种，滚动条再长也一直看得见。
+    @ViewBuilder private var trailingKey: some View {
+        if showsCurrencies {
+            key(systemImage: "slider.horizontal.3", label: "Edit Toolbar Currencies") {
+                isEditingCurrencies = true
+            }
+        } else {
+            key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
+                .accessibilityHint("Inserts sum to total the lines above.")
+        }
     }
 
     @ViewBuilder private var currencyKeys: some View {
