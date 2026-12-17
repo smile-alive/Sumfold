@@ -30,7 +30,7 @@ public struct APIKeyStore: Sendable {
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess else { throw KeychainError(status: status) }
-        guard let data = item as? Data, let key = String(data: data, encoding: .utf8) else {
+        guard let data = item as? Data, let key = String(validating: data, as: UTF8.self) else {
             throw KeychainError(status: errSecDecode)
         }
         return key

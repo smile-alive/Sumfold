@@ -144,7 +144,7 @@ struct BillSortTests {
 
             #expect(bills.filter { $0.matches("rent") }.map(\.title) == ["Rent"])
             #expect(bills.filter { $0.matches("押一") }.map(\.title) == ["Rent"])
-            #expect(bills.filter { $0.matches("cafe") }.count == 1)
+            #expect(bills.count(where: { $0.matches("cafe") }) == 1)
             #expect(bills.filter { $0.matches("  ") }.isEmpty)
         }
     }

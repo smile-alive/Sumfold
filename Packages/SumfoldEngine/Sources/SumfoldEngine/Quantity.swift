@@ -72,7 +72,7 @@ extension Decimal {
             self = .nan
             return
         }
-        let words = (0..<8).map { UInt16(truncatingIfNeeded: low >> ($0 * 16)) }
+        let words = InlineArray<8, UInt16> { UInt16(truncatingIfNeeded: low >> ($0 * 16)) }
         self.init(
             _exponent: Int32(exponent), _length: UInt32((low.bitWidth - low.leadingZeroBitCount + 15) / 16),
             _isNegative: negative ? 1 : 0, _isCompact: 0, _reserved: 0,
@@ -143,7 +143,7 @@ extension Quantity {
 struct Arithmetic {
     let rates: ExchangeRates?
 
-    func apply(_ operation: Operator, _ lhs: Quantity, _ rhs: Quantity) throws -> Quantity {
+    func apply(_ operation: Operator, _ lhs: Quantity, _ rhs: Quantity) throws(EvaluationError) -> Quantity {
         let result =
             switch operation {
             case .add: try add(lhs, rhs, negating: false)
@@ -156,7 +156,7 @@ struct Arithmetic {
         return result
     }
 
-    func convert(_ quantity: Quantity, to code: String) throws -> Quantity {
+    func convert(_ quantity: Quantity, to code: String) throws(EvaluationError) -> Quantity {
         switch quantity.unit {
         case nil:
             return Quantity(value: quantity.value, unit: .currency(code))
@@ -170,7 +170,7 @@ struct Arithmetic {
         }
     }
 
-    private func aligned(_ lhs: Quantity, _ rhs: Quantity) throws -> (Decimal, Decimal, Unit?) {
+    private func aligned(_ lhs: Quantity, _ rhs: Quantity) throws(EvaluationError) -> (Decimal, Decimal, Unit?) {
         guard let leftUnit = lhs.unit else { return (lhs.value, rhs.value, rhs.unit) }
         guard let rightUnit = rhs.unit else { return (lhs.value, rhs.value, leftUnit) }
         guard leftUnit != rightUnit else { return (lhs.value, rhs.value, leftUnit) }
@@ -179,7 +179,7 @@ struct Arithmetic {
     }
 
     /// 右侧百分比按左值计算增减额。两个百分比则直接相加减。
-    private func add(_ lhs: Quantity, _ rhs: Quantity, negating: Bool) throws -> Quantity {
+    private func add(_ lhs: Quantity, _ rhs: Quantity, negating: Bool) throws(EvaluationError) -> Quantity {
         switch (lhs.unit, rhs.unit) {
         case (.percent, .percent):
             break
@@ -195,7 +195,7 @@ struct Arithmetic {
         return Quantity(value: negating ? left - right : left + right, unit: unit)
     }
 
-    private func multiply(_ lhs: Quantity, _ rhs: Quantity) throws -> Quantity {
+    private func multiply(_ lhs: Quantity, _ rhs: Quantity) throws(EvaluationError) -> Quantity {
         switch (lhs.unit, rhs.unit) {
         case (.percent, nil):
             return Quantity(value: lhs.value.multiplied(by: rhs.value), unit: .percent)
@@ -210,7 +210,7 @@ struct Arithmetic {
         }
     }
 
-    private func divide(_ lhs: Quantity, _ rhs: Quantity) throws -> Quantity {
+    private func divide(_ lhs: Quantity, _ rhs: Quantity) throws(EvaluationError) -> Quantity {
         guard !rhs.value.isZero else { throw EvaluationError() }
         switch (lhs.unit, rhs.unit) {
         case (let unit, .percent) where unit != .percent:
@@ -226,7 +226,7 @@ struct Arithmetic {
     }
 
     /// 先把百分比换成比例再乘方，`10%^2` 得 1%。
-    private func power(_ lhs: Quantity, _ rhs: Quantity) throws -> Quantity {
+    private func power(_ lhs: Quantity, _ rhs: Quantity) throws(EvaluationError) -> Quantity {
         guard rhs.unit == nil else { throw EvaluationError() }
         guard lhs.unit != .percent else {
             let fraction = try power(Quantity(value: lhs.value.divided(by: 100), unit: nil), rhs)

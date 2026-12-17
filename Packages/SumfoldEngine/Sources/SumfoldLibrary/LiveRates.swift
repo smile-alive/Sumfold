@@ -19,7 +19,7 @@ public struct RatesSnapshot: Sendable, Hashable {
 
     public init(response: Data, fetchedAt: Date) throws(RatesError) {
         // 缓存按 UTF-8 字符串保存原始响应。
-        guard String(data: response, encoding: .utf8) != nil,
+        guard String(validating: response, as: UTF8.self) != nil,
             let rates = try? JSONDecoder().decode(ExchangeRates.self, from: response)
         else { throw .badResponse }
         guard !rates.rates.isEmpty, rates.rates.values.allSatisfy({ $0.isFinite && $0 > 0 }) else {
@@ -41,7 +41,7 @@ public enum OpenExchangeRates {
     }()
 
     public static func latest(
-        apiKey: String, session: URLSession, now: Date = Date()
+        apiKey: String, session: URLSession, now: Date = .now
     ) async throws(RatesError)
         -> RatesSnapshot
     {
@@ -134,7 +134,7 @@ public struct RatesStatus: Sendable, Hashable {
 
     /// 调用方须确认请求仍有效后再提交，避免过期响应覆盖新缓存。
     public static func fetch(
-        apiKey: String, session: URLSession, now: Date = Date()
+        apiKey: String, session: URLSession, now: Date = .now
     ) async -> Result<RatesSnapshot, RatesError> {
         do throws(RatesError) {
             return .success(try await OpenExchangeRates.latest(apiKey: apiKey, session: session, now: now))

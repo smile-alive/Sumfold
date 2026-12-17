@@ -18,13 +18,13 @@ struct Parser {
         self.arithmetic = arithmetic
     }
 
-    mutating func parse() throws -> Quantity {
+    mutating func parse() throws(EvaluationError) -> Quantity {
         let value = try expression(0)
         guard position == tokens.count else { throw EvaluationError() }
         return value
     }
 
-    private mutating func expression(_ minimumPower: Int) throws -> Quantity {
+    private mutating func expression(_ minimumPower: Int) throws(EvaluationError) -> Quantity {
         depth += 1
         defer { depth -= 1 }
         // 顶层调用不计入嵌套深度。
@@ -55,7 +55,7 @@ struct Parser {
         return lhs
     }
 
-    private mutating func prefix() throws -> Quantity {
+    private mutating func prefix() throws(EvaluationError) -> Quantity {
         guard position < tokens.count else { throw EvaluationError() }
         switch tokens[position] {
         case .value(let value):
