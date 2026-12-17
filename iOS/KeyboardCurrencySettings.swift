@@ -19,6 +19,7 @@ struct KeyboardCurrencyPicker: View {
     @Environment(LibraryModel.self) private var model
     @AppStorage(KeyboardCurrencies.key) private var stored = KeyboardCurrencies.defaultValue
     @State private var searchText = ""
+    @Environment(\.locale) private var locale
 
     var body: some View {
         let selected = KeyboardCurrencies.codes(stored)
@@ -80,12 +81,12 @@ struct KeyboardCurrencyPicker: View {
 
     private func matches(_ code: String) -> Bool {
         let query = searchText.trimmingCharacters(in: .whitespaces)
-        return query.isEmpty || code.localizedCaseInsensitiveContains(query)
-            || name(code).localizedCaseInsensitiveContains(query)
+        // 和系统搜索一样忽略大小写和变音符号。
+        return query.isEmpty || code.localizedStandardContains(query) || name(code).localizedStandardContains(query)
     }
 
     private func name(_ code: String) -> String {
-        Locale.current.localizedString(forCurrencyCode: code) ?? code
+        locale.localizedString(forCurrencyCode: code) ?? code
     }
 
     private func remove(_ codes: [String]) {

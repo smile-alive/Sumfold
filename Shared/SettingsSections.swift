@@ -16,6 +16,7 @@ extension View {
 /// 两端设置共用的表单分组，外层的 Form 由各端提供。
 struct CalculationSections: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.locale) private var locale
 
     var body: some View {
         @Bindable var model = model
@@ -35,9 +36,9 @@ struct CalculationSections: View {
         }
         Section {
             Picker("Conversion Currency", selection: $model.currency) {
-                ForEach(common, id: \.self) { code in Self.currencyItem(code) }
+                ForEach(common, id: \.self) { code in currencyItem(code) }
                 Divider()
-                ForEach(others, id: \.self) { code in Self.currencyItem(code) }
+                ForEach(others, id: \.self) { code in currencyItem(code) }
             }
         } footer: {
             Text("Sorting by amount converts totals to this currency.")
@@ -47,8 +48,8 @@ struct CalculationSections: View {
 
     private static let commonCurrencies = ["CNY", "USD", "EUR", "GBP", "JPY", "HKD"]
 
-    private static func currencyItem(_ code: String) -> some View {
-        Text(verbatim: Locale.current.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code)
+    private func currencyItem(_ code: String) -> some View {
+        Text(verbatim: locale.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code)
             .tag(code)
     }
 }

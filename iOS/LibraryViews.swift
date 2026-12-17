@@ -74,11 +74,7 @@ struct FolderList: View {
         }
         .listStyle(.insetGrouped)
         // confirmationDialog 在 iPhone 上会画成盖住列表的气泡，这里用居中弹窗。
-        .alert(
-            "Delete \"\(folderToDelete?.name ?? "")\" and its bills?",
-            isPresented: Binding(get: { folderToDelete != nil }, set: { if !$0 { folderToDelete = nil } }),
-            presenting: folderToDelete
-        ) { folder in
+        .alert("Delete \"\(folderToDelete?.name ?? "")\" and its bills?", item: $folderToDelete) { folder in
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { model.trash(folder.url) }
         }

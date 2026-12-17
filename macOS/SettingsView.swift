@@ -61,6 +61,7 @@ private struct SettingsForm<Content: View>: View {
 private struct GeneralSettings: View {
     @Environment(LibraryModel.self) private var model
     @State private var loginItem = LoginItem()
+    @Environment(\.appearsActive) private var appearsActive
     @State private var isChoosingRoot = false
     @State private var chooseError: String?
     @AppStorage(AppDelegate.showsStatusItemKey) private var showsStatusItem = AppDelegate.showsStatusItemDefault
@@ -70,9 +71,7 @@ private struct GeneralSettings: View {
     var body: some View {
         SettingsForm {
             Section {
-                Toggle(
-                    "Open at Login",
-                    isOn: Binding(get: { loginItem.isEnabled }, set: { loginItem.setEnabled($0) }))
+                Toggle("Open at Login", isOn: $loginItem.isOn)
                 Toggle("Show in Menu Bar", isOn: $showsStatusItem)
             } footer: {
                 if let error = loginItem.errorMessage {
@@ -128,10 +127,9 @@ private struct GeneralSettings: View {
             case .failure(let error): chooseError = error.localizedDescription
             }
         }
-        // 用户可能在系统设置里更改了登录项。
-        .onAppear { loginItem.refresh() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            loginItem.refresh()
+        // 用户可能在系统设置里更改了登录项，切回设置窗口时重新读取。
+        .onChange(of: appearsActive, initial: true) { _, isActive in
+            if isActive { loginItem.refresh() }
         }
     }
 }

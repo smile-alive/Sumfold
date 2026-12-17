@@ -6,6 +6,7 @@ import SwiftUI
 /// 中文键盘要切到符号层才能打出这些符号，所以放进栏里。
 struct BillBar: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.locale) private var locale
     @AppStorage(KeyboardCurrencies.key) private var keyboardCurrencies = KeyboardCurrencies.defaultValue
     /// 两种状态同高，键盘起落时底栏只移动，高度不变。
     @ScaledMetric(relativeTo: .title3) private var height: CGFloat = 48
@@ -124,7 +125,7 @@ struct BillBar: View {
                 editor.insert(mark.text, spaced: mark.text == code)
                 showsCurrencies = false
             }
-            .accessibilityLabel(Text(verbatim: Locale.current.localizedString(forCurrencyCode: code) ?? code))
+            .accessibilityLabel(Text(verbatim: locale.localizedString(forCurrencyCode: code) ?? code))
         }
     }
 
