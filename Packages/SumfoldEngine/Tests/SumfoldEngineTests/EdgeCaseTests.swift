@@ -26,9 +26,9 @@ struct EdgeCaseTests {
         var mismatches: [String] = []
         for name in names {
             for context in contexts {
-                let reference = context.replacingOccurrences(of: "N", with: name)
+                let reference = context.replacing("N", with: name)
                 let lines = Calculator.evaluate("\(name) = 7\n\(reference)").lines
-                let literal = Calculator.evaluate(context.replacingOccurrences(of: "N", with: "7")).lines[0]
+                let literal = Calculator.evaluate(context.replacing("N", with: "7")).lines[0]
                 if lines[0].result != "7" || lines[1].result != literal.result || lines[1].issue != literal.issue {
                     mismatches.append(reference)
                 }

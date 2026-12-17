@@ -134,7 +134,7 @@ extension Library {
     /// 按 UTF-8 读取并统一换行和空格。无效编码会抛错。
     public static func read(_ url: URL) throws -> String {
         let data = try Data(contentsOf: url)
-        guard let text = String(data: data, encoding: .utf8) else {
+        guard let text = String(validating: data, as: UTF8.self) else {
             throw CocoaError(.fileReadInapplicableStringEncoding, userInfo: [NSURLErrorKey: url])
         }
         return BillText.editorText(text)
