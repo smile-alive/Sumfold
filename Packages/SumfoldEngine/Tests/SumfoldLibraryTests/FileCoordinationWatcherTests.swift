@@ -60,6 +60,41 @@ struct FileCoordinationWatcherTests {
         }
     }
 
+    /// 只有经过协调的访问才会让监听者让出文件；Mac 上不经协调的改动也会通知监听者，靠通知分辨不出来。
+    @Test(.timeLimit(.minutes(1)))
+    func coordinatesReadSaveMoveAndTrash() async throws {
+        try await withTemporaryDirectory { root in
+            let bill = try Library.createBill(in: root, base: "a")
+            let other = try Library.createBill(in: root, base: "b")
+            let folder = try Library.createFolder(in: root, base: "Folder")
+            let billAccess = AccessRecorder(url: bill)
+            let otherAccess = AccessRecorder(url: other)
+            NSFileCoordinator.addFilePresenter(billAccess)
+            NSFileCoordinator.addFilePresenter(otherAccess)
+            defer {
+                NSFileCoordinator.removeFilePresenter(billAccess)
+                NSFileCoordinator.removeFilePresenter(otherAccess)
+            }
+
+            _ = try Library.read(bill)
+            #expect(billAccess.take() == [.read])
+
+            try Library.save("1", to: bill)
+            #expect(billAccess.take() == [.read, .write])
+
+            // 内容没变时只比较，不进入写入协调，其他监听者不用让出文件。
+            try Library.save("1", to: bill)
+            #expect(billAccess.take() == [.read])
+
+            _ = try Library.move(bill, into: folder)
+            #expect(billAccess.take().contains(.write))
+
+            let trashed = try Library.trash(other)
+            defer { try? FileManager.default.removeItem(at: trashed) }
+            #expect(otherAccess.take().contains(.delete))
+        }
+    }
+
     private func coordinatedWrite(to url: URL) throws {
         var coordinationError: NSError?
         var writeError: (any Error)?
