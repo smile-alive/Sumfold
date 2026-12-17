@@ -151,9 +151,10 @@ struct BillListContent: View {
     @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
 
     var body: some View {
-        let sections = model.billSections
+        let listing = model.billListing
+        let sections = listing.sections
         let bills = sections.flatMap(\.bills)
-        let titles = Bill.listTitles(bills)
+        let titles = listing.titles
         let style = RowStyle(
             sort: model.listSettings.sort, showsFolder: model.isSearching || model.selectedFolder == nil)
         let delete = { (bill: Bill) in

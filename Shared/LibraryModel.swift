@@ -61,6 +61,23 @@ struct BillSection: Identifiable {
     var id: String { group.map { "\($0)" } ?? "all" }
 }
 
+struct BillListing {
+    var sections: [BillSection]
+    /// 每张账单在列表里显示的文字，重名时换成文件名。
+    var titles: [URL: String]
+
+    /// 树没变时数组共享同一块存储，比较很快。日期分组跨天会变，所以带上日期。
+    struct Key: Equatable {
+        var tree: Folder?
+        var searchText: String
+        var selection: SidebarItem?
+        var settings: ListSettings
+        var currency: String
+        var rates: ExchangeRates
+        var day: Date
+    }
+}
+
 @Observable
 final class LibraryModel {
     private static let precisionKey = "Precision"
@@ -82,6 +99,7 @@ final class LibraryModel {
         }
     }
     private(set) var scanError: String?
+    @ObservationIgnored private var cachedListing: (key: BillListing.Key, listing: BillListing)?
 
     var sidebarSelection: SidebarItem? = .allBills {
         didSet { galleryDocument = nil }
@@ -385,16 +403,30 @@ final class LibraryModel {
         return Self.bills(under: tree)
     }
 
-    var billSections: [BillSection] {
+    /// 列表每次刷新、每点选一行都会读它。过滤、排序和算标题要遍历整个库，输入没变时用上次的结果。
+    /// 读取时仍会碰到每个输入，Observation 照常记下依赖。
+    var billListing: BillListing {
         let settings = listSettings
-        let sort = settings.sort
+        let key = BillListing.Key(
+            tree: tree, searchText: searchText, selection: sidebarSelection, settings: settings, currency: currency,
+            rates: rates, day: Calendar.current.startOfDay(for: .now))
+        if let cachedListing, cachedListing.key == key { return cachedListing.listing }
         let bills = listedBills
-        let sorted = sort.sorted(
-            bills, reversed: settings.reversed, currency: currency, rates: rates, titles: Bill.listTitles(bills))
-        guard !sorted.isEmpty else { return [] }
-        guard settings.effectiveGroupsByDate else { return [BillSection(bills: sorted)] }
-        return DateGroup.grouping(sorted, by: sort, now: .now, calendar: .current)
-            .map { BillSection(group: $0.group, bills: $0.bills) }
+        let titles = Bill.listTitles(bills)
+        let sorted = settings.sort.sorted(
+            bills, reversed: settings.reversed, currency: currency, rates: rates, titles: titles)
+        let sections: [BillSection] =
+            if sorted.isEmpty {
+                []
+            } else if settings.effectiveGroupsByDate {
+                DateGroup.grouping(sorted, by: settings.sort, now: .now, calendar: .current)
+                    .map { BillSection(group: $0.group, bills: $0.bills) }
+            } else {
+                [BillSection(bills: sorted)]
+            }
+        let listing = BillListing(sections: sections, titles: titles)
+        cachedListing = (key, listing)
+        return listing
     }
 
     /// 搜索结果沿用全部账单的列表设置。
@@ -470,7 +502,10 @@ final class LibraryModel {
     /// 切换位置或搜索后，选中项可能不可见。文件命令只能操作当前列表里的账单。
     var shownSelectedBill: URL? {
         guard let selectedBill else { return nil }
-        if isSearching { return listedBills.contains { $0.url.path == selectedBill.path } ? selectedBill : nil }
+        if isSearching {
+            let isListed = billListing.sections.contains { $0.bills.contains { $0.url.path == selectedBill.path } }
+            return isListed ? selectedBill : nil
+        }
         return Library.listShowsBills(in: selectedBill.deletingLastPathComponent(), whenSelected: selectedFolder)
             ? selectedBill : nil
     }
