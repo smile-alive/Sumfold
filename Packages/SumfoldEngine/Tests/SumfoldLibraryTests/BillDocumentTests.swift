@@ -14,13 +14,13 @@ struct BillDocumentTests {
             let empty = root.appending(path: "Untitled.sumfold")
             try write("", to: empty)
 
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
             #expect(document.text == "# 房租\n¥4800\n")
             #expect(document.evaluation.total.fileTotal?.value == 4800)
             #expect(document.displayTitle == "房租")
             #expect(!document.hasUnsavedEdits)
-            #expect(try BillDocument(url: empty, precision: 2, rates: .builtIn).displayTitle == "Untitled")
+            #expect(try await BillDocument.open(empty, precision: 2, rates: .builtIn).displayTitle == "Untitled")
         }
     }
 
@@ -29,9 +29,11 @@ struct BillDocumentTests {
             let broken = root.appending(path: "Broken.sumfold")
             try Data([0x24, 0x31, 0xFF, 0xFE]).write(to: broken)
 
-            #expect(throws: (any Error).self) { try BillDocument(url: broken, precision: 2, rates: .builtIn) }
-            #expect(throws: (any Error).self) {
-                try BillDocument(url: root.appending(path: "missing.sumfold"), precision: 2, rates: .builtIn)
+            await #expect(throws: (any Error).self) {
+                try await BillDocument.open(broken, precision: 2, rates: .builtIn)
+            }
+            await #expect(throws: (any Error).self) {
+                try await BillDocument.open(root.appending(path: "missing.sumfold"), precision: 2, rates: .builtIn)
             }
         }
     }
@@ -40,7 +42,7 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n10 / 3", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
             document.precision = 4
 
@@ -55,14 +57,14 @@ struct BillDocumentTests {
             try write("a\n$1", to: url)
             let past = Date(timeIntervalSince1970: 1_000_000_000)
             try fileManager.setAttributes([.modificationDate: past], ofItemAtPath: url.path)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
-            try document.save()
+            try await document.save()
             #expect(try fileManager.attributesOfItem(atPath: url.path)[.modificationDate] as? Date == past)
 
             document.edit("a\n$2") { _ in }
             #expect(document.hasUnsavedEdits)
-            try document.save()
+            try await document.save()
 
             #expect(try String(contentsOf: url, encoding: .utf8) == "a\n$2")
             #expect(!document.hasUnsavedEdits)
@@ -73,7 +75,7 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
             document.edit("a\n2") { _ in }
             #expect(try String(contentsOf: url, encoding: .utf8) == "a\n1")
@@ -87,11 +89,11 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             try fileManager.removeItem(at: url)
 
             document.edit("a\n2") { _ in }
-            try document.save()
+            try await document.save()
 
             #expect(!fileManager.fileExists(atPath: url.path))
             #expect(document.text == "a\n2")
@@ -103,13 +105,13 @@ struct BillDocumentTests {
             let folder = root.appending(path: "Locked")
             let url = folder.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             defer { try? fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path) }
 
             document.edit("a\n2") { _ in }
             try fileManager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
 
-            #expect(throws: (any Error).self) { try document.save() }
+            await #expect(throws: (any Error).self) { try await document.save() }
             #expect(document.hasUnsavedEdits)
         }
     }
@@ -119,7 +121,7 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("# caf\u{E9}", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
             document.edit("# cafe\u{301}") { _ in }
 
@@ -132,13 +134,13 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
-            try document.reloadFromDisk()
+            try await document.reloadFromDisk()
             #expect(document.reloadCount == 0)
 
             try write("# a\n$5", to: url)
-            try document.reloadFromDisk()
+            try await document.reloadFromDisk()
 
             #expect(document.text == "# a\n$5")
             #expect(document.evaluation.total.fileTotal?.value == 5)
@@ -151,11 +153,11 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             document.edit("a\n2") { _ in }
 
             try write("a\n3", to: url)
-            try document.reloadFromDisk()
+            try await document.reloadFromDisk()
 
             #expect(document.text == "a\n2")
             #expect(document.reloadCount == 0)
@@ -167,13 +169,13 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             let folder = try Library.createFolder(in: root, base: "Trip")
             let moved = try Library.move(url, into: folder)
 
             document.url = moved
             document.edit("a\n2") { _ in }
-            try document.save()
+            try await document.save()
 
             #expect(try String(contentsOf: moved, encoding: .utf8) == "a\n2")
             #expect(!fileManager.fileExists(atPath: url.path))
@@ -185,12 +187,12 @@ struct BillDocumentTests {
     @Test func saveRenamesTheFileAfterTheTitleAndReportsIt() async throws {
         try await withTemporaryDirectory { root in
             let url = try Library.createBill(in: root, base: "Untitled")
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             var renames: [[String]] = []
             document.onRename = { renames.append([$0.lastPathComponent, $1.lastPathComponent]) }
 
             document.edit("# 房租\n¥4800") { _ in }
-            try document.save()
+            try await document.save()
 
             let renamed = root.appending(path: "房租.sumfold")
             #expect(document.url == renamed)
@@ -199,7 +201,7 @@ struct BillDocumentTests {
             #expect(!fileManager.fileExists(atPath: url.path))
 
             document.edit("\n¥4800") { _ in }
-            try document.save()
+            try await document.save()
 
             #expect(document.url == renamed)
             #expect(renames.count == 1)
@@ -209,7 +211,7 @@ struct BillDocumentTests {
     @Test func autosaveAlsoRenames() async throws {
         try await withTemporaryDirectory { root in
             let url = try Library.createBill(in: root, base: "Untitled")
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
             document.edit("水电\n¥236") { _ in }
 
@@ -225,13 +227,13 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let old = root.appending(path: "Library").appending(path: "年度.sumfold")
             try write("年度\n¥1", to: old)
-            let document = try BillDocument(url: old, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(old, precision: 2, rates: .builtIn)
             let other = root.appending(path: "Library").appending(path: "other.sumfold")
             #expect(document.currentURL(of: old) == old)
             #expect(document.currentURL(of: other) == nil)
 
             document.edit("年度汇总\n¥1") { _ in }
-            try document.save()
+            try await document.save()
 
             let renamed = root.appending(path: "Library").appending(path: "年度汇总.sumfold")
             #expect(document.currentURL(of: old) == renamed)
@@ -252,14 +254,69 @@ struct BillDocumentTests {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "old name.sumfold")
             try write("房租\n¥1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
 
-            try document.save()
+            try await document.save()
             try write("水电\n¥2", to: url)
-            try document.reloadFromDisk()
+            try await document.reloadFromDisk()
 
             #expect(document.url == url)
             #expect(try fileManager.contentsOfDirectory(atPath: root.path) == ["old name.sumfold"])
+        }
+    }
+
+    // MARK: 写盘期间
+
+    @Test(.timeLimit(.minutes(1)))
+    func editsDuringASaveAreSavedNext() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            let gate = WriteGate(url: url)
+            NSFileCoordinator.addFilePresenter(gate)
+            defer { NSFileCoordinator.removeFilePresenter(gate) }
+
+            document.edit("a\n2") { _ in }
+            let saving = Task { try await document.save() }
+            await gate.waitUntilBlocked()
+            document.edit("a\n3") { _ in }
+            gate.release()
+            try await saving.value
+
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n2")
+            #expect(document.text == "a\n3")
+            #expect(document.hasUnsavedEdits)
+
+            try await document.save()
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n3")
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    /// 第一次保存卡在写盘时又保存一次，磁盘最终是最新内容。
+    @Test(.timeLimit(.minutes(1)))
+    func aSecondSaveWaitsForTheFirst() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            let gate = WriteGate(url: url)
+            NSFileCoordinator.addFilePresenter(gate)
+            defer { NSFileCoordinator.removeFilePresenter(gate) }
+
+            document.edit("a\n2") { _ in }
+            let first = Task { try await document.save() }
+            await gate.waitUntilBlocked()
+            document.edit("a\n3") { _ in }
+            let second = Task { try await document.save() }
+            try await Task.sleep(for: .milliseconds(300))
+            gate.release()
+            try await first.value
+            try await second.value
+
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n3")
+            #expect(!document.hasUnsavedEdits)
         }
     }
 
@@ -270,7 +327,7 @@ struct BillDocumentTests {
             let folder = root.appending(path: "Locked")
             let url = folder.appending(path: "a.sumfold")
             try write("a\n1", to: url)
-            let document = try BillDocument(url: url, precision: 2, rates: .builtIn)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
             var errors = 0
             func lock(_ locked: Bool) throws {
                 try FileManager.default.setAttributes(

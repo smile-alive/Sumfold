@@ -95,7 +95,7 @@ struct MoveToMenu: View {
 
 /// 分享时才保存并取路径，确保分享的是最新内容。保存失败时分享失败，不发出旧文件。
 struct BillShare: Transferable {
-    let resolve: @MainActor @Sendable () throws -> URL
+    let resolve: @MainActor @Sendable () async throws -> URL
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .sumfoldBill) { share in
@@ -107,7 +107,7 @@ struct BillShare: Transferable {
 extension LibraryModel {
     func share(of bill: URL) -> BillShare {
         BillShare { [self] in
-            guard saveDocument() else { throw CocoaError(.fileWriteUnknown) }
+            guard await saveDocument() else { throw CocoaError(.fileWriteUnknown) }
             // 保存可能按标题改名，要在保存之后取路径。
             return document?.currentURL(of: bill) ?? bill
         }
