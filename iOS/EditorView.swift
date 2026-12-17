@@ -539,12 +539,15 @@ final class EditorTextView: UITextView {
         set {}
     }
 
+    // 重写不会继承 UIKit 上的 @discardableResult，调用处多数不关心结果。
+    @discardableResult
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
         if became { UIAccessibility.post(notification: .layoutChanged, argument: self) }
         return became
     }
 
+    @discardableResult
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
