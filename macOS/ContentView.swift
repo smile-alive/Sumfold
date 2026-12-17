@@ -482,21 +482,26 @@ struct BillGallery: View {
     private func card(_ bill: Bill) -> some View {
         let isSelected = model.selectedBill?.path == bill.url.path
         return VStack(spacing: 4) {
-            Text(bill.text.split(separator: "\n", omittingEmptySubsequences: false).prefix(14).joined(separator: "\n"))
-                .font(.system(size: 9, design: .monospaced))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .padding(12)
-                .aspectRatio(4 / 3, contentMode: .fit)
-                .clipped()
-                .background(.background, in: .rect(cornerRadius: 10))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(
-                            isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isSelected ? 3 : 1
-                        )
-                }
-                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
-                .padding(.bottom, 4)
+            Text(
+                bill.text.split(separator: "\n", maxSplits: 14, omittingEmptySubsequences: false).prefix(14)
+                    .joined(separator: "\n")
+            )
+            .font(.system(size: 9, design: .monospaced))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(12)
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .clipped()
+            .background(.background, in: .rect(cornerRadius: 10))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(
+                        isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator), lineWidth: isSelected ? 3 : 1
+                    )
+            }
+            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+            .padding(.bottom, 4)
+            // 缩略图只是排版预览，VoiceOver 读标题和日期就够了，不逐行读账单原文。
+            .accessibilityHidden(true)
             Text(titles[bill.url, default: bill.displayTitle])
                 .font(.title3)
                 .lineLimit(1)
