@@ -77,8 +77,10 @@ enum LibraryRootError: LocalizedError {
 
 extension LibraryModel {
     func useAppFolder() {
-        guard saveDocument() else { return }
-        rootStore.useAppFolder()
-        reportWatchWarning(open(.documentsDirectory))
+        Task {
+            guard await saveDocument() else { return }
+            rootStore.useAppFolder()
+            reportWatchWarning(open(.documentsDirectory))
+        }
     }
 }

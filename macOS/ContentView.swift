@@ -54,12 +54,14 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 480)
-        .onDisappear { model.saveDocument() }
+        .onDisappear { Task { await model.saveDocument() } }
         .fileImporter(isPresented: $model.isChoosingRoot, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url):
-                if let message = model.chooseRoot(url) {
-                    model.failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                Task {
+                    if let message = await model.chooseRoot(url) {
+                        model.failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                    }
                 }
             case .failure(let error):
                 model.failure = Failure(

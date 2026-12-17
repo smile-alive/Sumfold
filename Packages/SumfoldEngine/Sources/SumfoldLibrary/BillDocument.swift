@@ -3,6 +3,7 @@ import Observation
 import SumfoldEngine
 
 /// 读取时会统一换行和空格。只有用户编辑后才写盘，保留未编辑文件的原始字节。
+/// 读写都在主 actor 之外进行：文件在 iCloud 上时，协调可能要等下载或等别的进程写完。
 @MainActor
 @Observable
 public final class BillDocument {
@@ -25,16 +26,22 @@ public final class BillDocument {
     @ObservationIgnored public var onRename: ((_ old: URL, _ new: URL) -> Void)?
 
     private var savedText: String
-    private var saveTask: Task<Void, Never>?
+    private var autosaveTask: Task<Void, Never>?
+    /// 保存、改名和重载按顺序执行。文件协调只给同一文件的单次读写排队，一次保存却分比较、写入、改名三步，
+    /// 回到主 actor 后还要更新 `savedText` 和路径；重载插在这几步之间会拿旧文本覆盖编辑器。
+    private var lastOperation: Task<Void, Never>?
     private var isFailingToSave = false
     /// 只保留上一次路径。若菜单打开期间需要支持多次改名，须记录更早的路径。
     private var renamedFrom: URL?
 
-    public init(url: URL, precision: Int, rates: ExchangeRates) throws {
+    public static func open(_ url: URL, precision: Int, rates: ExchangeRates) async throws -> BillDocument {
+        BillDocument(url: url, text: try await read(url), precision: precision, rates: rates)
+    }
+
+    private init(url: URL, text: String, precision: Int, rates: ExchangeRates) {
         self.url = url
         self.precision = precision
         self.rates = rates
-        let text = try Library.read(url)
         self.text = text
         savedText = text
         evaluation = Calculator.evaluate(text, precision: precision, rates: rates)
@@ -58,12 +65,12 @@ public final class BillDocument {
         guard !text.utf16.elementsEqual(self.text.utf16) else { return }
         self.text = text
         evaluation = evaluate(text)
-        saveTask?.cancel()
-        saveTask = Task { [weak self] in
+        autosaveTask?.cancel()
+        autosaveTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled, let self else { return }
             do {
-                try save()
+                try await enqueue { try await self.write() }
             } catch {
                 if !isFailingToSave { onError(error) }
                 isFailingToSave = true
@@ -71,36 +78,12 @@ public final class BillDocument {
         }
     }
 
+    /// 返回时，此前排队的保存、改名和重载都已完成。
     /// 文件已删除或移走时不重建，最后一次保存后的修改可能丢失。
     /// 无法确认文件是否存在或写入失败时抛错，调用方须保留未保存的文本。
-    public func save() throws {
-        saveTask?.cancel()
-        guard hasUnsavedEdits, try Self.exists(url) else { return }
-        try Library.save(text, to: url)
-        savedText = text
-        isFailingToSave = false
-        renameToTitle()
-    }
-
-    /// `fileExists` 无法区分文件缺失和权限不足。
-    private static func exists(_ url: URL) throws -> Bool {
-        do {
-            _ = try FileManager.default.attributesOfItem(atPath: url.path)
-            return true
-        } catch CocoaError.fileReadNoSuchFile {
-            return false
-        }
-    }
-
-    /// 内容已保存，改名失败只影响文件名，无需打断输入。
-    private func renameToTitle() {
-        let old = url
-        guard let renamed = try? Library.renameToTitle(old, title: BillText.title(of: text)), renamed != old else {
-            return
-        }
-        url = renamed
-        renamedFrom = old
-        onRename?(old, renamed)
+    public func save() async throws {
+        autosaveTask?.cancel()
+        try await enqueue { [self] in try await write() }
     }
 
     /// 接受当前路径或最近一次改名前的路径。旧路径已有其他文件时返回 nil。
@@ -111,16 +94,70 @@ public final class BillDocument {
     }
 
     /// 磁盘和编辑器都有修改时，优先保存编辑器中的文本。
-    public func reloadFromDisk() throws {
-        // 读取失败时保留当前文本，等重新扫描后再处理选中项。
-        guard let disk = try? Library.read(url), !disk.utf16.elementsEqual(savedText.utf16) else { return }
-        if hasUnsavedEdits {
-            try save()
-        } else {
-            text = disk
-            savedText = disk
-            evaluation = evaluate(disk)
-            reloadCount += 1
+    public func reloadFromDisk() async throws {
+        try await enqueue { [self] in
+            let url = self.url
+            // 读取失败时保留当前文本，等重新扫描后再处理选中项。读盘期间文档被移走时，等下次扫描再读。
+            guard let disk = try? await Self.read(url), url == self.url, !disk.utf16.elementsEqual(savedText.utf16)
+            else { return }
+            // 读盘期间用户可能又输入了，所以在读完之后判断。
+            if hasUnsavedEdits {
+                try await write()
+            } else {
+                text = disk
+                savedText = disk
+                evaluation = evaluate(disk)
+                reloadCount += 1
+            }
+        }
+    }
+
+    /// 排在前一个操作之后执行。调用方被取消时操作照常完成，不会丢下写了一半的文件。
+    private func enqueue(_ operation: @escaping @MainActor () async throws -> Void) async throws {
+        let previous = lastOperation
+        let task = Task {
+            await previous?.value
+            try await operation()
+        }
+        lastOperation = Task { _ = await task.result }
+        try await task.value
+    }
+
+    /// 只能在 `enqueue` 的操作里调用。写出的是开始时的快照，写盘期间的输入留给下一次保存。
+    private func write() async throws {
+        guard hasUnsavedEdits else { return }
+        let snapshot = text
+        let old = url
+        guard let saved = try await Self.write(snapshot, to: old, title: BillText.title(of: snapshot)) else { return }
+        savedText = snapshot
+        isFailingToSave = false
+        // 写盘期间资料库可能已把文档移到别处，这次改名以新位置为准，等下次扫描纠正。
+        guard saved != old, url == old else { return }
+        url = saved
+        renamedFrom = old
+        onRename?(old, saved)
+    }
+
+    @concurrent
+    private nonisolated static func read(_ url: URL) async throws -> String {
+        try Library.read(url)
+    }
+
+    /// 文件已删除或移走时返回 nil。内容已保存后改名失败只影响文件名，返回原路径。
+    @concurrent
+    private nonisolated static func write(_ text: String, to url: URL, title: String) async throws -> URL? {
+        guard try exists(url) else { return nil }
+        try Library.save(text, to: url)
+        return (try? Library.renameToTitle(url, title: title)) ?? url
+    }
+
+    /// `fileExists` 无法区分文件缺失和权限不足。
+    private nonisolated static func exists(_ url: URL) throws -> Bool {
+        do {
+            _ = try FileManager.default.attributesOfItem(atPath: url.path)
+            return true
+        } catch CocoaError.fileReadNoSuchFile {
+            return false
         }
     }
 }

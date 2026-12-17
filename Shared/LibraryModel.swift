@@ -114,7 +114,11 @@ final class LibraryModel {
         didSet { openSelectedBill() }
     }
     private(set) var document: BillDocument?
+    /// 切换账单要先保存旧文档再读新文档，两步都在主 actor 之外。按顺序排队，每次处理当时的选中项。
+    @ObservationIgnored private var documentSwitch: Task<Void, Never>?
     private(set) var newBillDocument: ObjectIdentifier?
+    /// 编辑器创建时就决定是否获取焦点，所以新建的账单一打开就要标记，不能等切换完成。
+    @ObservationIgnored private var newBillToOpen: URL?
     var isChoosingRoot = false
     var folderNaming: FolderNaming?
     var folderName = ""
@@ -185,10 +189,10 @@ final class LibraryModel {
     }
 
     /// 主窗口可能已关闭，由发起操作的窗口显示错误。
-    func chooseRoot(_ url: URL) -> String? {
+    func chooseRoot(_ url: URL) async -> String? {
         // saveDocument 会让主窗口再次弹出同一错误。
         do {
-            try document?.save()
+            try await document?.save()
             try rootStore.select(url)
         } catch {
             return Self.message(for: error)
@@ -289,7 +293,7 @@ final class LibraryModel {
         }
         // 重新加载可能触发保存和改名。先处理扫描结果，避免旧快照清掉新路径的选中状态。
         do {
-            try document?.reloadFromDisk()
+            try await document?.reloadFromDisk()
         } catch {
             fail(String(localized: "Couldn't Reload the Bill"), error)
         }
@@ -317,38 +321,81 @@ final class LibraryModel {
     // MARK: The open bill
 
     // 复用同一路径的文档，保留光标和撤销历史。
+    /// 选中项仍是当前文档（含移动或改名后的路径）时同步更新，资料库移动文件时不会关掉文档、清空撤销历史。
     private func openSelectedBill() {
-        if let document, let selectedBill, let current = document.currentURL(of: selectedBill) {
-            if current.path == selectedBill.path {
-                document.url = selectedBill
-            } else {
-                // 改名后到下次扫描前，列表仍指向旧路径。
-                self.selectedBill = current
-            }
-            return
+        guard !selectionMatchesDocument() else { return }
+        let previous = documentSwitch
+        documentSwitch = Task {
+            await previous?.value
+            await switchDocument()
         }
-        if let document {
+    }
+
+    /// 等排队中的账单切换完成。
+    func documentSwitchSettled() async {
+        await documentSwitch?.value
+    }
+
+    private func selectionMatchesDocument() -> Bool {
+        guard let document, let selectedBill, let current = document.currentURL(of: selectedBill) else { return false }
+        if current.path == selectedBill.path {
+            document.url = selectedBill
+        } else {
+            // 改名后到下次扫描前，列表仍指向旧路径。
+            self.selectedBill = current
+        }
+        return true
+    }
+
+    /// 先读新文档、再存旧文档，最后同步替换：中途没有 `document == nil` 的一刻，分栏和编辑区不会因切换重建。
+    private func switchDocument() async {
+        guard !selectionMatchesDocument() else { return }
+        let previous = document
+        let target = selectedBill
+        var opened: Result<BillDocument, any Error>?
+        if let target {
             do {
-                try document.save()
+                opened = .success(try await BillDocument.open(target, precision: precision, rates: rates))
             } catch {
+                opened = .failure(error)
+            }
+            // 读盘期间选中项变了：后面排着的切换会处理新选中项。
+            guard selectedBill == target, document === previous else { return }
+        }
+        if let previous {
+            do {
+                // 保存期间又有输入时再存一次，关掉文档前不能丢字。
+                var saved: String
+                repeat {
+                    saved = previous.text
+                    try await previous.save()
+                } while previous.text != saved
+            } catch {
+                guard document === previous else { return }
                 // 保存失败时保留原账单，直到用户明确放弃修改。
                 unsavedSwitch = UnsavedSwitch(target: selectedBill, message: Self.message(for: error))
-                selectedBill = document.url
+                selectedBill = previous.url
                 return
             }
+            // 保存期间选中项可能变了或回到了这份文档，或者文档已被放弃。
+            guard selectedBill == target, document === previous, !selectionMatchesDocument() else { return }
         }
-        document = nil
         // 新文档可能复用旧文档的内存地址，导致误判焦点。
         newBillDocument = nil
         galleryDocument = nil
-        guard let selectedBill else { return }
-        do {
-            let document = try BillDocument(
-                url: selectedBill, precision: precision, rates: rates)
-            document.onRename = { [weak self] old, new in self?.billDidRename(from: old, to: new) }
-            self.document = document
-        } catch {
+        switch opened {
+        case .success(let opened):
+            // 读盘期间精度或汇率可能变了，那时还没有文档可以通知。
+            if opened.precision != precision { opened.precision = precision }
+            if opened.rates != rates { opened.rates = rates }
+            opened.onRename = { [weak self] old, new in self?.billDidRename(from: old, to: new) }
+            if target == newBillToOpen { newBillDocument = ObjectIdentifier(opened) }
+            document = opened
+        case .failure(let error):
+            document = nil
             fail(String(localized: "Couldn't Open the Bill"), error)
+        case nil:
+            document = nil
         }
     }
 
@@ -366,9 +413,9 @@ final class LibraryModel {
 
     /// 保存失败时返回 false，调用方须保留文档。
     @discardableResult
-    func saveDocument() -> Bool {
+    func saveDocument() async -> Bool {
         do {
-            try document?.save()
+            try await document?.save()
             return true
         } catch {
             reportSaveError(error)
@@ -480,9 +527,12 @@ final class LibraryModel {
 
     func newBill(in folder: URL? = nil) {
         guard let folder = folder ?? shownSelectedBill?.deletingLastPathComponent() ?? targetFolder else { return }
-        perform(String(localized: "Couldn't Create the Bill")) {
-            selectedBill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
-            newBillDocument = document.map(ObjectIdentifier.init)
+        perform(String(localized: "Couldn't Create the Bill")) { [self] in
+            let bill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
+            newBillToOpen = bill
+            selectedBill = bill
+            await documentSwitchSettled()
+            newBillToOpen = nil
             // 空白账单匹配不到搜索词。
             searchText = ""
             if !Library.listShowsBills(in: folder, whenSelected: selectedFolder) {
@@ -494,9 +544,12 @@ final class LibraryModel {
 
     func openInGallery(_ bill: URL) {
         selectedBill = bill
-        // 如果保存失败，模型仍指向原账单。
-        guard let document, document.url.path == bill.path else { return }
-        galleryDocument = ObjectIdentifier(document)
+        Task {
+            await documentSwitchSettled()
+            // 如果保存失败，模型仍指向原账单。等待期间用户可能又选了别的账单。
+            guard let document, document.url.path == bill.path, selectedBill?.path == bill.path else { return }
+            galleryDocument = ObjectIdentifier(document)
+        }
     }
 
     /// 切换位置或搜索后，选中项可能不可见。文件命令只能操作当前列表里的账单。
@@ -528,19 +581,22 @@ final class LibraryModel {
         folderNaming = nil
         switch naming {
         case .create(let parent):
-            perform(String(localized: "Couldn't Create the Folder")) {
+            // 保存期间可能又开了命名框，名称要在这里取。
+            perform(String(localized: "Couldn't Create the Folder")) { [folderName] in
                 _ = try Library.createFolder(in: parent, base: folderName)
             }
         case .rename(let url):
             guard !isRoot(url) else { return assertionFailure("renaming the library root") }
-            perform(String(localized: "Couldn't Rename the Folder")) {
+            perform(String(localized: "Couldn't Rename the Folder")) { [self, folderName] in
                 relocate(url, to: try Library.rename(url, to: folderName))
             }
         }
     }
 
     func move(_ url: URL, into folder: URL) {
-        perform(String(localized: "Couldn't Move"), on: url) { relocate($0, to: try Library.move($0, into: folder)) }
+        perform(String(localized: "Couldn't Move"), on: url) { [self] in
+            relocate($0, to: try Library.move($0, into: folder))
+        }
     }
 
     func trash(_ url: URL) {
@@ -558,15 +614,27 @@ final class LibraryModel {
         /// 已知限制：等待期间 app 被系统终止，账单不会被删除。
         private(set) var pendingTrash: PendingTrash?
         private var pendingTrashTask: Task<Void, Never>?
+        @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
         /// 摇一摇撤销删除用，由 `TrashUndoResponder` 交给系统。
         @ObservationIgnored let trashUndoManager = UndoManager()
 
         func trashBill(_ url: URL, title: String) {
             commitPendingTrash()
+            Task { await hideForTrash(url, title: title) }
+        }
+
+        private func hideForTrash(_ url: URL, title: String) async {
+            // 先保存再取路径：保存可能按标题改名。
+            guard await saveDocument() else { return }
             let url = document?.currentURL(of: url) ?? url
-            if selectedBill?.path == url.path { selectedBill = nil }
+            if selectedBill?.path == url.path {
+                selectedBill = nil
+                await documentSwitchSettled()
+            }
             // 关闭时保存失败会留在账单页，这时不删。
             guard selectedBill?.path != url.path else { return }
+            // 等待保存期间可能又删了一份，先把它真正删掉，不能被这份覆盖。
+            commitPendingTrash()
             pendingTrash = PendingTrash(url: url, title: title)
             tree = tree.map { Self.removing(url, from: $0) }
             trashUndoManager.registerUndo(withTarget: self) { $0.undoTrash() }
@@ -589,13 +657,38 @@ final class LibraryModel {
         }
 
         /// 提示条到时、再删一份或 app 进入后台时，真正移到废纸篓。
-        func commitPendingTrash() {
+        /// 返回的任务完成时账单已移到废纸篓，进入后台时要等它。
+        @discardableResult
+        func commitPendingTrash() -> Task<Void, Never>? {
             pendingTrashTask?.cancel()
-            guard let pending = pendingTrash else { return }
+            guard let pending = pendingTrash else { return nil }
             // 真正删除后撤销菜单不能再指向这份账单。
             trashUndoManager.removeAllActions()
             pendingTrash = nil
-            perform(String(localized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
+            return perform(String(localized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
+        }
+
+        /// 进入后台时系统随时可能挂起 app，申请后台时间把保存和删除做完。
+        func finishBeforeSuspending() {
+            endBackgroundTask()
+            // 时间用完时必须立即结束，否则系统会终止 app。没写完的部分等 app 恢复运行后继续。
+            let task = UIApplication.shared.beginBackgroundTask(withName: "Save Bill") { [weak self] in
+                self?.endBackgroundTask()
+            }
+            backgroundTask = task
+            let pendingTrash = commitPendingTrash()
+            Task {
+                await saveDocument()
+                await pendingTrash?.value
+                // 期间可能又进过一次后台，那次的后台时间由那次结束。
+                if backgroundTask == task { endBackgroundTask() }
+            }
+        }
+
+        private func endBackgroundTask() {
+            guard backgroundTask != .invalid else { return }
+            UIApplication.shared.endBackgroundTask(backgroundTask)
+            backgroundTask = .invalid
         }
 
         private static func removing(_ url: URL, from folder: Folder) -> Folder {
@@ -615,7 +708,7 @@ final class LibraryModel {
             panel.canChooseDirectories = true
             panel.prompt = String(localized: "Import")
             guard panel.runModal() == .OK else { return }
-            perform(String(localized: "Couldn't Import")) {
+            perform(String(localized: "Couldn't Import")) { [self] in
                 let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
                 // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
                 if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
@@ -657,23 +750,31 @@ final class LibraryModel {
         #endif
     }
 
-    /// 移动、删除或导出前先保存，确保操作包含最新编辑。
-    private func perform(_ title: String, _ operation: () throws -> Void) {
-        guard saveDocument() else { return }
-        // 操作前的扫描结果会清掉新选中项。
-        scanGeneration += 1
-        do {
-            try operation()
-        } catch {
-            fail(title, error)
+    /// 移动、删除或导出前先等保存完成，确保操作包含最新编辑，在途的写入也不会把移走的账单写回原处。
+    @discardableResult
+    private func perform(_ title: String, _ operation: @escaping () async throws -> Void) -> Task<Void, Never> {
+        Task {
+            guard await saveDocument() else { return }
+            // 操作前的扫描结果会清掉新选中项。
+            scanGeneration += 1
+            do {
+                try await operation()
+            } catch {
+                fail(title, error)
+            }
+            await rescan()
         }
-        Task { await rescan() }
     }
 
     /// 菜单或面板打开期间，自动保存可能触发改名。操作时要用保存后的路径。
-    private func perform(_ title: String, on url: URL, _ operation: (URL) throws -> Void) {
-        guard !isRoot(url) else { return assertionFailure("operating on the library root") }
-        perform(title) { try operation(document?.currentURL(of: url) ?? url) }
+    @discardableResult
+    private func perform(_ title: String, on url: URL, _ operation: @escaping (URL) throws -> Void) -> Task<Void, Never>
+    {
+        guard !isRoot(url) else {
+            assertionFailure("operating on the library root")
+            return Task {}
+        }
+        return perform(title) { [self] in try operation(document?.currentURL(of: url) ?? url) }
     }
 
     private func relocate(_ old: URL, to new: URL) {

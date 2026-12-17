@@ -43,11 +43,10 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             // 自动保存要等半秒，切换 app 或拉下控制中心时立即保存。
-            case .inactive: model.saveDocument()
+            case .inactive: Task { await model.saveDocument() }
             // 挂着文件监听进入后台可能被系统终止，见 `FileCoordinationWatcher`。
             case .background:
-                model.saveDocument()
-                model.commitPendingTrash()
+                model.finishBeforeSuspending()
                 model.stopWatching()
             // 重新监听时会扫描一次，补上离开期间的外部改动。
             case .active: model.startWatching()

@@ -40,8 +40,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Task { NSApp.terminate(nil) }
     }
 
+    /// 保存在主 actor 之外进行，先回复稍后退出，存完再答复。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard !library.saveDocument() else { return .terminateNow }
+        Task {
+            let saved = await library.saveDocument()
+            sender.reply(toApplicationShouldTerminate: saved || confirmQuitWithoutSaving())
+        }
+        return .terminateLater
+    }
+
+    private func confirmQuitWithoutSaving() -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Your latest changes to this bill couldn't be saved.")
         alert.informativeText = library.failure?.message ?? ""
@@ -50,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.addButton(withTitle: String(localized: "Quit Anyway"))
         alert.buttons[1].hasDestructiveAction = true
-        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     // isVisible 会另存一份偏好，可能与应用设置冲突。

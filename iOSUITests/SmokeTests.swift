@@ -184,7 +184,14 @@ final class SmokeTests: XCTestCase {
         dismissKeyboardOnboarding()
         editor.typeText("5")
 
+        // 不等自动保存的半秒，马上退到后台，修改也要写到盘上。
         XCUIDevice.shared.press(.home)
+        let savedInBackground = expectation(description: "the edit is saved in the background")
+        DispatchQueue.global().async { [library] in
+            for _ in 0..<30 where !Self.notes(in: library!).contains("5") { Thread.sleep(forTimeInterval: 0.1) }
+            if Self.notes(in: library!).contains("5") { savedInBackground.fulfill() }
+        }
+        wait(for: [savedInBackground], timeout: 5)
         try Data("# Outside\n2".utf8).write(to: library.appending(path: "Outside.sumfold"))
         app.activate()
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "the bill should stay open")
@@ -206,14 +213,17 @@ final class SmokeTests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "saving after the move should succeed")
         snapshot("11-after-move")
-        // 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。
-        let saved = try FileManager.default.contentsOfDirectory(at: moved, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension == "sumfold" }
-            .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
-            .first { $0.contains("Notes") }
+        let saved = Self.notes(in: moved)
         XCTAssertTrue(
-            saved?.contains("5") == true && saved?.contains("7") == true,
-            "the edits should be saved at the new path: \(saved ?? "missing")")
+            saved.contains("5") && saved.contains("7"), "the edits should be saved at the new path: \(saved)")
+    }
+
+    /// 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。
+    private static func notes(in library: URL) -> String {
+        let bills = (try? FileManager.default.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)) ?? []
+        return bills.filter { $0.pathExtension == "sumfold" }
+            .compactMap { try? String(contentsOf: $0, encoding: .utf8) }
+            .first { $0.contains("Notes") } ?? ""
     }
 
     private func coordinatedMove(_ source: URL, to destination: URL) throws {
