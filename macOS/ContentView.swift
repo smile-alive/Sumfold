@@ -318,7 +318,8 @@ struct BillList: View {
 
     private var viewOptions: some View {
         @Bindable var model = model
-        return Menu("View Options", systemImage: "ellipsis") {
+        // 同一个窗口的工具栏里还有账单的「更多」菜单，两个省略号分不清。
+        return Menu("View Options", systemImage: "line.3.horizontal.decrease") {
             Picker("View", selection: $viewMode) {
                 Label("View as List", systemImage: "list.bullet").tag(BillViewMode.list)
                 Label("View as Gallery", systemImage: "square.grid.2x2").tag(BillViewMode.gallery)

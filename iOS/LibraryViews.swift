@@ -116,7 +116,8 @@ struct BillListScreen: View {
             .committedSearchable($model.searchText, prompt: Text("Search All Bills"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("View Options", systemImage: "ellipsis") {
+                    // 省略号留给系统溢出菜单，栏里放不下时会用到它。
+                    Menu("View Options", systemImage: "line.3.horizontal.decrease") {
                         Picker("View", selection: $viewMode) {
                             Label("View as List", systemImage: "list.bullet").tag(BillViewMode.list)
                             Label("View as Gallery", systemImage: "square.grid.2x2").tag(BillViewMode.gallery)
