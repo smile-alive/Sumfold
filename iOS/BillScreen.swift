@@ -44,18 +44,20 @@ private struct DocumentScreen: View {
                 model.trashBill(document.url, title: document.displayTitle)
             }
         }
+        // 栏里放不下时系统把按钮收进溢出菜单，分享先收，完成键一直留着。
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                ShareLink(item: model.share(of: document.url), preview: SharePreview(document.displayTitle))
-                Menu("More", systemImage: "ellipsis") { menu(document) }
-            }
             if editor.isEditing {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarPinnedTrailing) {
                     Button("Done", systemImage: "checkmark") { editor.endEditing() }
                         .buttonStyle(.glassProminent)
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: model.share(of: document.url), preview: SharePreview(document.displayTitle))
+            }
+            .visibilityPriority(.low)
+            // 不再自己套一层省略号菜单，免得放不下时菜单套菜单。
+            ToolbarOverflowMenu { menu(document) }
         }
     }
 
