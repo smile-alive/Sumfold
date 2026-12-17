@@ -54,14 +54,15 @@ extension Library {
         let real = source.resolvingSymlinksInPath()
         let temporary = folder.appending(path: ".\(source.lastPathComponent)-\(UUID().uuidString)")
         do {
-            try FileManager.default.copyItem(at: real, to: temporary)
+            // 临时副本是隐藏项，没人监听，只协调读取来源。
+            try Coordinated.read(real) { try FileManager.default.copyItem(at: $0, to: temporary) }
             // 文件夹名中的点不表示扩展名。
             return try createUnique(
                 in: folder,
                 base: isFolder ? source.lastPathComponent : source.deletingPathExtension().lastPathComponent,
                 pathExtension: isFolder ? nil : billExtension
             ) { destination in
-                try FileManager.default.moveItem(at: temporary, to: destination)
+                try Coordinated.move(temporary, to: destination)
             }
         } catch {
             try? FileManager.default.removeItem(at: temporary)

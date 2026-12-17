@@ -16,7 +16,7 @@ extension Library {
     /// `base` 由界面本地化。重名时从 2 开始追加序号。
     public static func createBill(in folder: URL, base: String) throws -> URL {
         try createUnique(in: folder, base: base, pathExtension: billExtension) { url in
-            try Data().write(to: url, options: .withoutOverwriting)
+            try Coordinated.write(url) { try Data().write(to: $0, options: .withoutOverwriting) }
         }
     }
 
@@ -24,7 +24,9 @@ extension Library {
     public static func createFolder(in folder: URL, base: String) throws -> URL {
         try validateFolderName(base)
         return try createUnique(in: folder, base: base, pathExtension: nil) { url in
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            try Coordinated.write(url) {
+                try FileManager.default.createDirectory(at: $0, withIntermediateDirectories: false)
+            }
         }
     }
 
@@ -71,7 +73,7 @@ extension Library {
         let folder = url.deletingLastPathComponent()
         let renamed = try createUnique(in: folder, base: name, pathExtension: billExtension) { candidate in
             guard candidate.lastPathComponent != url.lastPathComponent else { return }
-            try FileManager.default.moveItem(at: url, to: candidate)
+            try Coordinated.move(url, to: candidate)
         }
         return renamed.lastPathComponent == url.lastPathComponent ? url : renamed
     }
@@ -119,21 +121,27 @@ extension Library {
 
     private static func moveItem(_ url: URL, to destination: URL) throws -> URL {
         guard destination.standardizedFileURL != url.standardizedFileURL else { return url }
-        try FileManager.default.moveItem(at: url, to: destination)
+        try Coordinated.move(url, to: destination)
         return destination
     }
 
     /// 返回该项在废纸篓中的 URL。
     public static func trash(_ url: URL) throws -> URL {
-        var resulting: NSURL?
-        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+        let resulting = try Coordinated.write(url, options: .forDeleting) { url in
+            var resulting: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+            return resulting
+        }
         guard let resulting else { throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url]) }
         return resulting as URL
     }
 
     /// 按 UTF-8 读取并统一换行和空格。无效编码会抛错。
     public static func read(_ url: URL) throws -> String {
-        let data = try Data(contentsOf: url)
+        try decode(Coordinated.read(url) { try Data(contentsOf: $0) }, from: url)
+    }
+
+    static func decode(_ data: Data, from url: URL) throws -> String {
         guard let text = String(validating: data, as: UTF8.self) else {
             throw CocoaError(.fileReadInapplicableStringEncoding, userInfo: [NSURLErrorKey: url])
         }
@@ -144,12 +152,15 @@ extension Library {
     @discardableResult
     public static func save(_ text: String, to url: URL) throws -> URL {
         let data = Data(text.utf8)
-        if (try? Data(contentsOf: url)) == data { return url }
-        let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
-        try data.write(to: url, options: .atomic)
-        // 原子写入会替换文件。尽量保留创建时间以免影响排序，恢复失败不影响已保存的内容。
-        if let created {
-            try? FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path)
+        // 在写入协调之外比较：内容没变时其他监听者不用让出文件。
+        if (try? Coordinated.read(url) { try Data(contentsOf: $0) }) == data { return url }
+        try Coordinated.write(url) { url in
+            let created = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate
+            try data.write(to: url, options: .atomic)
+            // 原子写入会替换文件。尽量保留创建时间以免影响排序，恢复失败不影响已保存的内容。
+            if let created {
+                try? FileManager.default.setAttributes([.creationDate: created], ofItemAtPath: url.path)
+            }
         }
         return url
     }

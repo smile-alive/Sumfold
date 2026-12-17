@@ -89,7 +89,9 @@ public enum Library {
     private static func bill(
         at url: URL, created: Date, modified: Date, precision: Int, rates: ExchangeRates
     ) -> Bill {
-        guard let text = try? read(url) else {
+        // 扫描不走文件协调：每张账单都协调会让扫描慢三倍多。读到写了一半的文件时，
+        // 写完后监听会再触发一次扫描。打开账单时 `read` 仍会协调。
+        guard let text = try? decode(Data(contentsOf: url), from: url) else {
             return Bill(
                 url: url, title: url.deletingPathExtension().lastPathComponent, preview: "", text: "",
                 created: created, modified: modified, total: nil, isReadable: false)
