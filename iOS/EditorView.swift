@@ -55,6 +55,8 @@ struct EditorView: UIViewRepresentable {
         var reloadCount = 0
         var shown: Evaluation?
         weak var textView: EditorTextView?
+        /// 令牌释放时自动取消监听，随 Coordinator 一起走。
+        private var observations: [NotificationCenter.ObservationToken] = []
 
         init(document: BillDocument, controller: EditorController, onError: @escaping (any Error) -> Void) {
             self.document = document
@@ -64,24 +66,23 @@ struct EditorView: UIViewRepresentable {
 
         /// TextKit 2 撤销和重做时不一定回调 textViewDidChange，需单独同步文档。
         func observeUndo(of textView: UITextView) {
-            for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-                NotificationCenter.default.addObserver(
-                    self, selector: #selector(undoManagerDidChange), name: name, object: textView.undoManager)
-            }
-        }
-
-        @objc private func undoManagerDidChange(_ notification: Notification) {
-            sync()
+            let center = NotificationCenter.default
+            observations += [
+                center.addObserver(of: textView.undoManager, for: UndoManager.DidUndoChangeMessage.self) {
+                    [weak self] _ in self?.sync()
+                },
+                center.addObserver(of: textView.undoManager, for: UndoManager.DidRedoChangeMessage.self) {
+                    [weak self] _ in self?.sync()
+                },
+            ]
         }
 
         /// 查找栏关闭时没有回调，键盘收起就算结束。等键盘落定再显示底栏，否则底栏会跟着键盘往下掉。
         func observeKeyboardHide() {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(keyboardDidHide), name: UIResponder.keyboardDidHideNotification, object: nil)
-        }
-
-        @objc private func keyboardDidHide(_ notification: Notification) {
-            controller.setFinding(false)
+            observations.append(
+                NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardDidHideMessage.self) {
+                    [weak self] _ in self?.controller.setFinding(false)
+                })
         }
 
         func textViewDidChange(_ textView: UITextView) {
