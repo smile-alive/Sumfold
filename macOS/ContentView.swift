@@ -212,9 +212,10 @@ struct BillList: View {
 
     var body: some View {
         @Bindable var model = model
-        let sections = model.billSections
+        let listing = model.billListing
+        let sections = listing.sections
         let bills = sections.flatMap(\.bills)
-        let titles = Bill.listTitles(bills)
+        let titles = listing.titles
         let row = RowStyle(
             sort: model.listSettings.sort,
             showsFolder: model.isSearching || model.selectedFolder == nil)
