@@ -123,6 +123,8 @@ make run
 
 `make run` builds the app, quits any running Sumfold, and launches the new build from `build/`. To keep it, copy `build/DerivedData.noindex/Build/Products/Debug/Sumfold.app` to `/Applications`.
 
+`make dmg` packs a Release build into `build/Sumfold-<version>.dmg`. It needs Python 3.11 or later. The app is signed for development and not notarized, so Gatekeeper blocks a downloaded copy on other Macs.
+
 ### iPhone
 
 ```sh
