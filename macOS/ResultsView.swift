@@ -1,4 +1,5 @@
 import AppKit
+import SumfoldLibrary
 
 final class ResultsView: NSView {
     struct Item {
@@ -45,18 +46,21 @@ final class ResultsView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
         for item in items {
             let string = attributedText(item)
             let width = string.size().width
-            NSGraphicsContext.saveGraphicsState()
-            NSBezierPath.clip(NSRect(x: bounds.width - item.width, y: 0, width: item.width, height: bounds.height))
+            let scale = ResultColumn.scale(textWidth: width, columnWidth: item.width)
+            context.saveGState()
+            context.translateBy(x: bounds.width, y: item.baseline)
+            context.scaleBy(x: scale, y: scale)
             // 未指定 .usesLineFragmentOrigin 时，矩形原点在文字基线上。
-            string.draw(with: NSRect(x: bounds.width - width, y: item.baseline, width: width, height: 0), options: [])
-            NSGraphicsContext.restoreGraphicsState()
+            string.draw(with: NSRect(x: -width, y: 0, width: width, height: 0), options: [])
+            context.restoreGState()
         }
     }
 
-    /// 只给提示加省略号。数字从左侧裁剪，避免截掉末位后看起来仍是完整金额。
+    /// 只给提示加省略号。金额放不下时整体缩小，截掉任何一位都会变成另一个数。
     private func attributedText(_ item: Item) -> NSAttributedString {
         var string = plainText(item)
         guard item.isHint else { return string }
@@ -81,10 +85,11 @@ final class ResultsView: NSView {
 
     private func frame(of item: Item) -> NSRect {
         let font = item.isBold ? boldFont : font
-        let width = min(attributedText(item).size().width, item.width)
+        let width = attributedText(item).size().width
+        let scale = ResultColumn.scale(textWidth: width, columnWidth: item.width)
         return NSRect(
-            x: bounds.width - width, y: item.baseline - font.ascender, width: width,
-            height: font.ascender - font.descender)
+            x: bounds.width - width * scale, y: item.baseline - font.ascender * scale, width: width * scale,
+            height: (font.ascender - font.descender) * scale)
     }
 
     // NSTextView 不会自动把子视图列入无障碍树，需通过 accessibilityChildren 提供结果。

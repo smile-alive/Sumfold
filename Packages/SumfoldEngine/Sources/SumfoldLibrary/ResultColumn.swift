@@ -6,4 +6,9 @@ public enum ResultColumn {
     public static func hintWidth(right: CGFloat, lineEnd: CGFloat, gap: CGFloat, minimum: CGFloat) -> CGFloat {
         max(right - lineEnd - gap, minimum)
     }
+
+    /// 文字放不下时缩到列宽以内，放得下时保持原大小。
+    public static func scale(textWidth: CGFloat, columnWidth: CGFloat) -> CGFloat {
+        textWidth > columnWidth ? columnWidth / textWidth : 1
+    }
 }

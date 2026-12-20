@@ -388,7 +388,12 @@ final class EditorTextView: UITextView {
             top: 12, left: Self.sideInset, bottom: 24, right: Self.sideInset + resultsWidth + Self.gutter)
         if textContainerInset != insets { textContainerInset = insets }
         super.layoutSubviews()
-        // 滚动也会走到这里，借此刷新可见区域的结果和高亮。
+    }
+
+    /// 滚动也会走到这里。不能放在 layoutSubviews 里：那时视口范围可能还是旧的，字号变小后新露出的行会没有结果。
+    override func textViewportLayoutControllerDidLayout(_ textViewportLayoutController: NSTextViewportLayoutController)
+    {
+        super.textViewportLayoutControllerDidLayout(textViewportLayoutController)
         decorateViewport()
     }
 
@@ -640,14 +645,16 @@ final class ResultsView: UIView {
             let string = attributedText(item)
             let width = string.size().width
             let font = item.isBold ? boldFont : font
+            let scale = ResultColumn.scale(textWidth: width, columnWidth: item.width)
             context.saveGState()
-            context.clip(to: CGRect(x: bounds.width - item.width, y: 0, width: item.width, height: bounds.height))
-            string.draw(at: CGPoint(x: bounds.width - width, y: item.baseline - font.ascender))
+            context.translateBy(x: bounds.width, y: item.baseline)
+            context.scaleBy(x: scale, y: scale)
+            string.draw(at: CGPoint(x: -width, y: -font.ascender))
             context.restoreGState()
         }
     }
 
-    /// 只给提示加省略号。数字从左侧裁剪，避免截掉末位后看起来仍是完整金额。
+    /// 只给提示加省略号。金额放不下时整体缩小，截掉任何一位都会变成另一个数。
     private func attributedText(_ item: Item) -> NSAttributedString {
         var string = NSAttributedString(string: item.text, attributes: attributes(item))
         guard item.isHint else { return string }
