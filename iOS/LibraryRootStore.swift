@@ -28,7 +28,7 @@ struct LibraryRootStore {
         } catch {
             // 文件夹被删或权限失效时退回 app 文件夹，并告诉用户原因。
             let warning = String(
-                localized:
+                appLocalized:
                     "Couldn't open the selected folder. Using the default folder instead. \(error.localizedDescription)"
             )
             return (.documentsDirectory, warning)
@@ -67,11 +67,11 @@ struct LibraryRootStore {
     }
 }
 
-enum LibraryRootError: LocalizedError {
-    case noPermission
+private struct LibraryRootError: LocalizedError {
+    let errorDescription: String?
 
-    var errorDescription: String? {
-        String(localized: "Sumfold doesn't have permission to open this folder.")
+    @MainActor static var noPermission: Self {
+        Self(errorDescription: String(appLocalized: "Sumfold doesn't have permission to open this folder."))
     }
 }
 

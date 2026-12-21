@@ -17,6 +17,7 @@ struct EditorView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let textView = EditorTextView()
+        textView.interfaceLocale = context.environment.locale
         textView.fontSize = fontSize
         textView.takesFocusWhenShown = takesFocus
         textView.onTotalIssueHeldChange = onTotalIssueHeldChange
@@ -42,6 +43,7 @@ struct EditorView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let textView = scrollView.documentView as? EditorTextView else { return }
         let coordinator = context.coordinator
+        textView.interfaceLocale = context.environment.locale
         textView.fontSize = fontSize
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount

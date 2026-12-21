@@ -72,10 +72,18 @@ private struct GeneralSettings: View {
         SettingsForm {
             Section {
                 Toggle("Open at Login", isOn: $loginItem.isOn)
+                LanguagePicker()
                 Toggle("Show in Menu Bar", isOn: $showsStatusItem)
             } footer: {
+                if showsStatusItem {
+                    Text("Command-Q moves Sumfold to the menu bar. Right-click the icon to quit.")
+                        .foregroundStyle(.secondary)
+                }
                 if let error = loginItem.errorMessage {
                     Text(error).foregroundStyle(.secondary)
+                }
+                if AppLanguage.shared.needsMenuRestart {
+                    Text("Restart Sumfold to update system menus.").foregroundStyle(.secondary)
                 }
             }
             Section {
@@ -109,7 +117,7 @@ private struct GeneralSettings: View {
                 // 菜单项只接受 SwiftUI 能表示的按键，小键盘等按键存下来也不会生效。
                 .shortcutValidation { shortcut in
                     shortcut.toSwiftUI == nil
-                        ? .disallow(reason: String(localized: "This key can't be used for menu shortcuts."))
+                        ? .disallow(reason: String(appLocalized: "This key can't be used for menu shortcuts."))
                         : .allow
                 }
                 // 参考 JetBrains 和 Xcode：冲突时说明被谁占用，由用户决定是否仍然使用。

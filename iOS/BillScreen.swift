@@ -26,7 +26,7 @@ private struct DocumentScreen: View {
             takesFocus: model.newBillDocument == ObjectIdentifier(document), onError: model.reportSaveError
         )
         .safeAreaInset(edge: .top, spacing: 0) {
-            if model.ratesModel.source == .builtIn {
+            if model.ratesModel.fiat.snapshot == nil {
                 BuiltInRatesBanner()
             }
         }
@@ -64,7 +64,9 @@ private struct DocumentScreen: View {
     @ViewBuilder private func menu(_ document: BillDocument) -> some View {
         Section {
             if let total = document.evaluation.total.fileTotal {
-                Button("Copy Total \(total.result)", systemImage: "doc.on.doc") { model.copy(total.result) }
+                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
+                    model.copy(total.result)
+                }
             }
             if let result = editor.cursorLineResult {
                 Button("Copy Line Result \(result)", systemImage: "text.line.first.and.arrowtriangle.forward") {
@@ -87,7 +89,8 @@ private struct BuiltInRatesBanner: View {
     @Environment(LibraryModel.self) private var model
 
     var body: some View {
-        let date = ExchangeRates.builtIn.timestamp.formatted(date: .abbreviated, time: .omitted)
+        let date = ExchangeRates.builtIn.timestamp.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.shared.locale))
         // 整条提示都能点，「设置」两个字本身不到 44pt。
         Button {
             model.isShowingSettings = true
@@ -95,7 +98,7 @@ private struct BuiltInRatesBanner: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .symbolRenderingMode(.multicolor)
-                Text("Using built-in exchange rates (\(date)).")
+                Text("Using built-in fiat rates (\(date)).")
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Settings")

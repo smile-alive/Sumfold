@@ -61,7 +61,9 @@ struct BillBar: View {
             .padding(.horizontal, 16)
         if let total = document.evaluation.total.fileTotal {
             Menu {
-                Button("Copy Total \(total.result)", systemImage: "doc.on.doc") { model.copy(total.result) }
+                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
+                    model.copy(total.result)
+                }
             } label: {
                 label
             }
@@ -189,6 +191,7 @@ extension AnyTransition {
 }
 
 private struct TotalLabel: View {
+    @Environment(LibraryModel.self) private var model
     let total: BillTotal
     /// 合计错误随行内提示一起延迟，规则见 `HintDelay`。
     let isIssueHeld: Bool
@@ -199,7 +202,7 @@ private struct TotalLabel: View {
                 .foregroundStyle(.secondary)
             switch total {
             case .value(let total):
-                Text(total.result)
+                Text(total.formatted(precision: model.precision))
                     .monospacedDigit()
                     .fontWeight(.semibold)
             case .cannotCalculate where !isIssueHeld:

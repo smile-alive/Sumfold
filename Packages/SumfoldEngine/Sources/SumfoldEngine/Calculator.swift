@@ -67,6 +67,18 @@ public struct FileTotal: Sendable, Hashable {
     /// 排序和换算使用未舍入的值，避免二次舍入。
     public var value: Decimal
     public var kind: Kind
+
+    public func formatted(precision: Int) -> String {
+        switch kind {
+        case .number:
+            return Quantity(value: value, unit: nil).formatted(precision: precision)
+        case .currency(let code):
+            let digits = Currencies.digits(code)
+            let maxDigits = min(digits.maximum, 2)
+            return Quantity.format(value, digits: maxDigits, minimumDigits: min(digits.minimum, maxDigits))
+                + " " + code
+        }
+    }
 }
 
 /// 合计规则见 docs/rules.md 第 9 节。

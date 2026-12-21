@@ -62,7 +62,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 ## Why Sumfold
 
 - **Strict rules.** Each idea has one way to write it, and the only keywords are `sum` and `in`. When a line can't be calculated, Sumfold shows an error next to it and does not guess. Comments never change a result.
-- **Currencies built in.** You write a currency as a symbol such as `$`, `€`, `¥` or `HK$`, as an ISO 4217 code, or as an English or Chinese name. Sumfold converts between 172 currencies with decimal arithmetic.
+- **Currency conversion.** Use a symbol such as `$`, `€`, `¥` or `HK$`, a currency code, or an English or Chinese name. Sumfold uses decimal arithmetic for conversions.
 - **Plain files.** A bill is a UTF-8 `.sumfold` file that holds only what you typed. Your library is a folder, and its subfolders are Sumfold's folders. There is no database, so changes made in Finder, the Files app or a sync tool show up in Sumfold.
 
 ## Features
@@ -76,15 +76,16 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 
 ### Exchange rates
 
-- Without setup, Sumfold uses its built-in rates, dated December 10, 2026. A banner above the bill says so.
-- Paste a free [Open Exchange Rates](https://openexchangerates.org/signup/free) App ID in Settings to get live rates. Sumfold refreshes them every hour while it runs and keeps the last rates for offline use. The App ID is stored in the Keychain.
+- **Fiat currencies.** Sumfold includes rates dated December 10, 2026. To update them, enter an [Open Exchange Rates](https://openexchangerates.org/signup/free) App ID in Settings > Exchange Rates.
+- **Cryptocurrencies.** Enter a [CoinMarketCap Basic](https://coinmarketcap.com/api/pricing/) API Key in the same tab to convert BTC, ETH, USDT, USDC, SOL, BNB, XRP and DOGE. Try `1 ETH in USD` or `100 USDT in BTC`. Data provided by [CoinMarketCap.com](https://coinmarketcap.com/).
+- Each device stores the two credentials separately in Keychain. When you open or return to Sumfold, it requests rates from each configured provider only if its cache is missing, invalid or at least an hour old. You can refresh either provider manually. The last successful rates remain available offline.
 
 ### Mac
 
 - The window has three columns like Notes: folders, the bill list or gallery, and the editor.
 - You can sort bills by date edited, date created, title or amount, group them by date, and search all bills.
 - You can create, rename, move and delete bills and folders, and import or export `.sumfold` files.
-- The menu bar icon opens the main window. Its right-click menu can start a new bill.
+- With Show in Menu Bar enabled, press `Cmd+Q` to close all windows and keep Sumfold in the menu bar. Click the icon to reopen the main window, or right-click to start a bill or quit. With the setting off, `Cmd+Q` quits Sumfold.
 - Settings cover decimal places, conversion currency, theme and editor font size.
 
 ### iPhone
@@ -95,7 +96,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - Swipe to delete a bill, then tap Undo or shake to bring it back.
 - VoiceOver reads a bill line by line with each result, and the editor follows Dynamic Type.
 
-The interface supports English, Simplified Chinese and Traditional Chinese, and follows the system language.
+Sumfold follows the system language by default. Choose English, Simplified Chinese or Traditional Chinese in Settings > General > Language on each device. On Mac, reopen Sumfold to update the system menus.
 
 ## Install
 

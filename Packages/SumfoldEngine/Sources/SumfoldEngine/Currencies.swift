@@ -1,5 +1,29 @@
 import Foundation
 
+package enum Cryptocurrency: String, CaseIterable, Sendable {
+    case btc = "BTC"
+    case eth = "ETH"
+    case usdt = "USDT"
+    case usdc = "USDC"
+    case sol = "SOL"
+    case bnb = "BNB"
+    case xrp = "XRP"
+    case doge = "DOGE"
+
+    fileprivate var chineseNames: [String] {
+        switch self {
+        case .btc: ["比特币"]
+        case .eth: ["以太坊", "以太币"]
+        case .usdt: ["泰达币"]
+        case .usdc: ["美元币"]
+        case .sol: ["索拉纳"]
+        case .bnb: ["币安币"]
+        case .xrp: ["瑞波币"]
+        case .doge: ["狗狗币"]
+        }
+    }
+}
+
 struct Currency: Sendable {
     let code: String
     /// 只有前置符号与数字之间允许多个空白。
@@ -24,9 +48,9 @@ struct Currency: Sendable {
     var spellings: [String] { symbols + chinese + english }
 }
 
-enum Currencies {
+package enum Currencies {
     /// 固定常用中文名，避免 macOS 更新译名后改变旧账单的含义。
-    static let table: [Currency] = [
+    private static let fiatTable: [Currency] = [
         Currency(
             "CNY", symbols: ["¥"], chinese: ["人民币", "元"],
             english: ["RMB", "yuan", "yuans", "Chinese Yuan", "Chinese Yuans"], lowercase: ["cny", "rmb"]),
@@ -46,11 +70,18 @@ enum Currencies {
         Currency("MYR", chinese: ["马来西亚林吉特"], lowercase: ["myr"]),
         Currency("INR", symbols: ["₹"], chinese: ["印度卢比", "卢比"], lowercase: ["inr"]),
         Currency("RUB", symbols: ["₽"], chinese: ["俄罗斯卢布", "卢布"]),
-        Currency("BTC", chinese: ["比特币"], lowercase: ["btc"]),
     ]
 
-    /// 补充 Open Exchange Rates 使用的非 ISO 4217 代码。
-    static let codes = Locale.Currency.isoCurrencies.map(\.identifier) + ["BTC", "GGP", "IMP", "JEP"]
+    static let table =
+        fiatTable
+        + Cryptocurrency.allCases.map { currency in
+            Currency(currency.rawValue, chinese: currency.chineseNames, lowercase: [currency.rawValue.lowercased()])
+        }
+
+    private static let standardCodes = Locale.Currency.isoCurrencies.map(\.identifier) + ["GGP", "IMP", "JEP"]
+    package static let fiatCodes = Set(standardCodes).subtracting(notMoney).subtracting(
+        Cryptocurrency.allCases.map(\.rawValue))
+    static let codes = standardCodes + Cryptocurrency.allCases.map(\.rawValue)
 
     /// 其余币种只取纯汉字名称，排除含年份或括号的旧币和变体。
     static let systemChineseNames: [(name: String, code: String)] = {
@@ -88,8 +119,8 @@ enum Currencies {
                 }
             }
             for spelling in currency.lowercase {
-                if spelling.utf8.count != 3 || !spelling.utf8.allSatisfy({ $0 &- 0x61 < 26 }) {
-                    found.append("\(spelling): 小写代码要写成三个小写字母")
+                if !(3...4).contains(spelling.utf8.count) || !spelling.utf8.allSatisfy({ $0 &- 0x61 < 26 }) {
+                    found.append("\(spelling): 小写代码要写成三个或四个小写字母")
                 }
                 if let other = lowercaseOwners.updateValue(currency.code, forKey: spelling) {
                     found.append("\(spelling): \(other), \(currency.code)")
@@ -100,7 +131,7 @@ enum Currencies {
     }
 
     static func digits(_ code: String) -> (maximum: Int, minimum: Int) {
-        if code == "BTC" { return (8, 2) }
+        if Cryptocurrency(rawValue: code) != nil { return (8, 2) }
         if noMinorUnits.contains(code) { return (0, 0) }
         if threeMinorUnits.contains(code) { return (3, 3) }
         if fourMinorUnits.contains(code) { return (4, 4) }

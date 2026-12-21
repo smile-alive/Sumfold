@@ -612,10 +612,18 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "一般" } }
       }
     },
-    "Get a free App ID from Open Exchange Rates" : {
+    "Language" : {
+      "extractionState" : "manual",
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 Open Exchange Rates 免费申请 App ID" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在 Open Exchange Rates 免費申請 App ID" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "语言" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "語言" } }
+      }
+    },
+    "Restart Sumfold to update system menus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新打开 Sumfold 后，系统菜单将使用新语言。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新開啟 Sumfold 後，系統選單會使用新的語言。" } }
       }
     },
     "Light" : {
@@ -630,10 +638,16 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "登入時打開" } }
       }
     },
-    "Paste your App ID" : {
+    "Move to Menu Bar" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "粘贴你的 App ID" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貼上你的 App ID" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收起到菜单栏" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "收合到選單列" } }
+      }
+    },
+    "Command-Q moves Sumfold to the menu bar. Right-click the icon to quit." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按 Command+Q 将 Sumfold 收起到菜单栏。右键点按图标可退出。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "按 Command+Q 將 Sumfold 收合到選單列。以右鍵按一下圖像即可結束。" } }
       }
     },
     "Open Sumfold" : {
@@ -672,10 +686,16 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在選單列中顯示" } }
       }
     },
-    "Source" : {
+    "Fiat Currencies" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "来源" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "來源" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "法币" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "法幣" } }
+      }
+    },
+    "Cryptocurrencies" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "虚拟货币" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "虛擬貨幣" } }
       }
     },
     "System" : {
@@ -690,22 +710,28 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "主題" } }
       }
     },
-    "App ID" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "App ID" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "App ID" } }
-      }
-    },
     "Change…" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "更换…" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "更換⋯" } }
       }
     },
-    "Date" : {
+    "API Key" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日期" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "日期" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "API Key" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "API Key" } }
+      }
+    },
+    "Paste your API Key" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "粘贴你的 API Key" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "貼上你的 API Key" } }
+      }
+    },
+    "Get a free API Key" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "免费申请 API Key" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "免費申請 API Key" } }
       }
     },
     "Conversion Currency" : {
@@ -732,10 +758,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯區字體大小" } }
       }
     },
-    "Using built-in exchange rates (%@)." : {
+    "Using built-in fiat rates (%@)." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当前使用内置汇率（%@）。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前使用內建匯率（%@）。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当前使用内置法币汇率（%@）。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前使用內建法幣匯率（%@）。" } }
       }
     },
     "Applies to plain numbers and percentages. Currencies use their standard decimal places." : {
@@ -828,28 +854,28 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } }
       }
     },
-    "Update failed. Couldn't reach Open Exchange Rates." : {
+    "Update failed. Couldn't reach the provider." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，无法连接 Open Exchange Rates。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，無法連線到 Open Exchange Rates。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，无法连接汇率服务。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，無法連線至匯率服務。" } }
       }
     },
-    "Update failed. Open Exchange Rates returned invalid data." : {
+    "Update failed. The provider returned invalid data." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，无法解析 Open Exchange Rates 返回的数据。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，無法解析 Open Exchange Rates 回傳的資料。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，汇率服务返回的数据无效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，匯率服務傳回的資料無效。" } }
       }
     },
-    "Update failed. The App ID isn't valid." : {
+    "Update failed. Check your plan or monthly quota." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，App ID 无效。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，App ID 無效。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，请检查套餐或本月额度。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，請檢查方案或本月額度。" } }
       }
     },
-    "Update failed. Check your Open Exchange Rates plan or monthly quota." : {
+    "Update failed. The API Key isn't valid." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，请检查 Open Exchange Rates 套餐或本月额度。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，請檢查 Open Exchange Rates 方案或本月額度。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失败，API Key 无效。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "上次更新失敗，API Key 無效。" } }
       }
     },
     "Rates updated, but couldn't be saved locally." : {

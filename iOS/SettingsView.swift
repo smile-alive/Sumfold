@@ -10,6 +10,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("General") {
+                    LanguagePicker()
+                }
                 Section {
                     LabeledContent("Location") {
                         if model.rootStore.isUsingAppFolder {

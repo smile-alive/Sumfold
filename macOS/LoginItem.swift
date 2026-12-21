@@ -21,7 +21,7 @@ final class LoginItem {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            errorMessage = String(localized: "Couldn't change the login item: \(error.localizedDescription)")
+            errorMessage = String(appLocalized: "Couldn't change the login item: \(error.localizedDescription)")
         }
         if SMAppService.mainApp.status == .requiresApproval {
             SMAppService.openSystemSettingsLoginItems()

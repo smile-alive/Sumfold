@@ -200,6 +200,7 @@
   { "name": "convert-plain-number", "input": "100 in USD", "expected": ["100.00 USD"], "rates": "rates-builtin" },
   { "name": "convert-yuan-to-dollar", "input": "¥100 in USD", "expected": ["14.97 USD"], "rates": "rates-builtin" },
   { "name": "bitcoin-conversion", "input": "100 USD in BTC", "expected": ["0.0020839 BTC"], "rates": "rates-builtin" },
+  { "name": "crypto-missing-rate", "input": "$5 in ETH", "expected": [null], "issues": ["cannotCalculate"], "rates": "rates-builtin" },
   {
     "name": "convert-to-unknown-code",
     "input": "$5 in XYZ",
@@ -367,5 +368,7 @@
   { "name": "display-won", "input": "₩1000", "expected": ["1,000 KRW"] },
   { "name": "display-yen", "input": "1000 JPY", "expected": ["1,000 JPY"] },
   { "name": "display-three-minor-digits", "input": "1 KWD", "expected": ["1.000 KWD"] },
-  { "name": "display-bitcoin", "input": "1 BTC", "expected": ["1.00 BTC"] }
+  { "name": "display-bitcoin", "input": "1 BTC", "expected": ["1.00 BTC"] },
+  { "name": "display-ether", "input": "0.123456785 以太坊", "expected": ["0.12345679 ETH"] },
+  { "name": "display-tether", "input": "100 UsDt", "expected": ["100.00 USDT"] }
 ]

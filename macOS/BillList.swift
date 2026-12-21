@@ -79,7 +79,7 @@ struct BillList: View {
             }
         }
         .navigationTitle(locationName)
-        .navigationSubtitle("\(bills.count) bills")
+        .navigationSubtitle(String(appLocalized: "\(bills.count) bills"))
         .safeAreaInset(edge: .bottom) {
             // 扫描失败时列表仍显示上一次的快照。
             if let error = model.scanError {
@@ -132,9 +132,9 @@ struct BillList: View {
     }
 
     private var locationName: String {
-        if model.isSearching { return String(localized: "Search Results") }
+        if model.isSearching { return String(appLocalized: "Search Results") }
         if let url = model.selectedFolder { return model.folder(at: url)?.name ?? url.lastPathComponent }
-        return String(localized: "All Bills")
+        return String(appLocalized: "All Bills")
     }
 
     /// nil 表示「全部账单」。
@@ -155,7 +155,8 @@ private struct EmptyBillRows: View {
     ]
 
     var body: some View {
-        let date = Date.now.formatted(date: .numeric, time: .omitted)
+        let date = Date.now.formatted(
+            Date.FormatStyle(date: .numeric, time: .omitted).locale(AppLanguage.shared.locale))
         ForEach(Self.samples.indices, id: \.self) { index in
             let sample = Self.samples[index]
             BillRowLayout(title: sample.title, amount: sample.amount, date: date) {

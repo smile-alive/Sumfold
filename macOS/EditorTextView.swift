@@ -7,6 +7,12 @@ final class EditorTextView: NSTextView {
 
     private static let defaultFont = editorFont(size: 13)
 
+    var interfaceLocale = Locale.autoupdatingCurrent {
+        didSet {
+            if interfaceLocale != oldValue { decorateViewport() }
+        }
+    }
+
     var fontSize = EditorFontSize.defaultValue {
         didSet { applyFontSize() }
     }
@@ -111,11 +117,12 @@ final class EditorTextView: NSTextView {
     override func menu(for event: NSEvent) -> NSMenu? {
         let menu = NSMenu()
         menu.allowsContextMenuPlugIns = false
-        menu.addItem(withTitle: String(localized: "Cut"), action: #selector(cut(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: String(localized: "Copy"), action: #selector(copy(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: String(localized: "Paste"), action: #selector(paste(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(appLocalized: "Cut"), action: #selector(cut(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(appLocalized: "Copy"), action: #selector(copy(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: String(appLocalized: "Paste"), action: #selector(paste(_:)), keyEquivalent: "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: String(localized: "Format Bill"), action: #selector(formatBill(_:)), keyEquivalent: "")
+        menu.addItem(
+            withTitle: String(appLocalized: "Format Bill"), action: #selector(formatBill(_:)), keyEquivalent: "")
         return menu
     }
 

@@ -11,6 +11,7 @@ struct SumfoldApp: App {
         Window("Sumfold", id: "main") {
             ContentView()
                 .environment(library)
+                .environment(\.locale, AppLanguage.shared.locale)
                 .modifier(SceneActionsBridge(delegate: appDelegate))
         }
         .defaultSize(width: 1280, height: 800)
@@ -20,9 +21,18 @@ struct SumfoldApp: App {
         .commands {
             LibraryCommands(library: library, showMainWindow: appDelegate.showMainWindow)
             EditorCommands()
+            if showsStatusItem {
+                CommandGroup(replacing: .appTermination) {
+                    Button(String(appLocalized: "Move to Menu Bar")) {
+                        Task { await appDelegate.moveToMenuBar() }
+                    }
+                    .keyboardShortcut("q")
+                    Button(String(appLocalized: "Quit Sumfold")) { NSApp.terminate(nil) }
+                }
+            }
             // Cmd+F 留给编辑器内的查找。
             CommandGroup(after: .textEditing) {
-                Button("Search") {
+                Button(String(appLocalized: "Search")) {
                     appDelegate.showMainWindow()
                     library.isSearchFocusRequested = true
                 }
@@ -36,6 +46,7 @@ struct SumfoldApp: App {
         Settings {
             SettingsView()
                 .environment(library)
+                .environment(\.locale, AppLanguage.shared.locale)
         }
     }
 }
@@ -47,12 +58,12 @@ private struct EditorCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .pasteboard) {
-            Button("Copy Line Result") {
+            Button(String(appLocalized: "Copy Line Result")) {
                 NSApp.sendAction(#selector(EditorTextView.copyLineResult(_:)), to: nil, from: nil)
             }
             .keyboardShortcut("c", modifiers: [.command, .shift])
             .disabled(isEditingBill != true)
-            Button("Format Bill") {
+            Button(String(appLocalized: "Format Bill")) {
                 NSApp.sendAction(#selector(EditorTextView.formatBill(_:)), to: nil, from: nil)
             }
             .keyboardShortcut(FormatSettings.shortcut(from: formatShortcut)?.toSwiftUI)
@@ -69,20 +80,20 @@ private struct LibraryCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Bill") {
+            Button(String(appLocalized: "New Bill")) {
                 showMainWindow()
                 library.newBill()
             }
             .keyboardShortcut("n")
             .disabled(library.tree == nil)
-            Button("New Folder…") {
+            Button(String(appLocalized: "New Folder…")) {
                 showMainWindow()
                 library.newFolder()
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
             .disabled(library.tree == nil)
             Divider()
-            Button("Rename…") {
+            Button(String(appLocalized: "Rename…")) {
                 if let folder = item?.folder { library.beginRename(folder) }
             }
             .disabled(item?.folder == nil)
@@ -90,21 +101,21 @@ private struct LibraryCommands: Commands {
                 MoveToMenu(model: library, item: item.url)
             } else {
                 // 菜单栏仍会显示可用的空子菜单，改用禁用的按钮占位。
-                Button("Move To") {}
+                Button(String(appLocalized: "Move To")) {}
                     .disabled(true)
             }
             Divider()
-            Button("Import…") {
+            Button(String(appLocalized: "Import…")) {
                 showMainWindow()
                 library.importItems()
             }
             .disabled(library.tree == nil)
-            Button("Export…") {
+            Button(String(appLocalized: "Export…")) {
                 if let item { library.exportItem(item.url) }
             }
             .disabled(item == nil)
             Divider()
-            Button("Move to Trash") {
+            Button(String(appLocalized: "Move to Trash")) {
                 // 焦点值可能滞后。编辑文本时不能把账单移到废纸篓。
                 guard let item, !(NSApp.keyWindow?.firstResponder is NSText) else { return }
                 library.trash(item.url)
@@ -112,7 +123,7 @@ private struct LibraryCommands: Commands {
             .keyboardShortcut(.delete)
             .disabled(item == nil)
             Divider()
-            Button("Choose Library Folder…") {
+            Button(String(appLocalized: "Choose Library Folder…")) {
                 showMainWindow()
                 library.isChoosingRoot = true
             }

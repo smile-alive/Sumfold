@@ -40,9 +40,19 @@
   {
     "name": "upper-case-codes",
     "input": "5 ALL\n5 TRY\nUSD 100\nCNY 5\n100 USDT\n1 ETH",
-    "expected": ["5.00 ALL", "5.00 TRY", "100.00 USD", "5.00 CNY", null, null],
-    "issues": [null, null, null, null, "unknownWord:USDT", "unknownWord:ETH"],
-    "note": "大写的 ISO 代码全部认，写在前面也认；USDT 不是 USD，加密货币只认 BTC。"
+    "expected": ["5.00 ALL", "5.00 TRY", "100.00 USD", "5.00 CNY", "100.00 USDT", "1.00 ETH"],
+    "note": "大写的 ISO 代码和支持的加密货币代码都可写在数字前后。"
+  },
+  {
+    "name": "chinese-cryptocurrency-names",
+    "input": "1比特币\n以太坊 2\n2以太币\n3泰达币\n4美元币\n5索拉纳\n6币安币\n7瑞波币\n8狗狗币",
+    "expected": ["1.00 BTC", "2.00 ETH", "2.00 ETH", "3.00 USDT", "4.00 USDC", "5.00 SOL", "6.00 BNB", "7.00 XRP", "8.00 DOGE"]
+  },
+  {
+    "name": "cryptocurrency-code-boundaries",
+    "input": "1 USD\n1USDT\n1 UsDc\n1USDT房租\n1 usdc5\n1 usdtest\n1 USD房租\nUSDT余额 = 2\nUSDT余额 + 1\n1 ADA",
+    "expected": ["1.00 USD", "1.00 USDT", "1.00 USDC", null, null, null, null, "2", "3", null],
+    "issues": [null, null, null, "unknownWord:USDT房租", "unknownWord:usdc5", "unknownWord:usdtest", "unknownWord:USD房租", null, null, "unknownWord:ADA"]
   },
   {
     "name": "currency-word-alone-cannot-calculate",

@@ -22,6 +22,8 @@ struct BillFormatterTests {
         ("100 美元÷4", "100美元 ÷ 4"),
         ("USD 100+3.5万", "USD 100 + 3.5万"),
         ("5k USD in AED", "5k USD in AED"),
+        ("1 usdt+2 UsDt", "1usdt + 2UsDt"),
+        ("2 USDC+1 美元币", "2USDC + 1美元币"),
         ("  $1+$2", "  $1 + $2"),
         ("１００元＋５元", "１００元 ＋ ５元"),
     ])

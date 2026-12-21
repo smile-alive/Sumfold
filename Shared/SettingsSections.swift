@@ -55,120 +55,142 @@ struct CalculationSections: View {
 }
 
 struct RatesSections: View {
-    private static let signUpURL: URL = {
-        guard let url = URL(string: "https://openexchangerates.org/signup/free") else {
-            preconditionFailure("the sign-up URL literal does not parse")
-        }
-        return url
-    }()
-
     @Environment(LibraryModel.self) private var library
+
+    var body: some View {
+        RatesSection(model: library.ratesModel.fiat, title: "Fiat Currencies")
+        RatesSection(model: library.ratesModel.crypto, title: "Cryptocurrencies")
+    }
+}
+
+private struct RatesSection: View {
+    let model: RatesFeed
+    let title: LocalizedStringKey
     @State private var apiKey = ""
     @State private var saveError: String?
 
-    private var model: RatesModel { library.ratesModel }
+    private var key: String { apiKey.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
-        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let field = SecureField("App ID", text: $apiKey, prompt: Text("Paste your App ID"))
+        let update = lastUpdate
+        Section {
+            credentials
+            #if os(macOS)
+                LabeledContent(update.label) {
+                    HStack {
+                        update.value
+                        progress
+                        refreshButton.fixedSize()
+                    }
+                }
+            #else
+                LabeledContent(update.label) { update.value }
+                HStack {
+                    refreshButton
+                    Spacer()
+                    progress
+                }
+            #endif
+        } header: {
+            Text(title)
+        } footer: {
+            if let error = saveError ?? model.apiKeyError.map(Self.message(for:)) {
+                Text(error).settingsFooterStyle()
+            }
+            if model.apiKey != nil, let error = model.status.lastError {
+                Text(Self.message(for: error)).settingsFooterStyle()
+            }
+            if !model.hasUsableAPIKey, model.apiKeyError == nil, let url = URL(string: signUpURL) {
+                Link(destination: url) {
+                    Text("Get a free API Key")
+                        #if os(iOS)
+                            .frame(minHeight: 44)
+                        #endif
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var credentials: some View {
+        let keyLabel: LocalizedStringKey = "API Key"
+        let field = SecureField(keyLabel, text: $apiKey, prompt: Text("Paste your API Key"))
             .labelsHidden()
             .onSubmit(save)
             .onAppear { apiKey = model.apiKey ?? "" }
         let saveButton = Button("Save", action: save)
             .disabled(key == (model.apiKey ?? ""))
-        Section {
-            #if os(iOS)
-                // iOS 的 LabeledContent 放不下长输入框时会换到标签下一行，这里固定成一行。
-                HStack(spacing: 16) {
-                    Text("App ID")
-                    // 按全文宽度排版再裁剪，失焦时圆点不会截成省略号。
+        #if os(iOS)
+            // iOS 的 LabeledContent 放不下长输入框时会换到标签下一行。
+            HStack(spacing: 16) {
+                Text(keyLabel)
+                field
+                    .fixedSize()
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                    .clipped()
+                saveButton.buttonStyle(.bordered)
+            }
+        #else
+            LabeledContent(keyLabel) {
+                HStack {
                     field
-                        .fixedSize()
-                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
-                        .clipped()
-                    saveButton.buttonStyle(.bordered)
-                }
-            #else
-                LabeledContent("App ID") {
-                    HStack {
-                        field
-                        saveButton
-                    }
-                }
-            #endif
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if let error = saveError ?? model.apiKeyError {
-                    Text(error)
-                        .settingsFooterStyle()
-                }
-                Link("Get a free App ID from Open Exchange Rates", destination: Self.signUpURL)
-            }
-            .multilineTextAlignment(.leading)
-        }
-        Section {
-            switch model.source {
-            case .builtIn:
-                LabeledContent("Source", value: String(localized: "Built-in rates"))
-                LabeledContent("Date") {
-                    Text(ExchangeRates.builtIn.timestamp, format: .dateTime.year().month().day())
-                }
-            case .cached(let fetchedAt):
-                LabeledContent("Source") { Text(verbatim: "Open Exchange Rates") }
-                LabeledContent("Last Updated") {
-                    Text(fetchedAt, format: .dateTime.year().month().day().hour().minute())
+                    saveButton
                 }
             }
-            // 保留进度条的位置，避免刷新时按钮移动。
-            let progress = ProgressView()
-                .controlSize(.small)
-                .opacity(model.isRefreshing ? 1 : 0)
-                .accessibilityHidden(!model.isRefreshing)
-            #if os(iOS)
-                // 整行做成按钮，点按区域不只是文字。
-                Button {
-                    Task { await model.refresh() }
-                } label: {
-                    HStack {
-                        Text("Refresh Now")
-                        Spacer()
-                        progress
-                    }
-                }
-                .disabled(model.apiKey == nil || model.isRefreshing)
-            #else
-                LabeledContent {
-                    Button("Refresh Now") { Task { await model.refresh() } }
-                        .disabled(model.apiKey == nil || model.isRefreshing)
-                } label: {
-                    progress
-                }
-            #endif
-        } footer: {
-            if model.apiKey != nil, let error = model.status.lastError {
-                Text(Self.message(for: error))
-                    .settingsFooterStyle()
-            }
+        #endif
+    }
+
+    private var signUpURL: String {
+        switch model.provider {
+        case .openExchangeRates: "https://openexchangerates.org/signup/free"
+        case .coinMarketCap: "https://coinmarketcap.com/api/pricing/"
         }
     }
 
+    private var lastUpdate: (label: LocalizedStringKey, value: Text) {
+        if let snapshot = model.snapshot {
+            return ("Last Updated", Text(snapshot.fetchedAt, format: .dateTime.year().month().day().hour().minute()))
+        }
+        if model.provider == .openExchangeRates {
+            return ("Built-in rates", Text(ExchangeRates.builtIn.timestamp, format: .dateTime.year().month().day()))
+        }
+        return ("Last Updated", Text(verbatim: "-"))
+    }
+
+    private var refreshButton: some View {
+        Button("Refresh Now", action: model.refresh)
+            .disabled(!model.hasUsableAPIKey || model.isRefreshing)
+    }
+
+    private var progress: some View {
+        // 保留进度条的位置，避免刷新时按钮移动。
+        ProgressView()
+            .controlSize(.small)
+            .opacity(model.isRefreshing ? 1 : 0)
+            .accessibilityHidden(!model.isRefreshing)
+    }
+
     private func save() {
+        guard key != (model.apiKey ?? "") else { return }
         do {
-            try model.saveAPIKey(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+            try model.saveAPIKey(key)
             saveError = nil
         } catch {
-            saveError = RatesModel.message(for: error)
+            saveError = Self.message(for: error)
         }
+    }
+
+    private static func message(for error: KeychainError) -> String {
+        let detail = error.systemMessage ?? String(appLocalized: "Unknown error")
+        return String(appLocalized: "Keychain error \(error.status): \(detail)")
     }
 
     private static func message(for error: RatesError) -> String {
         switch error {
-        case .invalidKey: String(localized: "Update failed. The App ID isn't valid.")
-        case .quotaOrPlan:
-            String(localized: "Update failed. Check your Open Exchange Rates plan or monthly quota.")
-        case .network: String(localized: "Update failed. Couldn't reach Open Exchange Rates.")
-        case .badResponse: String(localized: "Update failed. Open Exchange Rates returned invalid data.")
-        case .cacheNotSaved: String(localized: "Rates updated, but couldn't be saved locally.")
+        case .invalidKey: String(appLocalized: "Update failed. The API Key isn't valid.")
+        case .quotaOrPlan: String(appLocalized: "Update failed. Check your plan or monthly quota.")
+        case .network: String(appLocalized: "Update failed. Couldn't reach the provider.")
+        case .badResponse: String(appLocalized: "Update failed. The provider returned invalid data.")
+        case .cacheNotSaved: String(appLocalized: "Rates updated, but couldn't be saved locally.")
         }
     }
 }

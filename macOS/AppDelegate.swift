@@ -11,19 +11,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     var openSettingsWindow: (() -> Void)?
     private var statusItem: NSStatusItem?
 
-    private lazy var statusMenu: NSMenu = {
+    private var statusMenu: NSMenu {
         let menu = NSMenu()
         menu.delegate = self
-        menu.addItem(item(String(localized: "Open Sumfold"), #selector(showMainWindow)))
-        menu.addItem(item(String(localized: "New Bill"), #selector(newBill)))
-        menu.addItem(item(String(localized: "Settings…"), #selector(showSettings)))
+        menu.addItem(item(String(appLocalized: "Open Sumfold"), #selector(showMainWindow)))
+        menu.addItem(item(String(appLocalized: "New Bill"), #selector(newBill)))
+        menu.addItem(item(String(appLocalized: "Settings…"), #selector(showSettings)))
         menu.addItem(.separator())
         menu.addItem(
             NSMenuItem(
-                title: String(localized: "Quit Sumfold"), action: #selector(NSApplication.terminate(_:)),
+                title: String(appLocalized: "Quit Sumfold"), action: #selector(NSApplication.terminate(_:)),
                 keyEquivalent: ""))
         return menu
-    }()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.appearance = Theme.saved.appearance
@@ -40,6 +40,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         Task { NSApp.terminate(nil) }
     }
 
+    // 只处理应用内的快捷键。系统关机、注销和显式退出仍走正常的终止流程。
+    func moveToMenuBar() async {
+        guard await library.saveDocument() else {
+            showMainWindow()
+            return
+        }
+        guard statusItem != nil, NSApp.modalWindow == nil else { return }
+        let windows = NSApp.windows.filter {
+            $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized)
+        }
+        guard windows.allSatisfy({ $0.attachedSheet == nil }) else { return }
+        for window in windows { window.performClose(nil) }
+        guard !windows.contains(where: { $0.isVisible || $0.isMiniaturized }) else { return }
+        NSApp.setActivationPolicy(.accessory)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard sender.activationPolicy() == .accessory else { return true }
+        showMainWindow()
+        return false
+    }
+
     /// 保存在主 actor 之外进行，先回复稍后退出，存完再答复。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
@@ -51,12 +73,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func confirmQuitWithoutSaving() -> Bool {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Your latest changes to this bill couldn't be saved.")
+        alert.messageText = String(appLocalized: "Your latest changes to this bill couldn't be saved.")
         alert.informativeText = library.failure?.message ?? ""
         // 避免主窗口重复报告同一错误。
         library.failure = nil
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.addButton(withTitle: String(localized: "Quit Anyway"))
+        alert.addButton(withTitle: String(appLocalized: "Cancel"))
+        alert.addButton(withTitle: String(appLocalized: "Quit Anyway"))
         alert.buttons[1].hasDestructiveAction = true
         return alert.runModal() == .alertSecondButtonReturn
     }
@@ -71,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
             item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
             statusItem = item
         } else if !visible, let item = statusItem {
+            restoreDockIcon()
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
         }
@@ -96,9 +119,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menuItem.action == #selector(newBill) ? library.tree != nil : true
     }
 
+    private func restoreDockIcon() {
+        if NSApp.activationPolicy() == .accessory {
+            NSApp.setActivationPolicy(.regular)
+        }
+    }
+
     @objc func showMainWindow() {
-        NSApp.activate()
+        restoreDockIcon()
         openMainWindow?()
+        activateAfterOpeningWindow()
     }
 
     @objc private func newBill() {
@@ -107,8 +137,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     @objc private func showSettings() {
-        NSApp.activate()
+        restoreDockIcon()
         openSettingsWindow?()
+        activateAfterOpeningWindow()
+    }
+
+    private func activateAfterOpeningWindow() {
+        // 状态栏点击不会自动激活应用，协作式 NSApp.activate() 在其他应用处于前台时会被忽略。
+        NSApp.activate(ignoringOtherApps: true)
+        Task { @MainActor in
+            await Task.yield()
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     private func item(_ title: String, _ action: Selector) -> NSMenuItem {

@@ -1,27 +1,27 @@
 import Foundation
 import Security
 
-/// 未签名的 `swift test` 无法使用数据保护钥匙串，因此用登录钥匙串保存 App ID。
+/// 未签名的 `swift test` 无法使用数据保护钥匙串，因此用登录钥匙串保存密钥。
 /// 应用需保持签名稳定，避免重新构建后反复请求钥匙串授权。
 public struct APIKeyStore: Sendable {
-    public static let account = "openexchangerates-api-key"
-
+    private let account: String
     public let service: String
 
     /// 应用使用 bundle ID，测试各用独立的 service。
-    public init(service: String) {
+    public init(service: String, provider: RatesProvider) {
         self.service = service
+        account = provider.keychainAccount
     }
 
     private var query: [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: Self.account,
+            kSecAttrAccount as String: account,
         ]
     }
 
-    /// 未存储 App ID 时返回 nil。
+    /// 未存储密钥时返回 nil。
     public func read() throws(KeychainError) -> String? {
         var query = query
         query[kSecReturnData as String] = true

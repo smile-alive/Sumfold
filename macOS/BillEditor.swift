@@ -12,7 +12,7 @@ struct BillEditor: View {
     var body: some View {
         let evaluation = document.evaluation
         VStack(spacing: 0) {
-            if model.ratesModel.source == .builtIn {
+            if model.ratesModel.fiat.snapshot == nil {
                 BuiltInRatesBanner()
                 Divider()
             }
@@ -28,7 +28,7 @@ struct BillEditor: View {
                 Spacer()
                 switch evaluation.total {
                 case .value(let total):
-                    Text(total.result)
+                    Text(total.formatted(precision: model.precision))
                         .monospacedDigit()
                         .textSelection(.enabled)
                 case .cannotCalculate where !totalIssueHeld:

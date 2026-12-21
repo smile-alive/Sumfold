@@ -180,7 +180,7 @@ final class LibraryModel {
                 #if os(iOS)
                     rootWarning = message
                 #else
-                    failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                    failure = Failure(title: String(appLocalized: "Couldn't Open the Folder"), message: message)
                 #endif
             } else {
                 reportWatchWarning(warning)
@@ -245,7 +245,7 @@ final class LibraryModel {
 
     func reportWatchWarning(_ message: String?) {
         guard let message else { return }
-        failure = Failure(title: String(localized: "Folder Changes Won't Sync"), message: message)
+        failure = Failure(title: String(appLocalized: "Folder Changes Won't Sync"), message: message)
     }
 
     func stopWatching() {
@@ -295,7 +295,7 @@ final class LibraryModel {
         do {
             try await document?.reloadFromDisk()
         } catch {
-            fail(String(localized: "Couldn't Reload the Bill"), error)
+            fail(String(appLocalized: "Couldn't Reload the Bill"), error)
         }
     }
 
@@ -393,7 +393,7 @@ final class LibraryModel {
             document = opened
         case .failure(let error):
             document = nil
-            fail(String(localized: "Couldn't Open the Bill"), error)
+            fail(String(appLocalized: "Couldn't Open the Bill"), error)
         case nil:
             document = nil
         }
@@ -424,7 +424,7 @@ final class LibraryModel {
     }
 
     func reportSaveError(_ error: any Error) {
-        fail(String(localized: "Couldn't Save the Bill"), error)
+        fail(String(appLocalized: "Couldn't Save the Bill"), error)
     }
 
     private func fail(_ title: String, _ error: any Error) {
@@ -527,8 +527,8 @@ final class LibraryModel {
 
     func newBill(in folder: URL? = nil) {
         guard let folder = folder ?? shownSelectedBill?.deletingLastPathComponent() ?? targetFolder else { return }
-        perform(String(localized: "Couldn't Create the Bill")) { [self] in
-            let bill = try Library.createBill(in: folder, base: String(localized: "Untitled"))
+        perform(String(appLocalized: "Couldn't Create the Bill")) { [self] in
+            let bill = try Library.createBill(in: folder, base: String(appLocalized: "Untitled"))
             newBillToOpen = bill
             selectedBill = bill
             await documentSwitchSettled()
@@ -567,7 +567,7 @@ final class LibraryModel {
     func newFolder(in folder: URL? = nil) {
         guard let folder = folder ?? targetFolder else { return }
         folderNaming = .create(in: folder)
-        folderName = String(localized: "Untitled Folder")
+        folderName = String(appLocalized: "Untitled Folder")
     }
 
     func beginRename(_ folder: URL) {
@@ -582,25 +582,25 @@ final class LibraryModel {
         switch naming {
         case .create(let parent):
             // 保存期间可能又开了命名框，名称要在这里取。
-            perform(String(localized: "Couldn't Create the Folder")) { [folderName] in
+            perform(String(appLocalized: "Couldn't Create the Folder")) { [folderName] in
                 _ = try Library.createFolder(in: parent, base: folderName)
             }
         case .rename(let url):
             guard !isRoot(url) else { return assertionFailure("renaming the library root") }
-            perform(String(localized: "Couldn't Rename the Folder")) { [self, folderName] in
+            perform(String(appLocalized: "Couldn't Rename the Folder")) { [self, folderName] in
                 relocate(url, to: try Library.rename(url, to: folderName))
             }
         }
     }
 
     func move(_ url: URL, into folder: URL) {
-        perform(String(localized: "Couldn't Move"), on: url) { [self] in
+        perform(String(appLocalized: "Couldn't Move"), on: url) { [self] in
             relocate($0, to: try Library.move($0, into: folder))
         }
     }
 
     func trash(_ url: URL) {
-        perform(String(localized: "Couldn't Delete"), on: url) { _ = try Library.trash($0) }
+        perform(String(appLocalized: "Couldn't Delete"), on: url) { _ = try Library.trash($0) }
     }
 
     #if os(iOS)
@@ -638,9 +638,9 @@ final class LibraryModel {
             pendingTrash = PendingTrash(url: url, title: title)
             tree = tree.map { Self.removing(url, from: $0) }
             trashUndoManager.registerUndo(withTarget: self) { $0.undoTrash() }
-            trashUndoManager.setActionName(String(localized: "Delete"))
+            trashUndoManager.setActionName(String(appLocalized: "Delete"))
             // 提示条 5 秒后收起，VoiceOver 不播报就听不到还能撤销。
-            AccessibilityNotification.Announcement(String(localized: "Deleted \"\(title)\"")).post()
+            AccessibilityNotification.Announcement(String(appLocalized: "Deleted \"\(title)\"")).post()
             pendingTrashTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
                 guard !Task.isCancelled else { return }
@@ -665,7 +665,7 @@ final class LibraryModel {
             // 真正删除后撤销菜单不能再指向这份账单。
             trashUndoManager.removeAllActions()
             pendingTrash = nil
-            return perform(String(localized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
+            return perform(String(appLocalized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
         }
 
         /// 进入后台时系统随时可能挂起 app，申请后台时间把保存和删除做完。
@@ -706,9 +706,9 @@ final class LibraryModel {
             panel.allowedContentTypes = [.sumfoldBill, .folder]
             panel.allowsMultipleSelection = true
             panel.canChooseDirectories = true
-            panel.prompt = String(localized: "Import")
+            panel.prompt = String(appLocalized: "Import")
             guard panel.runModal() == .OK else { return }
-            perform(String(localized: "Couldn't Import")) { [self] in
+            perform(String(appLocalized: "Couldn't Import")) { [self] in
                 let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
                 // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
                 if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
@@ -716,7 +716,7 @@ final class LibraryModel {
                 }
                 if !result.failures.isEmpty {
                     failure = Failure(
-                        title: String(localized: "Couldn't Import"),
+                        title: String(appLocalized: "Couldn't Import"),
                         message: result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n"))
                 }
             }
@@ -728,9 +728,9 @@ final class LibraryModel {
             panel.canChooseFiles = false
             panel.canChooseDirectories = true
             panel.canCreateDirectories = true
-            panel.prompt = String(localized: "Export")
+            panel.prompt = String(appLocalized: "Export")
             guard panel.runModal() == .OK, let destination = panel.url else { return }
-            perform(String(localized: "Couldn't Export"), on: url) {
+            perform(String(appLocalized: "Couldn't Export"), on: url) {
                 _ = try Library.export($0, to: destination, libraryRoot: root)
             }
         }
@@ -801,21 +801,21 @@ final class LibraryModel {
         switch error {
         case LibraryError.invalidName(let name):
             String(
-                localized:
+                appLocalized:
                     "\"\(name)\" isn't a valid name. Avoid leading dots, \"/\" or \":\", and extensions like .app."
             )
         case LibraryError.moveIntoItself:
-            String(localized: "A folder can't be moved into itself.")
+            String(appLocalized: "A folder can't be moved into itself.")
         case LibraryError.notABill(let name):
-            String(localized: "\"\(name)\" isn't a .\(Library.billExtension) file, so it can't be imported.")
+            String(appLocalized: "\"\(name)\" isn't a .\(Library.billExtension) file, so it can't be imported.")
         case LibraryError.alreadyInLibrary(let name):
-            String(localized: "\"\(name)\" is already in the library.")
+            String(appLocalized: "\"\(name)\" is already in the library.")
         case LibraryError.copyIntoItself(let name):
-            String(localized: "\"\(name)\" contains the destination folder.")
+            String(appLocalized: "\"\(name)\" contains the destination folder.")
         case LibraryError.exportIntoLibrary:
-            String(localized: "Choose a folder outside the library to export to.")
+            String(appLocalized: "Choose a folder outside the library to export to.")
         case DirectoryWatcherError.unavailable:
-            String(localized: "Can't watch the library folder. External changes won't update automatically.")
+            String(appLocalized: "Can't watch the library folder. External changes won't update automatically.")
         default:
             error.localizedDescription
         }
