@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.appearsActive) private var appearsActive
     @FocusState private var isSearchFocused: Bool
     @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
     /// 列表和画廊用不同的分栏值隐藏侧栏，切换视图时只保留显隐状态。
@@ -54,18 +55,22 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 760, minHeight: 480)
+        .onChange(of: appearsActive, initial: true) { _, isActive in
+            if isActive { model.ratesModel.refreshIfNeeded() }
+        }
         .onDisappear { Task { await model.saveDocument() } }
         .fileImporter(isPresented: $model.isChoosingRoot, allowedContentTypes: [.folder]) { result in
             switch result {
             case .success(let url):
                 Task {
                     if let message = await model.chooseRoot(url) {
-                        model.failure = Failure(title: String(localized: "Couldn't Open the Folder"), message: message)
+                        model.failure = Failure(
+                            title: String(appLocalized: "Couldn't Open the Folder"), message: message)
                     }
                 }
             case .failure(let error):
                 model.failure = Failure(
-                    title: String(localized: "Couldn't Open the Folder"), message: error.localizedDescription)
+                    title: String(appLocalized: "Couldn't Open the Folder"), message: error.localizedDescription)
             }
         }
         .alert(folderNamingTitle, item: $model.folderNaming) { naming in

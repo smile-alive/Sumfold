@@ -47,21 +47,24 @@ struct RowStyle {
     func date(of bill: Bill) -> String {
         let date = sort.date(of: bill)
         let today = Calendar.current.isDateInToday(date)
-        return date.formatted(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+        return date.formatted(
+            Date.FormatStyle(date: today ? .omitted : .numeric, time: today ? .shortened : .omitted)
+                .locale(AppLanguage.shared.locale))
     }
 }
 
 extension DateGroup {
     var title: String {
         switch self {
-        case .today: String(localized: "Today")
-        case .yesterday: String(localized: "Yesterday")
-        case .previous7Days: String(localized: "Previous 7 Days")
-        case .previous30Days: String(localized: "Previous 30 Days")
-        case .month(let month): Calendar.current.standaloneMonthSymbols[month - 1]
+        case .today: String(appLocalized: "Today")
+        case .yesterday: String(appLocalized: "Yesterday")
+        case .previous7Days: String(appLocalized: "Previous 7 Days")
+        case .previous30Days: String(appLocalized: "Previous 30 Days")
+        case .month(let month): AppLanguage.shared.locale.calendar.standaloneMonthSymbols[month - 1]
         case .year(let year):
-            Calendar.current.date(from: DateComponents(year: year)).map { $0.formatted(.dateTime.year()) }
-                ?? "\(year)"
+            Calendar.current.date(from: DateComponents(year: year)).map {
+                $0.formatted(.dateTime.year().locale(AppLanguage.shared.locale))
+            } ?? "\(year)"
         }
     }
 }
@@ -72,7 +75,7 @@ struct MoveToMenu: View {
     let item: URL
 
     var body: some View {
-        Menu("Move To", systemImage: "folder") {
+        Menu(String(appLocalized: "Move To"), systemImage: "folder") {
             if let tree = model.tree {
                 ForEach(destinations(in: tree)) { folder in
                     Button(model.displayPath(of: folder.url)) { model.move(item, into: folder.url) }
@@ -117,11 +120,12 @@ extension LibraryModel {
 extension LineIssue {
     var hint: String {
         switch self {
-        case .cannotCalculate: String(localized: "Can't calculate")
-        case .nameIsReserved(let name): String(localized: "\"\(name)\" is reserved")
-        case .nameStartsWithDigit: String(localized: "Names can't start with a digit")
-        case .unknownWord(let word): String(localized: "Unknown \"\(word)\"")
-        case .sumMixesNumbers(let line): String(localized: "Line \(line) has no currency and can't be added to amounts")
+        case .cannotCalculate: String(appLocalized: "Can't calculate")
+        case .nameIsReserved(let name): String(appLocalized: "\"\(name)\" is reserved")
+        case .nameStartsWithDigit: String(appLocalized: "Names can't start with a digit")
+        case .unknownWord(let word): String(appLocalized: "Unknown \"\(word)\"")
+        case .sumMixesNumbers(let line):
+            String(appLocalized: "Line \(line) has no currency and can't be added to amounts")
         }
     }
 }

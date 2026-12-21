@@ -1,6 +1,6 @@
 import Foundation
 
-/// `rates[code]` 表示一单位基准货币可兑换的目标货币数量。
+/// `rates[code]` 表示 1 USD 可兑换的目标货币数量。
 public struct ExchangeRates: Sendable, Hashable, Decodable {
     public var timestamp: Date
     public var rates: [String: Decimal]
@@ -10,14 +10,46 @@ public struct ExchangeRates: Sendable, Hashable, Decodable {
         self.rates = rates
     }
 
+    package init?(timestamp: Date, usdPrices: [Cryptocurrency: Decimal]) {
+        guard !usdPrices.isEmpty else { return nil }
+        var rates: [String: Decimal] = [:]
+        for (currency, price) in usdPrices {
+            guard price.isFinite, price > 0 else { return nil }
+            let units = Decimal(1).divided(by: price)
+            guard units.isFinite, units > 0 else { return nil }
+            rates[currency.rawValue] = units
+        }
+        self.init(timestamp: timestamp, rates: rates)
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case timestamp, rates
+        case base, timestamp, rates
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         timestamp = Date(timeIntervalSince1970: try container.decode(TimeInterval.self, forKey: .timestamp))
-        rates = try container.decode([String: Decimal].self, forKey: .rates)
+        let base = try container.decode(String.self, forKey: .base)
+        guard Currencies.codes.contains(base) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .base, in: container, debugDescription: "Unknown base currency.")
+        }
+        var quotes = try container.decode([String: Decimal].self, forKey: .rates)
+        guard !quotes.isEmpty, (quotes[base] ?? 1) == 1 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .rates, in: container, debugDescription: "Missing rates or invalid base currency quote.")
+        }
+        quotes[base] = 1
+        guard let usd = quotes["USD"], usd.isFinite, usd > 0 else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .rates, in: container, debugDescription: "Missing or invalid USD quote.")
+        }
+        let normalized = usd == 1 ? quotes : quotes.mapValues { $0.divided(by: usd) }
+        guard normalized.values.allSatisfy({ $0.isFinite && $0 > 0 }) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .rates, in: container, debugDescription: "Invalid normalized rates.")
+        }
+        rates = normalized
     }
 
     /// 跨币种换算缺少汇率或结果溢出时返回 nil。

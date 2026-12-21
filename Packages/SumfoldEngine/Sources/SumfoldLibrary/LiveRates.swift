@@ -12,51 +12,78 @@ public enum RatesError: Error, Sendable, Hashable {
 }
 
 public struct RatesSnapshot: Sendable, Hashable {
+    public let provider: RatesProvider
     public let rates: ExchangeRates
     /// 刷新间隔按本机发起请求的时间计算，与供应商的快照时间无关。
     public let fetchedAt: Date
     public let response: Data
 
-    public init(response: Data, fetchedAt: Date) throws(RatesError) {
-        // 缓存按 UTF-8 字符串保存原始响应。
-        guard String(validating: response, as: UTF8.self) != nil,
-            let rates = try? JSONDecoder().decode(ExchangeRates.self, from: response)
-        else { throw .badResponse }
-        guard !rates.rates.isEmpty, rates.rates.values.allSatisfy({ $0.isFinite && $0 > 0 }) else {
-            throw .badResponse
+    public init(provider: RatesProvider, response: Data, fetchedAt: Date) throws(RatesError) {
+        guard String(validating: response, as: UTF8.self) != nil else { throw .badResponse }
+        switch provider {
+        case .openExchangeRates:
+            guard var fiat = try? JSONDecoder().decode(ExchangeRates.self, from: response) else {
+                throw .badResponse
+            }
+            // 旧缓存和新响应都可能带 BTC，不能让它替代 CoinMarketCap 的报价。
+            fiat.rates = fiat.rates.filter { Currencies.fiatCodes.contains($0.key) }
+            guard fiat.rates.count > 1 else { throw .badResponse }
+            rates = fiat
+        case .coinMarketCap:
+            rates = try CoinMarketCap.decode(response, fetchedAt: fetchedAt)
         }
-        self.rates = rates
+        self.provider = provider
         self.fetchedAt = fetchedAt
         self.response = response
     }
 }
 
-/// 接口文档见 https://docs.openexchangerates.org/reference/latest-json
-public enum OpenExchangeRates {
-    private static let latestURL: URL = {
-        guard let url = URL(string: "https://openexchangerates.org/api/latest.json") else {
-            preconditionFailure("The latest.json URL literal is invalid.")
-        }
-        return url
-    }()
+public enum RatesProvider: Sendable {
+    case openExchangeRates
+    case coinMarketCap
 
-    public static func latest(
+    var keychainAccount: String {
+        switch self {
+        case .openExchangeRates: "openexchangerates-api-key"
+        case .coinMarketCap: "coinmarketcap-api-key"
+        }
+    }
+
+    var cacheFileName: String {
+        switch self {
+        case .openExchangeRates: "rates.json"
+        case .coinMarketCap: "crypto-rates.json"
+        }
+    }
+
+    private func request(apiKey: String) -> URLRequest {
+        switch self {
+        case .openExchangeRates:
+            guard let url = URL(string: "https://openexchangerates.org/api/latest.json") else {
+                preconditionFailure("Invalid Open Exchange Rates URL")
+            }
+            let latest = url.appending(queryItems: [URLQueryItem(name: "app_id", value: apiKey)])
+            return URLRequest(url: latest, cachePolicy: .reloadIgnoringLocalCacheData)
+        case .coinMarketCap:
+            return CoinMarketCap.request(apiKey: apiKey)
+        }
+    }
+
+    public func latest(
         apiKey: String, session: URLSession, now: Date = .now
     ) async throws(RatesError)
         -> RatesSnapshot
     {
-        let url = latestURL.appending(queryItems: [URLQueryItem(name: "app_id", value: apiKey)])
-        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await session.data(for: request(apiKey: apiKey))
         } catch {
             throw .network
         }
         guard let http = response as? HTTPURLResponse else { throw .badResponse }
         switch http.statusCode {
-        case 200: return try RatesSnapshot(response: data, fetchedAt: now)
+        case 200: return try RatesSnapshot(provider: self, response: data, fetchedAt: now)
         case 401: throw .invalidKey
         case 403, 429: throw .quotaOrPlan
         default: throw .badResponse
@@ -65,21 +92,19 @@ public enum OpenExchangeRates {
 }
 
 public enum RatesCache {
-    public static let fileName = "rates.json"
-
     private struct File: Codable {
         var fetchedAt: Date
         var response: String
     }
 
     /// 缓存缺失或无效时返回 nil。
-    public static func load(from directory: URL) -> RatesSnapshot? {
+    public static func load(for provider: RatesProvider, from directory: URL) -> RatesSnapshot? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        guard let data = try? Data(contentsOf: directory.appending(path: fileName)),
+        guard let data = try? Data(contentsOf: directory.appending(path: provider.cacheFileName)),
             let file = try? decoder.decode(File.self, from: data)
         else { return nil }
-        return try? RatesSnapshot(response: Data(file.response.utf8), fetchedAt: file.fetchedAt)
+        return try? RatesSnapshot(provider: provider, response: Data(file.response.utf8), fetchedAt: file.fetchedAt)
     }
 
     public static func save(_ snapshot: RatesSnapshot, to directory: URL) throws {
@@ -87,13 +112,12 @@ public enum RatesCache {
         encoder.dateEncodingStrategy = .secondsSince1970
         let file = File(fetchedAt: snapshot.fetchedAt, response: String(decoding: snapshot.response, as: UTF8.self))
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try encoder.encode(file).write(to: directory.appending(path: fileName), options: .atomic)
+        try encoder.encode(file).write(to: directory.appending(path: snapshot.provider.cacheFileName), options: .atomic)
     }
-}
 
-public enum RatesSource: Sendable, Hashable {
-    case builtIn
-    case cached(fetchedAt: Date)
+    public static func clear(for provider: RatesProvider, from directory: URL) {
+        try? FileManager.default.removeItem(at: directory.appending(path: provider.cacheFileName))
+    }
 }
 
 public struct RatesStatus: Sendable, Hashable {
@@ -107,13 +131,8 @@ public struct RatesStatus: Sendable, Hashable {
         self.snapshot = snapshot
     }
 
-    public var source: RatesSource {
-        snapshot.map { .cached(fetchedAt: $0.fetchedAt) } ?? .builtIn
-    }
-
     /// 失败后也要等一个刷新周期，避免频繁重试耗尽额度。
-    public func shouldRefresh(atLaunch: Bool, now: Date) -> Bool {
-        if atLaunch { return true }
+    public func shouldRefresh(now: Date) -> Bool {
         guard let latest = [snapshot?.fetchedAt, lastAttemptAt].compactMap({ $0 }).max() else { return true }
         return now.timeIntervalSince(latest) >= Self.refreshInterval
     }
@@ -134,10 +153,10 @@ public struct RatesStatus: Sendable, Hashable {
 
     /// 调用方须确认请求仍有效后再提交，避免过期响应覆盖新缓存。
     public static func fetch(
-        apiKey: String, session: URLSession, now: Date = .now
+        provider: RatesProvider, apiKey: String, session: URLSession, now: Date = .now
     ) async -> Result<RatesSnapshot, RatesError> {
         do throws(RatesError) {
-            return .success(try await OpenExchangeRates.latest(apiKey: apiKey, session: session, now: now))
+            return .success(try await provider.latest(apiKey: apiKey, session: session, now: now))
         } catch {
             return .failure(error)
         }

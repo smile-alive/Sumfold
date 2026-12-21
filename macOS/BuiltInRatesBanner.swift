@@ -7,11 +7,12 @@ struct BuiltInRatesBanner: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        let date = ExchangeRates.builtIn.timestamp.formatted(date: .abbreviated, time: .omitted)
+        let date = ExchangeRates.builtIn.timestamp.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.shared.locale))
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .symbolRenderingMode(.multicolor)
-            Text("Using built-in exchange rates (\(date)).")
+            Text("Using built-in fiat rates (\(date)).")
             Spacer()
             Button("Rates Settings…") {
                 model.settingsTab = .rates

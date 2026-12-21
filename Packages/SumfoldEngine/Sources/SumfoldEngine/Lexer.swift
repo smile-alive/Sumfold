@@ -410,16 +410,20 @@ enum Lexer {
         _ bytes: UnsafeBufferPointer<UInt8>, at start: Int
     ) -> (code: String, end: Int, prefixable: Bool)? {
         if let match = CurrencyTrie.shared.longestMatch(bytes, at: start) { return (match.code, match.end, true) }
-        guard let code = lowercaseCode(bytes, at: start) else { return nil }
-        return (code, start + 3, false)
+        guard let match = lowercaseCode(bytes, at: start) else { return nil }
+        return (match.code, match.end, false)
     }
 
-    private static func lowercaseCode(_ bytes: UnsafeBufferPointer<UInt8>, at start: Int) -> String? {
-        let end = start + 3
-        guard end <= bytes.count, (start..<end).allSatisfy({ Byte.isLetter(bytes[$0]) }), !continuesWord(bytes, at: end)
-        else { return nil }
+    private static func lowercaseCode(
+        _ bytes: UnsafeBufferPointer<UInt8>, at start: Int
+    ) -> (code: String, end: Int)? {
+        var end = start + 3
+        guard end <= bytes.count, (start..<end).allSatisfy({ Byte.isLetter(bytes[$0]) }) else { return nil }
+        if end < bytes.count, Byte.isLetter(bytes[end]) { end += 1 }
+        guard !continuesWord(bytes, at: end) else { return nil }
         let key = String(decoding: (start..<end).map { Byte.lowercased(bytes[$0]) }, as: UTF8.self)
-        return Currencies.lowercaseCodes[key]
+        guard let code = Currencies.lowercaseCodes[key] else { return nil }
+        return (code, end)
     }
 
     /// 直接构造 Decimal，避免二进制浮点误差。超过 38 位有效数字时拒绝计算，防止静默截断。

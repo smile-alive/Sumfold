@@ -60,6 +60,22 @@ struct CalculatorTests {
                 == Array(repeating: Calculator.format(100, currency: iso), count: 3))
     }
 
+    @Test(arguments: Cryptocurrency.allCases)
+    func cryptocurrencyCodesUseTheSameSyntaxAndPrecision(coin: Cryptocurrency) {
+        let code = coin.rawValue
+        let mixed = code.capitalized
+        let lower = code.lowercased()
+        let lines = Calculator.evaluate(
+            "\(code) 1\n1\(lower)\n1 in \(mixed)\n\(lower) 1\n\(mixed) = 1\n0.123456785 \(code)\n1.2300 \(code)"
+        ).lines
+
+        #expect(
+            lines.map(\.result) == [
+                "1.00 \(code)", "1.00 \(code)", "1.00 \(code)", nil, nil, "0.12345679 \(code)", "1.23 \(code)",
+            ])
+        #expect(lines.map(\.issue) == [nil, nil, nil, .unknownWord(lower), .nameIsReserved(mixed), nil, nil])
+    }
+
     @Test func fileTotalsKeepUnroundedValuesForConversion() throws {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 7, "AUD": 1.5])
         let rent = try #require(Calculator.evaluate("房租 = ¥4800", rates: rates).total.fileTotal)
@@ -144,6 +160,16 @@ struct CalculatorTests {
         #expect(Calculator.format(1, currency: "UYI", precision: 6) == "1 UYI")
     }
 
+    @Test func fileTotalFormattedCapsCurrencyDigitsAtTwo() {
+        #expect(Calculator.evaluate("1000 JPY").total.fileTotal?.formatted(precision: 2) == "1,000 JPY")
+        #expect(Calculator.evaluate("$12.5").total.fileTotal?.formatted(precision: 0) == "12.50 USD")
+        #expect(Calculator.evaluate("100.12345678 USDT").total.fileTotal?.formatted(precision: 4) == "100.12 USDT")
+        #expect(Calculator.evaluate("0.006 BTC").total.fileTotal?.formatted(precision: 4) == "0.01 BTC")
+        #expect(Calculator.evaluate("12.345 KWD").total.fileTotal?.formatted(precision: 4) == "12.35 KWD")
+        #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 2) == "12.35")
+        #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 4) == "12.3456")
+    }
+
     @Test(
         arguments: [
             ("USD", "8.00 USD", 8), ("USD", "-8.00 USD", -8), ("CNY", "4,800.00 CNY", 4800),
@@ -160,7 +186,7 @@ struct CalculatorTests {
         #expect(lines.map(\.result) == ["-1.01 EUR", "5.25 USD", "4,800.00 CNY", "100.00 HKD"])
     }
 
-    @Test func bitcoinUsesTheFiatRates() {
+    @Test func bitcoinConvertsUsingASuppliedQuote() {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "BTC": 0.00001])
 
         #expect(

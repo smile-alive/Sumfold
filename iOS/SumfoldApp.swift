@@ -8,6 +8,7 @@ struct SumfoldApp: App {
         WindowGroup {
             RootView()
                 .environment(library)
+                .environment(\.locale, AppLanguage.shared.locale)
         }
     }
 }

@@ -75,10 +75,10 @@
   },
   {
     "name": "names-that-are-not-currency-writings",
-    "input": "Yuan = 1\nYuan\nDOLLAR = 2\nDOLLAR\ntry = 3\ntry\nusdt = 4\nusdt\nUSD1 = 5\nUSD1\ndollars_2 = 6\ndollars_2\n元宝 = 7\n元宝\n¥ 1 = 8",
+    "input": "Yuan = 1\nYuan\nDOLLAR = 2\nDOLLAR\ntry = 3\ntry\nada = 4\nada\nUSD1 = 5\nUSD1\ndollars_2 = 6\ndollars_2\n元宝 = 7\n元宝\n¥ 1 = 8",
     "expected": ["1", "1", "2", "2", "3", "3", "4", "4", "5", "5", "6", "6", "7", "7", null],
     "issues": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, "cannotCalculate"],
-    "note": "大小写不符的英文名、不在 18 个里的小写词、比币种写法长的词都是合法名字。¥ 1 不是币种写法也不是单个词，报 无法计算。"
+    "note": "大小写不符的英文名、不受支持的小写币种代码、比币种写法长的词都是合法名字。¥ 1 不是币种写法也不是单个词，报 无法计算。"
   },
   { "name": "variable-name-with-underscore", "input": "x_y = 7\nx_y * 2", "expected": ["7", "14"] },
   { "name": "chinese-name-with-digit", "input": "项目1 = 5\n项目1 * 2", "expected": ["5", "10"] },

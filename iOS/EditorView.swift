@@ -16,6 +16,7 @@ struct EditorView: UIViewRepresentable {
     func makeUIView(context: Context) -> EditorTextView {
         let coordinator = context.coordinator
         let textView = EditorTextView()
+        textView.interfaceLocale = context.environment.locale
         textView.delegate = coordinator
         textView.takesFocusWhenShown = takesFocus
         textView.formatter = { [document] text in
@@ -38,6 +39,7 @@ struct EditorView: UIViewRepresentable {
 
     func updateUIView(_ textView: EditorTextView, context: Context) {
         let coordinator = context.coordinator
+        textView.interfaceLocale = context.environment.locale
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount
             textView.load(document.text, evaluation: document.evaluation)
@@ -378,6 +380,12 @@ final class EditorTextView: UITextView {
     }
 
     // MARK: Layout
+
+    var interfaceLocale = Locale.autoupdatingCurrent {
+        didSet {
+            if interfaceLocale != oldValue { decorateViewport() }
+        }
+    }
 
     private var resultsWidth: CGFloat {
         min(max(bounds.width * 0.38, 110), 240)

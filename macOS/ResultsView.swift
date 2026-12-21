@@ -11,9 +11,6 @@ final class ResultsView: NSView {
         var baseline: CGFloat
     }
 
-    private static let resultLabel = String(localized: "Result")
-    private static let hintLabel = String(localized: "Hint")
-
     /// 先设置 frame，悬停提示和无障碍元素都依赖右边缘的位置。
     var items: [Item] = [] {
         didSet {
@@ -97,6 +94,8 @@ final class ResultsView: NSView {
 
     private func updateResultElements() {
         guard let textView = superview else { return }
+        let resultLabel = String(appLocalized: "Result")
+        let hintLabel = String(appLocalized: "Hint")
         while resultElements.count < items.count {
             let element = ResultElement(view: self)
             element.setAccessibilityRole(.staticText)
@@ -105,7 +104,7 @@ final class ResultsView: NSView {
         }
         resultElements.removeLast(resultElements.count - items.count)
         for (element, item) in zip(resultElements, items) {
-            element.setAccessibilityLabel(item.isHint ? Self.hintLabel : Self.resultLabel)
+            element.setAccessibilityLabel(item.isHint ? hintLabel : resultLabel)
             element.setAccessibilityValue(item.text)
             element.rect = frame(of: item)
         }

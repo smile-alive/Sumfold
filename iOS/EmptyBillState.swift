@@ -39,7 +39,8 @@ private struct EmptyBillRows: View {
     ]
 
     var body: some View {
-        let date = Date.now.formatted(date: .omitted, time: .shortened)
+        let date = Date.now.formatted(
+            Date.FormatStyle(date: .omitted, time: .shortened).locale(AppLanguage.shared.locale))
         VStack(spacing: 12) {
             ForEach(Self.samples.indices, id: \.self) { index in
                 let sample = Self.samples[index]

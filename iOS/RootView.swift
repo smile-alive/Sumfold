@@ -53,6 +53,9 @@ struct RootView: View {
             @unknown default: break
             }
         }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { model.ratesModel.refreshIfNeeded() }
+        }
         .sheet(isPresented: $model.isShowingSettings) { SettingsView() }
         .alert(folderNamingTitle, item: $model.folderNaming) { naming in
             TextField("Name", text: $model.folderName)
