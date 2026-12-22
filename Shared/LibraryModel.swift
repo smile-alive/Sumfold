@@ -505,7 +505,7 @@ final class LibraryModel {
         return nil
     }
 
-    private var targetFolder: URL? { selectedFolder ?? root }
+    var targetFolder: URL? { selectedFolder ?? root }
 
     private func isRoot(_ url: URL) -> Bool {
         root?.standardizedFileURL.path == url.standardizedFileURL.path
@@ -702,43 +702,6 @@ final class LibraryModel {
         }
     #endif
 
-    #if os(macOS)
-        func importItems() {
-            guard let root, let folder = targetFolder else { return }
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.sumfoldBill, .folder]
-            panel.allowsMultipleSelection = true
-            panel.canChooseDirectories = true
-            panel.prompt = String(appLocalized: "Import")
-            guard panel.runModal() == .OK else { return }
-            perform(String(appLocalized: "Couldn't Import")) { [self] in
-                let result = Library.importItems(panel.urls, into: folder, libraryRoot: root)
-                // 导入文件夹时保留选中项，文件夹内的第一份账单取决于排序。
-                if let first = result.imported.first(where: { $0.pathExtension == Library.billExtension }) {
-                    selectedBill = first
-                }
-                if !result.failures.isEmpty {
-                    failure = Failure(
-                        title: String(appLocalized: "Couldn't Import"),
-                        message: result.failures.map { Self.message(for: $0.error) }.joined(separator: "\n"))
-                }
-            }
-        }
-
-        func exportItem(_ url: URL) {
-            guard let root else { return }
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = false
-            panel.canChooseDirectories = true
-            panel.canCreateDirectories = true
-            panel.prompt = String(appLocalized: "Export")
-            guard panel.runModal() == .OK, let destination = panel.url else { return }
-            perform(String(appLocalized: "Couldn't Export"), on: url) {
-                _ = try Library.export($0, to: destination, libraryRoot: root)
-            }
-        }
-    #endif
-
     func copyTotal(of bill: Bill) {
         guard let total = bill.total else { return }
         copy(total.result(precision: precision))
@@ -755,7 +718,7 @@ final class LibraryModel {
 
     /// 移动、删除或导出前先等保存完成，确保操作包含最新编辑，在途的写入也不会把移走的账单写回原处。
     @discardableResult
-    private func perform(_ title: String, _ operation: @escaping () async throws -> Void) -> Task<Void, Never> {
+    func perform(_ title: String, _ operation: @escaping () async throws -> Void) -> Task<Void, Never> {
         Task {
             guard await saveDocument() else { return }
             // 操作前开始的扫描，结果会清掉新选中项，所以作废。
@@ -771,8 +734,7 @@ final class LibraryModel {
 
     /// 菜单或面板打开期间，自动保存可能触发改名。操作时要用保存后的路径。
     @discardableResult
-    private func perform(_ title: String, on url: URL, _ operation: @escaping (URL) throws -> Void) -> Task<Void, Never>
-    {
+    func perform(_ title: String, on url: URL, _ operation: @escaping (URL) throws -> Void) -> Task<Void, Never> {
         guard !isRoot(url) else {
             assertionFailure("operating on the library root")
             return Task {}
