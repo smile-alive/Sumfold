@@ -54,7 +54,6 @@ struct SumfoldApp: App {
     }
 }
 
-/// 只作用于编辑区，焦点不在编辑区时置灰。
 private struct EditorCommands: Commands {
     let library: LibraryModel
     private var shortcuts = ShortcutStore.shared
@@ -69,7 +68,7 @@ private struct EditorCommands: Commands {
             .disabled(isEditingBill != true)
             Button(AppShortcut.copyTotal.title) {
                 if let total = library.document?.evaluation.total.fileTotal {
-                    library.copy(total.result)
+                    library.copy(total.result(precision: library.precision))
                 }
             }
             .keyboardShortcut(shortcuts.swiftUIShortcut(for: .copyTotal))

@@ -6,7 +6,7 @@ struct BillList: View {
     /// 点击空白处会清除 List 的高亮。保留本地选中项，才能恢复高亮。
     @State private var selection: URL?
 
-    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
 
     var body: some View {
         @Bindable var model = model
@@ -143,7 +143,7 @@ struct BillList: View {
     }
 }
 
-/// 淡化的占位行提示账单会出现在哪里，比单个图标更像列表本身。
+/// 用淡化的占位行提示账单会出现在哪里。
 private struct EmptyBillRows: View {
     let folderName: String?
 

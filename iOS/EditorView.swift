@@ -60,7 +60,7 @@ struct EditorView: UIViewRepresentable {
         var reloadCount = 0
         var shown: Evaluation?
         weak var textView: EditorTextView?
-        /// 令牌释放时自动取消监听，随 Coordinator 一起走。
+        /// 令牌随 Coordinator 释放，监听随之自动取消。
         private var observations: [NotificationCenter.ObservationToken] = []
 
         init(document: BillDocument, controller: EditorController, onError: @escaping (any Error) -> Void) {
@@ -82,7 +82,8 @@ struct EditorView: UIViewRepresentable {
             ]
         }
 
-        /// 查找栏关闭时没有回调，键盘收起就算结束。等键盘落定再显示底栏，否则底栏会跟着键盘往下掉。
+        /// 查找栏关闭时没有回调，所以把键盘收起当作查找结束。
+        /// 键盘收起完成后才显示底栏，否则底栏会随键盘一起下移。
         func observeKeyboardHide() {
             observations.append(
                 NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardDidHideMessage.self) {
@@ -149,13 +150,17 @@ final class EditorTextView: UITextView {
     private var boldFont: UIFont
     private var plainAttributes: [NSAttributedString.Key: Any]
     private let resultsView: ResultsView
-    private var lines: [LineEvaluation] = []
-    private var lineStarts = LineStarts("")
-    // 计算时的行首偏移。组字期间，编辑器里的行首位置可能已经改变。
-    private var evaluatedLineStarts = LineStarts("")
-    private var heldHintLine: Int?
+    // updateUIView 里也会走到这里，SwiftUI 更新视图期间不能改状态，所以延后通知。
+    private var lineResults = LineResults() {
+        didSet {
+            guard lineResults.isTotalIssueHeld != oldValue.isTotalIssueHeld else { return }
+            Task { [weak self] in
+                guard let self else { return }
+                onTotalIssueHeldChange?(lineResults.isTotalIssueHeld)
+            }
+        }
+    }
     private var releaseHintTask: Task<Void, Never>?
-    private var totalCannotCalculate = false
     private var cursorLineResult: String?
     private var lastSpoken: String?
 
@@ -169,17 +174,6 @@ final class EditorTextView: UITextView {
     var formatter: ((String) -> String)?
     var onCursorLineResultChange: ((String?) -> Void)?
     var onTotalIssueHeldChange: ((Bool) -> Void)?
-
-    // updateUIView 里也会走到这里，SwiftUI 更新视图期间不能改状态，所以延后通知。
-    private var totalIssueHeld = false {
-        didSet {
-            guard totalIssueHeld != oldValue else { return }
-            Task { [weak self] in
-                guard let self else { return }
-                onTotalIssueHeldChange?(totalIssueHeld)
-            }
-        }
-    }
 
     private static func fonts(
         for traits: UITraitCollection?, baseSize: Int
@@ -233,7 +227,7 @@ final class EditorTextView: UITextView {
         super.didMoveToWindow()
         guard takesFocusWhenShown, window != nil else { return }
         takesFocusWhenShown = false
-        // 推入动画途中弹键盘，按键栏会和键盘脱节。等推入结束再弹，两者一起升起。
+        // 在推入动画途中弹出键盘，按键栏和键盘的移动会不同步。等推入结束再弹出，两者一起升起。
         let controller = sequence(first: self as UIResponder, next: \.next).first { $0 is UIViewController }
         guard let transition = (controller as? UIViewController)?.transitionCoordinator else {
             becomeFirstResponder()
@@ -291,22 +285,8 @@ final class EditorTextView: UITextView {
             compositionDidChange()
             return
         }
-        let before = lines
-        lines = evaluation.lines
-        lineStarts = LineStarts(textStorage.string)
-        evaluatedLineStarts = lineStarts
-        let cursorLine = lineIndex(at: selectedRange.location)
-        let totalIssueWasShown = totalCannotCalculate && !totalIssueHeld
-        totalCannotCalculate = evaluation.total == .cannotCalculate
-        holdHint(
-            afterEdit
-                ? HintDelay.heldLine(
-                    afterEditOn: cursorLine, hasIssue: cursorLine < lines.count && lines[cursorLine].issue != nil,
-                    wasShown: cursorLine < before.count && before[cursorLine].issue != nil
-                        && heldHintLine != cursorLine)
-                : nil)
-        totalIssueHeld = HintDelay.holdsTotalIssue(
-            heldLine: heldHintLine, cannotCalculate: totalCannotCalculate, wasShown: totalIssueWasShown)
+        lineResults.show(evaluation, text: textStorage.string, cursor: selectedRange.location, afterEdit: afterEdit)
+        scheduleHintRelease()
         boldHeaders()
         decorateViewport()
         updateCursorLineResult(announce: afterEdit)
@@ -315,26 +295,23 @@ final class EditorTextView: UITextView {
     }
 
     func compositionDidChange() {
-        lineStarts = LineStarts(textStorage.string)
+        lineResults.textDidChange(textStorage.string)
         decorateViewport()
     }
 
     func selectionDidChange() {
         updateCursorLineResult(announce: false)
-        guard heldHintLine != nil else { return }
+        guard lineResults.heldLine != nil else { return }
         // 选区通知可能早于行首偏移更新，下一轮再判断是否换行。
         Task { [weak self] in
-            guard let self,
-                HintDelay.heldLine(heldHintLine, afterCursorMovedTo: lineIndex(at: selectedRange.location)) == nil
-            else { return }
+            guard let self, lineResults.releasesHold(cursor: selectedRange.location) else { return }
             releaseHeldHint()
         }
     }
 
-    private func holdHint(_ line: Int?) {
+    private func scheduleHintRelease() {
         releaseHintTask?.cancel()
-        heldHintLine = line
-        guard line != nil else { return }
+        guard lineResults.heldLine != nil else { return }
         releaseHintTask = Task { [weak self] in
             try? await Task.sleep(for: HintDelay.interval)
             guard !Task.isCancelled else { return }
@@ -343,32 +320,25 @@ final class EditorTextView: UITextView {
     }
 
     private func releaseHeldHint() {
-        guard heldHintLine != nil else { return }
-        heldHintLine = nil
-        totalIssueHeld = false
+        guard lineResults.heldLine != nil else { return }
+        lineResults.releaseHold()
         decorateViewport()
         updateCursorLineResult(announce: true)
     }
 
     /// 自绘结果不在无障碍树里。编辑时播报光标所在行的结果，避免盖过打字回显。
-    /// 不编辑时 VoiceOver 读不到每行结果，只能读到底部的合计。若要逐行浏览，需为结果列提供无障碍元素。
     private func updateCursorLineResult(announce: Bool) {
-        let line = lineIndex(at: selectedRange.location)
-        let result = line < lines.count ? lines[line].result : nil
+        let result = lineResults.result(at: selectedRange.location)
         if result != cursorLineResult {
             cursorLineResult = result
             // 同样可能发生在 SwiftUI 更新视图期间。
             Task { [weak self] in self?.onCursorLineResultChange?(result) }
         }
-        let spoken = result ?? (line < lines.count && line != heldHintLine ? lines[line].issue?.hint : nil)
+        let spoken = result ?? lineResults.shownIssue(onLine: lineResults.lineIndex(at: selectedRange.location))?.hint
         defer { lastSpoken = spoken }
         if announce, isFirstResponder, let spoken, spoken != lastSpoken, UIAccessibility.isVoiceOverRunning {
             UIAccessibility.post(notification: .announcement, argument: spoken)
         }
-    }
-
-    private func lineIndex(at offset: Int) -> Int {
-        lineStarts.line(at: offset)
     }
 
     // MARK: Keyboard bar
@@ -428,7 +398,8 @@ final class EditorTextView: UITextView {
         super.layoutSubviews()
     }
 
-    /// 滚动也会走到这里。不能放在 layoutSubviews 里：那时视口范围可能还是旧的，字号变小后新露出的行会没有结果。
+    /// 滚动也会触发这个回调。装饰不能放在 layoutSubviews 里，因为那时视口范围可能还是旧的，
+    /// 字号变小后新露出的行会没有结果。
     override func textViewportLayoutControllerDidLayout(_ textViewportLayoutController: NSTextViewportLayoutController)
     {
         super.textViewportLayoutControllerDidLayout(textViewportLayoutController)
@@ -458,7 +429,9 @@ final class EditorTextView: UITextView {
             let frame = fragment.layoutFragmentFrame
             top = min(top, origin.y + frame.minY)
             bottom = max(bottom, origin.y + frame.maxY)
-            let line = lineIndex(at: contentStorage.offset(from: documentStart, to: fragment.rangeInElement.location))
+            let line = lineResults.lineIndex(
+                at: contentStorage.offset(from: documentStart, to: fragment.rangeInElement.location))
+            let lines = lineResults.lines
             guard line < lines.count, let first = fragment.textLineFragments.first else { return true }
             let baseline = origin.y + frame.minY + first.typographicBounds.minY + first.glyphOrigin.y
             if let result = lines[line].result {
@@ -466,7 +439,7 @@ final class EditorTextView: UITextView {
                     ResultsView.Item(
                         text: result, isBold: lines[line].isAggregate, isHint: false, width: resultsWidth,
                         baseline: baseline))
-            } else if let issue = lines[line].issue, line != heldHintLine {
+            } else if let issue = lineResults.shownIssue(onLine: line) {
                 let lineEnd = origin.x + frame.minX + first.typographicBounds.maxX
                 let width = ResultColumn.hintWidth(
                     right: right, lineEnd: lineEnd, gap: Self.gutter, minimum: resultsWidth)
@@ -498,10 +471,11 @@ final class EditorTextView: UITextView {
         let start = contentStorage.offset(from: documentStart, to: paragraph.location)
         let length = contentStorage.offset(from: paragraph.location, to: paragraph.endLocation)
         if markedTextRange != nil { return }
-        let line = lineIndex(at: start)
+        let line = lineResults.lineIndex(at: start)
         layoutManager.setRenderingAttributes([:], for: paragraph)
-        guard line < lines.count, line < evaluatedLineStarts.count else { return }
-        let evaluatedStart = evaluatedLineStarts[line]
+        let lines = lineResults.lines
+        guard line < lines.count, line < lineResults.evaluatedLineStarts.count else { return }
+        let evaluatedStart = lineResults.evaluatedLineStarts[line]
         for span in lines[line].spans where span.range.upperBound - evaluatedStart <= length {
             guard
                 let lower = contentStorage.location(
@@ -517,7 +491,7 @@ final class EditorTextView: UITextView {
     private func boldHeaders() {
         var headers = IndexSet()
         let length = textStorage.length
-        for line in lines {
+        for line in lineResults.lines {
             for span in line.spans where span.category == .header {
                 headers.insert(integersIn: span.range.clamped(to: 0..<length))
             }
@@ -561,8 +535,8 @@ final class EditorTextView: UITextView {
 
     // MARK: Accessibility
 
-    // 结果是画上去的，文本视图本身读不到。不在编辑时逐行读「原文，结果」；
-    // 编辑时交回文本视图，光标行的结果另有播报。
+    // 结果是画上去的，文本视图本身读不到。没在编辑时，VoiceOver 逐行朗读原文和结果。
+    // 编辑时交回文本视图，光标行的结果另外播报。
     override var isAccessibilityElement: Bool {
         get { isFirstResponder }
         set {}
@@ -611,13 +585,14 @@ final class EditorTextView: UITextView {
             let source = text.substring(with: NSRange(location: start, length: length))
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !source.isEmpty else { return true }
-            let line = lineIndex(at: start)
+            let line = lineResults.lineIndex(at: start)
+            let lines = lineResults.lines
             let detail = line < lines.count ? lines[line].result ?? lines[line].issue?.hint : nil
             let element = LineElement(accessibilityContainer: self)
             element.editor = self
             element.offset = start
             element.accessibilityLabel = [source, detail].compactMap { $0 }.joined(separator: ", ")
-            // 宽度铺到右边，把结果列也算进这一行。
+            // 宽度延伸到右边缘，让结果列也属于这一行。
             var frame = fragment.layoutFragmentFrame.offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
             frame.size.width = bounds.width - frame.minX
             element.accessibilityFrameInContainerSpace = frame

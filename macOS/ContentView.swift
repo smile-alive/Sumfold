@@ -7,7 +7,7 @@ struct ContentView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.appearsActive) private var appearsActive
     @FocusState private var isSearchFocused: Bool
-    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
     /// 列表和画廊用不同的分栏值隐藏侧栏，切换视图时只保留显隐状态。
     @State private var isSidebarHidden = false
     /// 新建文件夹按钮缩到 0 后才从工具栏移除，展开侧栏时先放回再放大。
@@ -60,38 +60,15 @@ struct ContentView: View {
         }
         .onDisappear { Task { await model.saveDocument() } }
         .fileImporter(isPresented: $model.isChoosingRoot, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url):
-                Task {
-                    if let message = await model.chooseRoot(url) {
-                        model.failure = Failure(
-                            title: String(appLocalized: "Couldn't Open the Folder"), message: message)
-                    }
+            Task {
+                do {
+                    try await model.chooseRoot(try result.get())
+                } catch {
+                    model.fail(String(appLocalized: "Couldn't Open the Folder"), error)
                 }
-            case .failure(let error):
-                model.failure = Failure(
-                    title: String(appLocalized: "Couldn't Open the Folder"), message: error.localizedDescription)
             }
         }
-        .alert(folderNamingTitle, item: $model.folderNaming) { naming in
-            TextField("Name", text: $model.folderName)
-            switch naming {
-            case .create: Button("Create") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
-            case .rename: Button("Rename") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert(model.failure?.title ?? "", item: $model.failure) { _ in
-            Button("OK") {}
-        } message: { failure in
-            Text(failure.message)
-        }
-        .alert("Your latest changes to this bill couldn't be saved.", item: $model.unsavedSwitch) { unsaved in
-            Button("Discard Changes", role: .destructive) { model.discardUnsavedChanges(andOpen: unsaved.target) }
-            Button("Cancel", role: .cancel) {}
-        } message: { unsaved in
-            Text(unsaved.message)
-        }
+        .libraryAlerts()
     }
 
     @ViewBuilder private var splitView: some View {
@@ -138,10 +115,6 @@ struct ContentView: View {
                     if isSidebarHidden { isNewFolderHidden = true }
                 }
             })
-    }
-
-    private var folderNamingTitle: LocalizedStringKey {
-        if case .create = model.folderNaming { "New Folder" } else { "Rename" }
     }
 
     private var chooseFolderButton: some View {

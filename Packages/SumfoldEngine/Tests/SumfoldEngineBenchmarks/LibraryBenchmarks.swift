@@ -17,9 +17,9 @@ struct LibraryBenchmarks {
             try Data(bill.utf8).write(to: folder.appending(path: "bill \(index).\(Library.billExtension)"))
         }
 
-        let median = medianDuration(runs: 11) { try? Library.scan(root, precision: 2, rates: .builtIn) }
+        let median = medianDuration(runs: 11) { try? Library.scan(root, rates: .builtIn) }
 
-        let tree = try Library.scan(root, precision: 2, rates: .builtIn)
+        let tree = try Library.scan(root, rates: .builtIn)
         #expect(tree.folders.flatMap(\.folders).flatMap(\.bills).allSatisfy { $0.total != nil })
         print("scan100Bills median: \(median)")
         #expect(median < .milliseconds(50))

@@ -7,7 +7,7 @@ struct CalculatorTests {
         let evaluation = Calculator.evaluate("# 月\n房租 = ¥4800 // 备注\n2k + 房租")
 
         #expect(evaluation.lines.map(\.result) == [nil, "4,800.00 CNY", "6,800.00 CNY"])
-        #expect(evaluation.total.fileTotal?.result == "11,600.00 CNY")
+        #expect(evaluation.total.fileTotal?.result(precision: 2) == "11,600.00 CNY")
         let spans = evaluation.lines.map(\.spans)
         #expect(
             spans.map { $0.map(\.range) } == [
@@ -83,8 +83,7 @@ struct CalculatorTests {
 
         #expect(rent.kind == .currency("CNY"))
         #expect(trip.kind == .currency("AUD"))
-        #expect(trip.result == "3.33 AUD")
-        #expect(Calculator.format(trip.value, currency: "AUD") == trip.result)
+        #expect(trip.result(precision: 2) == "3.33 AUD")
         var sum = Decimal(0)
         for total in [rent, trip] {
             guard case .currency(let code) = total.kind else { continue }
@@ -137,7 +136,7 @@ struct CalculatorTests {
     @Test func overflowingNumbersDoNotBreakTheAmountTotal() {
         let huge = "2 * 10^165"
 
-        #expect(Calculator.evaluate("$5\n\(huge)\n\(huge)\n$7").total.fileTotal?.result == "12.00 USD")
+        #expect(Calculator.evaluate("$5\n\(huge)\n\(huge)\n$7").total.fileTotal?.result(precision: 2) == "12.00 USD")
         #expect(Calculator.evaluate("\(huge)\n\(huge)").total == .cannotCalculate)
     }
 
@@ -168,6 +167,12 @@ struct CalculatorTests {
         #expect(Calculator.evaluate("12.345 KWD").total.fileTotal?.formatted(precision: 4) == "12.35 KWD")
         #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 2) == "12.35")
         #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 4) == "12.3456")
+    }
+
+    /// 拷贝的合计和编辑区的结果写法一致，不受列表的两位小数限制。
+    @Test func fileTotalResultKeepsAllCurrencyDigits() {
+        #expect(Calculator.evaluate("0.002083902 BTC").total.fileTotal?.result(precision: 2) == "0.0020839 BTC")
+        #expect(Calculator.evaluate("12.3456").total.fileTotal?.result(precision: 4) == "12.3456")
     }
 
     @Test(

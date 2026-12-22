@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// 画廊为空时的插图：一叠错开的空白账单卡片。
 struct EmptyCardStack: View {
     var body: some View {
         ZStack {
@@ -66,7 +65,7 @@ struct EmptyBillMessage: View {
                 Button {
                     model.newBill()
                 } label: {
-                    // 不用 Label：列表行会给标签图标预留列宽，图标和文字隔得比画廊里开。
+                    // 不用 Label：列表行会给标签图标预留列宽，图标和文字的间距会比画廊里的大。
                     HStack(spacing: 6) {
                         Image(systemName: "plus")
                         Text("New Bill")

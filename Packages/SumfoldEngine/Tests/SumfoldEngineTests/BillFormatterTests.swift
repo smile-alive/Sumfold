@@ -59,7 +59,7 @@ struct BillFormatterTests {
         expectSameOutcome(text, precision: 2, rates: Self.rates)
     }
 
-    /// 规则本身不能依赖重算回退：整理后每一行的结果、提示和合计都不变，再整理一次不再变化。
+    /// 规则本身不能依赖重算回退。整理后每一行的结果、提示和合计都不变，再整理一次不再变化。
     private func expectSameOutcome(_ text: String, precision: Int, rates: ExchangeRates?) {
         let candidate = BillFormatter.candidate(text, precision: precision, rates: rates)
         let before = Calculator.evaluate(text, precision: precision, rates: rates)

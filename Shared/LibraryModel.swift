@@ -39,9 +39,15 @@ nonisolated enum LibraryItem: Hashable {
     }
 }
 
-enum FolderNaming {
-    case create(in: URL)
-    case rename(URL)
+struct FolderNaming: Identifiable {
+    enum Action {
+        case create(in: URL)
+        case rename(URL)
+    }
+
+    let id = UUID()
+    let action: Action
+    let suggestedName: String
 }
 
 struct Failure {
@@ -90,13 +96,21 @@ final class LibraryModel {
     private static let allBillsKey = "/"
     private static let bundleID = Bundle.main.bundleIdentifier ?? "app.sumfold.Sumfold"
 
+    private let defaults: UserDefaults
     private(set) var root: URL?
-    private(set) var tree: Folder?
+    /// 最近一次扫描的磁盘内容。除了扫描，只有移到废纸篓成功后会修改它。
+    private var scannedTree: Folder?
+    /// 界面显示的树：磁盘内容减去等待删除的账单。
+    var tree: Folder? {
+        #if os(iOS)
+            trashQueue.reduce(scannedTree) { tree, pending in tree.map { Self.removing(pending.urls, from: $0) } }
+        #else
+            scannedTree
+        #endif
+    }
     /// 按相对路径保存设置。只有在应用内移动或改名时才能同步更新路径。
     private var allListSettings: [String: ListSettings] {
-        didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(allListSettings), forKey: Self.listSettingsKey)
-        }
+        didSet { defaults.set(try? JSONEncoder().encode(allListSettings), forKey: Self.listSettingsKey) }
     }
     private(set) var scanError: String?
     @ObservationIgnored private var cachedListing: (key: BillListing.Key, listing: BillListing)?
@@ -114,14 +128,13 @@ final class LibraryModel {
         didSet { openSelectedBill() }
     }
     private(set) var document: BillDocument?
-    /// 切换账单要先保存旧文档再读新文档，两步都在主 actor 之外。按顺序排队，每次处理当时的选中项。
+    /// 切换账单要读新文档、保存旧文档，两步都在主 actor 之外。各次切换按顺序排队，每次处理当时的选中项。
     @ObservationIgnored private var documentSwitch: Task<Void, Never>?
     private(set) var newBillDocument: ObjectIdentifier?
     /// 编辑器创建时就决定是否获取焦点，所以新建的账单一打开就要标记，不能等切换完成。
     @ObservationIgnored private var newBillToOpen: URL?
     var isChoosingRoot = false
     var folderNaming: FolderNaming?
-    var folderName = ""
     var failure: Failure?
     /// iOS 启动时打不开上次的文件夹。弹框一关就看不到原因，所以常驻在列表顶部。
     private(set) var rootWarning: String?
@@ -129,20 +142,20 @@ final class LibraryModel {
 
     /// 换算币种只影响金额排序，无需重新扫描。
     var currency: String {
-        didSet { UserDefaults.standard.set(currency, forKey: Self.currencyKey) }
+        didSet { defaults.set(currency, forKey: Self.currencyKey) }
     }
+    /// 列表里的合计存数值，显示时才格式化，无需重新扫描。
     var precision: Int {
         didSet {
-            UserDefaults.standard.set(precision, forKey: Self.precisionKey)
+            defaults.set(precision, forKey: Self.precisionKey)
             document?.precision = precision
-            Task { await rescan() }
         }
     }
     let ratesModel = RatesModel(bundleID: bundleID)
     var rates: ExchangeRates { ratesModel.rates }
 
     /// 平台各自实现：macOS 存路径，iOS 存 security-scoped bookmark。
-    var rootStore = LibraryRootStore()
+    var rootStore: LibraryRootStore
     /// 换库时加一。根目录被移动时 root 也会变，界面靠它区分两种情况。
     private(set) var openCount = 0
 
@@ -157,9 +170,10 @@ final class LibraryModel {
     private var watchTask: Task<Void, Never>?
     private var scanGeneration = 0
 
-    init() {
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        rootStore = LibraryRootStore(defaults: defaults)
         // 启动参数始终优先于偏好。只在初始化时读取，避免覆盖用户后续的选择。
-        let defaults = UserDefaults.standard
         let saved =
             defaults.object(forKey: Self.precisionKey) == nil
             ? Self.defaultPrecision : defaults.integer(forKey: Self.precisionKey)
@@ -175,61 +189,53 @@ final class LibraryModel {
         }
         let restored = rootStore.restore()
         if let root = restored.root {
-            let warning = open(root)
+            open(root)
             if let message = restored.warning {
                 #if os(iOS)
                     rootWarning = message
                 #else
                     failure = Failure(title: String(appLocalized: "Couldn't Open the Folder"), message: message)
                 #endif
-            } else {
-                reportWatchWarning(warning)
             }
         }
     }
 
     /// 主窗口可能已关闭，由发起操作的窗口显示错误。
-    func chooseRoot(_ url: URL) async -> String? {
+    func chooseRoot(_ url: URL) async throws {
         // saveDocument 会让主窗口再次弹出同一错误。
-        do {
-            try await document?.save()
-            try rootStore.select(url)
-        } catch {
-            return Self.message(for: error)
-        }
-        return open(url)
+        try await document?.save()
+        try rootStore.select(url)
+        open(url)
     }
 
     /// 换库时清空位置、搜索和选中项。根目录被移动时不能调用，否则会关掉正在编辑的账单。
-    func open(_ url: URL) -> String? {
+    func open(_ url: URL) {
         rootWarning = nil
         openCount += 1
         root = url
-        tree = nil
+        scannedTree = nil
         scanError = nil
         sidebarSelection = .allBills
         searchText = ""
         selectedBill = nil
-        return startWatching()
+        startWatching()
     }
 
-    /// 先监听再扫描，避免漏掉扫描期间的变化。返回监听失败的说明，扫描照常进行。
-    @discardableResult
-    func startWatching() -> String? {
-        guard let root else { return nil }
+    /// 先监听再扫描，避免漏掉扫描期间的变化。监听失败时提示用户，扫描照常进行。
+    func startWatching() {
+        guard let root else { return }
         watchTask?.cancel()
         let changes: AsyncStream<URL>
-        var warning: String?
         do {
             changes = try rootStore.changes(of: root)
         } catch {
             // 外部改动要等下一次扫描才可见。
-            warning = Self.message(for: error)
+            fail(String(appLocalized: "Folder Changes Won't Sync"), error)
             changes = AsyncStream { $0.finish() }
         }
         watchTask = Task { [weak self] in
             await self?.rescan()
-            // 和监听时的根路径比较，不和 self.root 比：换库后旧任务残留的通知不能把根目录改回去。
+            // 和开始监听时的根路径比较，不和 self.root 比。否则换库后，旧任务残留的通知会把根目录改回去。
             var watched = root.standardizedFileURL.path
             for await current in changes {
                 guard let self, !Task.isCancelled else { return }
@@ -240,12 +246,6 @@ final class LibraryModel {
                 await rescan()
             }
         }
-        return warning
-    }
-
-    func reportWatchWarning(_ message: String?) {
-        guard let message else { return }
-        failure = Failure(title: String(appLocalized: "Folder Changes Won't Sync"), message: message)
     }
 
     func stopWatching() {
@@ -267,19 +267,14 @@ final class LibraryModel {
         let generation = scanGeneration
         let result: Result<Folder, any Error>
         do {
-            result = .success(
-                try await Self.load(root, precision: precision, rates: rates))
+            result = .success(try await Self.load(root, rates: rates))
         } catch {
             result = .failure(error)
         }
         guard generation == scanGeneration, root == self.root else { return }
         switch result {
         case .success(let scanned):
-            #if os(iOS)
-                tree = pendingTrash.map { Self.removing($0.url, from: scanned) } ?? scanned
-            #else
-                tree = scanned
-            #endif
+            scannedTree = scanned
             scanError = nil
             pruneSelection()
         case .failure(let error):
@@ -287,7 +282,7 @@ final class LibraryModel {
             // 根目录不可用时清空旧列表，避免继续编辑无法保存的账单。
             // 有未保存修改时留着文档，用户还能拷走内容，不悄悄丢掉。
             if !FileManager.default.fileExists(atPath: root.path) {
-                tree = nil
+                scannedTree = nil
                 if document?.hasUnsavedEdits != true { selectedBill = nil }
             }
         }
@@ -300,10 +295,8 @@ final class LibraryModel {
     }
 
     @concurrent
-    private nonisolated static func load(
-        _ root: URL, precision: Int, rates: ExchangeRates
-    ) async throws -> Folder {
-        try Library.scan(root, precision: precision, rates: rates)
+    private nonisolated static func load(_ root: URL, rates: ExchangeRates) async throws -> Folder {
+        try Library.scan(root, rates: rates)
     }
 
     /// 按路径匹配，忽略目录 URL 末尾斜杠的差异。
@@ -320,8 +313,7 @@ final class LibraryModel {
 
     // MARK: The open bill
 
-    // 复用同一路径的文档，保留光标和撤销历史。
-    /// 选中项仍是当前文档（含移动或改名后的路径）时同步更新，资料库移动文件时不会关掉文档、清空撤销历史。
+    /// 选中项仍指向当前文档（包括移动或改名后的路径）时，复用这份文档，只更新路径。这样保留光标和撤销历史。
     private func openSelectedBill() {
         guard !selectionMatchesDocument() else { return }
         let previous = documentSwitch
@@ -331,7 +323,6 @@ final class LibraryModel {
         }
     }
 
-    /// 等排队中的账单切换完成。
     func documentSwitchSettled() async {
         await documentSwitch?.value
     }
@@ -347,7 +338,7 @@ final class LibraryModel {
         return true
     }
 
-    /// 先读新文档、再存旧文档，最后同步替换：中途没有 `document == nil` 的一刻，分栏和编辑区不会因切换重建。
+    /// 先读新文档，再保存旧文档，最后同步替换。切换中途 `document` 不会变成 nil，所以分栏和编辑区不会重建。
     private func switchDocument() async {
         guard !selectionMatchesDocument() else { return }
         let previous = document
@@ -359,7 +350,7 @@ final class LibraryModel {
             } catch {
                 opened = .failure(error)
             }
-            // 读盘期间选中项变了：后面排着的切换会处理新选中项。
+            // 读盘期间选中项可能变了。这时放弃本次切换，由排在后面的切换处理新选中项。
             guard selectedBill == target, document === previous else { return }
         }
         if let previous {
@@ -406,7 +397,7 @@ final class LibraryModel {
 
     private func billDidRename(from old: URL, to new: URL) {
         relocate(old, to: new)
-        // 旧快照里没有新路径，会清掉选中项。
+        // 改名前开始的扫描没有新路径，它的结果会清掉选中项，所以作废。
         scanGeneration += 1
         Task { await rescan() }
     }
@@ -427,7 +418,7 @@ final class LibraryModel {
         fail(String(appLocalized: "Couldn't Save the Bill"), error)
     }
 
-    private func fail(_ title: String, _ error: any Error) {
+    func fail(_ title: String, _ error: any Error) {
         failure = Failure(title: title, message: Self.message(for: error))
     }
 
@@ -450,8 +441,8 @@ final class LibraryModel {
         return Self.bills(under: tree)
     }
 
-    /// 列表每次刷新、每点选一行都会读它。过滤、排序和算标题要遍历整个库，输入没变时用上次的结果。
-    /// 读取时仍会碰到每个输入，Observation 照常记下依赖。
+    /// 列表每次刷新、每次点选都会读它。过滤、排序和算标题要遍历整个库，所以输入没变时用上次的结果。
+    /// 构造 `key` 时会读取每个输入，所以命中缓存时 Observation 也会记录依赖。
     var billListing: BillListing {
         let settings = listSettings
         let key = BillListing.Key(
@@ -563,32 +554,27 @@ final class LibraryModel {
             ? selectedBill : nil
     }
 
-    /// 先问名称，确认后才创建。
     func newFolder(in folder: URL? = nil) {
         guard let folder = folder ?? targetFolder else { return }
-        folderNaming = .create(in: folder)
-        folderName = String(appLocalized: "Untitled Folder")
+        folderNaming = FolderNaming(
+            action: .create(in: folder), suggestedName: String(appLocalized: "Untitled Folder"))
     }
 
     func beginRename(_ folder: URL) {
-        folderNaming = .rename(folder)
-        folderName = folder.lastPathComponent
+        folderNaming = FolderNaming(action: .rename(folder), suggestedName: folder.lastPathComponent)
     }
 
-    var canCommitFolderName: Bool { !folderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    func commitFolderName(_ naming: FolderNaming) {
+    @discardableResult
+    func commitFolderName(_ name: String, for action: FolderNaming.Action) -> Task<Void, Never> {
         folderNaming = nil
-        switch naming {
+        switch action {
         case .create(let parent):
-            // 保存期间可能又开了命名框，名称要在这里取。
-            perform(String(appLocalized: "Couldn't Create the Folder")) { [folderName] in
-                _ = try Library.createFolder(in: parent, base: folderName)
+            return perform(String(appLocalized: "Couldn't Create the Folder")) {
+                _ = try Library.createFolder(in: parent, base: name)
             }
         case .rename(let url):
-            guard !isRoot(url) else { return assertionFailure("renaming the library root") }
-            perform(String(appLocalized: "Couldn't Rename the Folder")) { [self, folderName] in
-                relocate(url, to: try Library.rename(url, to: folderName))
+            return perform(String(appLocalized: "Couldn't Rename the Folder"), on: url) { [self] in
+                relocate($0, to: try Library.rename($0, to: name))
             }
         }
     }
@@ -606,21 +592,29 @@ final class LibraryModel {
     #if os(iOS)
         struct PendingTrash: Identifiable {
             let id = UUID()
-            let url: URL
+            /// 用过的所有路径，最后一个是当前路径。文件夹改名后、扫描完成前，列表里仍是旧路径，都要隐藏。
+            var urls: [URL]
+            var url: URL { urls[urls.count - 1] }
             let title: String
+            /// 已开始删除，不能再撤销。
+            var isCommitted = false
         }
 
-        /// 删除先只从列表隐藏，提示条收起后才移到废纸篓：iCloud 的废纸篓在授权文件夹之外，移不回来。
+        /// 删除时先只从列表隐藏，提示条收起后才移到废纸篓。因为 iCloud 的废纸篓在授权文件夹之外，移不回来。
+        /// 移到废纸篓后才移出队列，这期间账单不会重新出现在列表里。
         /// 已知限制：等待期间 app 被系统终止，账单不会被删除。
-        private(set) var pendingTrash: PendingTrash?
+        private var trashQueue: [PendingTrash] = []
+        /// 还能撤销的那份，最多一份。
+        var pendingTrash: PendingTrash? { trashQueue.first { !$0.isCommitted } }
         private var pendingTrashTask: Task<Void, Never>?
         @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
         /// 摇一摇撤销删除用，由 `TrashUndoResponder` 交给系统。
         @ObservationIgnored let trashUndoManager = UndoManager()
 
-        func trashBill(_ url: URL, title: String) {
+        @discardableResult
+        func trashBill(_ url: URL, title: String) -> Task<Void, Never> {
             commitPendingTrash()
-            Task { await hideForTrash(url, title: title) }
+            return Task { await hideForTrash(url, title: title) }
         }
 
         private func hideForTrash(_ url: URL, title: String) async {
@@ -635,11 +629,10 @@ final class LibraryModel {
             guard selectedBill?.path != url.path else { return }
             // 等待保存期间可能又删了一份，先把它真正删掉，不能被这份覆盖。
             commitPendingTrash()
-            pendingTrash = PendingTrash(url: url, title: title)
-            tree = tree.map { Self.removing(url, from: $0) }
+            trashQueue.append(PendingTrash(urls: [url], title: title))
             trashUndoManager.registerUndo(withTarget: self) { $0.undoTrash() }
             trashUndoManager.setActionName(String(appLocalized: "Delete"))
-            // 提示条 5 秒后收起，VoiceOver 不播报就听不到还能撤销。
+            // 提示条 5 秒后收起。不播报的话，VoiceOver 用户不知道还能撤销。
             AccessibilityNotification.Announcement(String(appLocalized: "Deleted \"\(title)\"")).post()
             pendingTrashTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(5))
@@ -650,22 +643,32 @@ final class LibraryModel {
 
         func undoTrash() {
             pendingTrashTask?.cancel()
-            // 摇一摇撤销时栈正在出栈，这一步已经清空。
+            // 由摇一摇撤销调用时，UndoManager 正在弹出这一步，不需要再清空。
             if !trashUndoManager.isUndoing { trashUndoManager.removeAllActions() }
-            pendingTrash = nil
-            Task { await rescan() }
+            trashQueue.removeAll { !$0.isCommitted }
         }
 
-        /// 提示条到时、再删一份或 app 进入后台时，真正移到废纸篓。
+        /// 把等待中的账单移到废纸篓。提示条到时、又删除一份或 app 进入后台时调用。
         /// 返回的任务完成时账单已移到废纸篓，进入后台时要等它。
         @discardableResult
         func commitPendingTrash() -> Task<Void, Never>? {
             pendingTrashTask?.cancel()
-            guard let pending = pendingTrash else { return nil }
-            // 真正删除后撤销菜单不能再指向这份账单。
+            guard let index = trashQueue.firstIndex(where: { !$0.isCommitted }) else { return nil }
+            // 开始删除后，撤销菜单不能再指向这份账单。
             trashUndoManager.removeAllActions()
-            pendingTrash = nil
-            return perform(String(appLocalized: "Couldn't Delete"), on: pending.url) { _ = try Library.trash($0) }
+            trashQueue[index].isCommitted = true
+            let id = trashQueue[index].id
+            let deletion = perform(String(appLocalized: "Couldn't Delete")) { [self] in
+                // 排队期间所在文件夹可能改名或移动，执行时再取路径。
+                guard let pending = trashQueue.first(where: { $0.id == id }) else { return }
+                _ = try Library.trash(pending.url)
+                // 随后的扫描可能被更新的扫描取代，出队时列表仍是旧的，所以先移除这份账单。
+                scannedTree = scannedTree.map { Self.removing(pending.urls, from: $0) }
+            }
+            return Task {
+                await deletion.value
+                trashQueue.removeAll { $0.id == id }
+            }
         }
 
         /// 进入后台时系统随时可能挂起 app，申请后台时间把保存和删除做完。
@@ -691,10 +694,10 @@ final class LibraryModel {
             backgroundTask = .invalid
         }
 
-        private static func removing(_ url: URL, from folder: Folder) -> Folder {
+        private static func removing(_ urls: [URL], from folder: Folder) -> Folder {
             var folder = folder
-            folder.bills.removeAll { $0.url.path == url.path }
-            folder.folders = folder.folders.map { removing(url, from: $0) }
+            folder.bills.removeAll { bill in urls.contains { $0.path == bill.url.path } }
+            folder.folders = folder.folders.map { removing(urls, from: $0) }
             return folder
         }
     #endif
@@ -738,7 +741,7 @@ final class LibraryModel {
 
     func copyTotal(of bill: Bill) {
         guard let total = bill.total else { return }
-        copy(total.result)
+        copy(total.result(precision: precision))
     }
 
     func copy(_ string: String) {
@@ -755,7 +758,7 @@ final class LibraryModel {
     private func perform(_ title: String, _ operation: @escaping () async throws -> Void) -> Task<Void, Never> {
         Task {
             guard await saveDocument() else { return }
-            // 操作前的扫描结果会清掉新选中项。
+            // 操作前开始的扫描，结果会清掉新选中项，所以作废。
             scanGeneration += 1
             do {
                 try await operation()
@@ -795,9 +798,14 @@ final class LibraryModel {
         if let document, let url = moved(document.url) { document.url = url }
         if let selected = selectedBill, let url = moved(selected) { selectedBill = url }
         if case .folder(let folder) = sidebarSelection, let url = moved(folder) { sidebarSelection = .folder(url) }
+        #if os(iOS)
+            for index in trashQueue.indices {
+                if let url = moved(trashQueue[index].url) { trashQueue[index].urls.append(url) }
+            }
+        #endif
     }
 
-    private static func message(for error: any Error) -> String {
+    static func message(for error: any Error) -> String {
         switch error {
         case LibraryError.invalidName(let name):
             String(

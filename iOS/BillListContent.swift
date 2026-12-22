@@ -4,7 +4,7 @@ import SwiftUI
 /// 文件夹页搜索时也用它显示结果。
 struct BillListContent: View {
     @Environment(LibraryModel.self) private var model
-    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
 
     var body: some View {
         let listing = model.billListing
@@ -13,7 +13,7 @@ struct BillListContent: View {
         let titles = listing.titles
         let style = RowStyle(
             sort: model.listSettings.sort, showsFolder: model.isSearching || model.selectedFolder == nil)
-        let delete = { (bill: Bill) in
+        let delete = { (bill: Bill) -> Void in
             model.trashBill(bill.url, title: titles[bill.url, default: bill.displayTitle])
         }
         Group {
@@ -75,7 +75,7 @@ struct BillListContent: View {
             }
         }
         .listStyle(.insetGrouped)
-        // 没有行的分组列表会画成白底，自己铺底色，和画廊一致。
+        // 没有行的分组列表背景是白色，所以自己铺底色，和画廊一致。
         .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
     }

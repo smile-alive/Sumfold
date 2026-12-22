@@ -45,7 +45,7 @@ private struct UndoTrashBar: ViewModifier {
 }
 
 /// 系统只向第一响应者要摇一摇撤销用的 UndoManager。列表页平时没有第一响应者，
-/// 所以提示条显示期间放一个隐形视图接住。
+/// 所以提示条显示期间放一个隐形视图来当第一响应者。
 private struct TrashUndoResponder: UIViewRepresentable {
     let undoManager: UndoManager
 
@@ -64,7 +64,7 @@ private struct TrashUndoResponder: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // 搜索框正在输入时不抢焦点，否则键盘会收起。
+            // 已有第一响应者（例如正在输入的搜索框）时不获取焦点，否则键盘会收起。
             if window != nil, UIResponder.current == nil { becomeFirstResponder() }
         }
     }

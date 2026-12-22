@@ -69,18 +69,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// 保存在主 actor 之外进行，先回复稍后退出，存完再答复。
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task {
-            let saved = await library.saveDocument()
-            sender.reply(toApplicationShouldTerminate: saved || confirmQuitWithoutSaving())
+            // 直接保存文档，不用 saveDocument：它会让主窗口重复报告同一错误。
+            do {
+                try await library.document?.save()
+                sender.reply(toApplicationShouldTerminate: true)
+            } catch {
+                sender.reply(toApplicationShouldTerminate: confirmQuitWithoutSaving(error))
+            }
         }
         return .terminateLater
     }
 
-    private func confirmQuitWithoutSaving() -> Bool {
+    private func confirmQuitWithoutSaving(_ error: any Error) -> Bool {
         let alert = NSAlert()
         alert.messageText = String(appLocalized: "Your latest changes to this bill couldn't be saved.")
-        alert.informativeText = library.failure?.message ?? ""
-        // 避免主窗口重复报告同一错误。
-        library.failure = nil
+        alert.informativeText = LibraryModel.message(for: error)
         alert.addButton(withTitle: String(appLocalized: "Cancel"))
         alert.addButton(withTitle: String(appLocalized: "Quit Anyway"))
         alert.buttons[1].hasDestructiveAction = true

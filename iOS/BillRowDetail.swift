@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 账单行第二行的说明：跨文件夹的列表显示所在文件夹，否则显示内容预览。
+/// 账单行第二行的说明。跨文件夹的列表显示所在文件夹，否则显示内容预览。
 struct BillRowDetail: View {
     let showsFolder: Bool
     let folder: String

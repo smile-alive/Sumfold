@@ -93,7 +93,7 @@ targets:
         # 默认账单库在 app 的 Documents 里，打开这两项后「文件」App 可以看到并直接改原文件。
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        # 选中的账单、搜索和文件监听都存在一个模型里，两个窗口会互相牵连，和 Mac 端一样只开一个窗口。
+        # 选中的账单、搜索和文件监听都存在一个模型里，两个窗口会互相影响，和 Mac 端一样只开一个窗口。
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     dependencies:
@@ -111,7 +111,26 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: >-
           UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
     scheme:
-      testTargets: [Sumfold-iOSUITests]
+      testTargets: [Sumfold-iOSTests, Sumfold-iOSUITests]
+
+  # LibraryModel 在 app target 里，单元测试要由 app 承载。只在模拟器上跑，不会弹出 Mac 窗口。
+  Sumfold-iOSTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - iOSTests
+    dependencies:
+      - target: Sumfold-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.SumfoldTests
+        CODE_SIGN_STYLE: Automatic
+        PRODUCT_NAME: SumfoldTests
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # XcodeGen 按 target 名推算宿主路径，和 PRODUCT_NAME 对不上。
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Sumfold.app/Sumfold
+        BUNDLE_LOADER: $(TEST_HOST)
 
   Sumfold-iOSUITests:
     type: bundle.ui-testing

@@ -1,7 +1,6 @@
-import SumfoldLibrary
 import SwiftUI
 
-/// 打开的账单不带 URL：标题改名会换路径，换值会让导航栈重建编辑器并收起键盘。
+/// 打开的账单不带 URL。标题改名会换路径，路由值随之改变会让导航栈重建编辑器并收起键盘。
 enum Route: Hashable {
     case bills(SidebarItem)
     case bill
@@ -30,14 +29,12 @@ struct RootView: View {
         .onChange(of: path) { _, path in userDidNavigate(to: path) }
         // 换了账单库，旧库的文件夹页已无意义。
         .onChange(of: model.openCount) { path.removeAll { $0 != .bill } }
-        // 根目录被外部移动时，文件夹页跟着换到新路径，与模型里的位置一致。
-        .onChange(of: model.root) { old, new in
+        // 文件夹改名、移动后换成新路径，被删掉后退回根页。位置以模型为准，否则页面会一直指向旧路径。
+        .onChange(of: model.sidebarSelection) { old, new in
             guard let old, let new else { return }
-            path = path.map { route in
-                guard case .bills(.folder(let url)) = route,
-                    let path = Library.relocatedPath(url.path, from: old.path, to: new.path)
-                else { return route }
-                return .bills(.folder(URL(filePath: path)))
+            path = path.compactMap { route in
+                guard route == .bills(old) else { return route }
+                return new == .allBills ? nil : .bills(new)
             }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -57,25 +54,7 @@ struct RootView: View {
             if phase == .active { model.ratesModel.refreshIfNeeded() }
         }
         .sheet(isPresented: $model.isShowingSettings) { SettingsView() }
-        .alert(folderNamingTitle, item: $model.folderNaming) { naming in
-            TextField("Name", text: $model.folderName)
-            switch naming {
-            case .create: Button("Create") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
-            case .rename: Button("Rename") { model.commitFolderName(naming) }.disabled(!model.canCommitFolderName)
-            }
-            Button("Cancel", role: .cancel) {}
-        }
-        .alert(model.failure?.title ?? "", item: $model.failure) { _ in
-            Button("OK") {}
-        } message: { failure in
-            Text(failure.message)
-        }
-        .alert("Your latest changes to this bill couldn't be saved.", item: $model.unsavedSwitch) { unsaved in
-            Button("Discard Changes", role: .destructive) { model.discardUnsavedChanges(andOpen: unsaved.target) }
-            Button("Cancel", role: .cancel) {}
-        } message: { unsaved in
-            Text(unsaved.message)
-        }
+        .libraryAlerts()
     }
 
     /// 账单页是否在栈顶由模型决定。打开失败时不进账单页。
@@ -85,7 +64,7 @@ struct RootView: View {
         model.document != nil && model.selectedBill != nil && model.unsavedSwitch == nil
     }
 
-    /// 停在列表页时，模型的位置和选中项跟着页面走。推入账单页不用同步。
+    /// 停在列表页时，按当前页面更新模型的位置和选中项。推入账单页不用同步。
     private func userDidNavigate(to path: [Route]) {
         guard path.last != .bill else { return }
         // 回到文件夹页时清掉位置，新建账单才会落在根目录。
@@ -96,14 +75,10 @@ struct RootView: View {
             }.first ?? .allBills
         if model.sidebarSelection != location {
             model.sidebarSelection = location
-            // 每一页的搜索框各管各的，换页时清空。
+            // 每一页的搜索框相互独立，换页时清空搜索词。
             model.searchText = ""
         }
         // 模型关掉文档时由上面的 onChange 移除账单页，这里只处理用户返回。
         if isBillOpen { model.selectedBill = nil }
-    }
-
-    private var folderNamingTitle: LocalizedStringKey {
-        if case .create = model.folderNaming { "New Folder" } else { "Rename" }
     }
 }

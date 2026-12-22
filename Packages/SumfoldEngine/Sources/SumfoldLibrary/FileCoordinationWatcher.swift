@@ -1,12 +1,12 @@
 import Foundation
 import Synchronization
 
-/// 用文件协调监听目录，只能收到经协调的改动，例如「文件」App 和 iCloud 同步。
+/// 用文件协调监听目录。只能收到经协调的改动，例如「文件」App 和 iCloud 同步产生的改动。
 /// 其他进程不经协调直接写盘时收不到通知，调用方需要在回到前台等时机自己重新扫描。
 public enum FileCoordinationWatcher {
     /// 返回前开始监听。每次通知都给出根目录的当前路径，根目录被移动或改名后就是新路径。
     /// 扫描期间只保留最新通知。取消迭代任务即可注销监听。
-    /// iOS 进入后台前必须注销：挂着文件监听进入后台，其他进程协调访问时可能死锁，系统会因此终止 app。
+    /// iOS 进入后台前必须注销。带着文件监听进入后台时，其他进程协调访问可能死锁，系统会因此终止 app。
     public static func changes(of root: URL) -> AsyncStream<URL> {
         let (changes, continuation) = AsyncStream.makeStream(of: URL.self, bufferingPolicy: .bufferingNewest(1))
         let presenter = DirectoryPresenter(url: root, continuation: continuation)

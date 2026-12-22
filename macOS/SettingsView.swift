@@ -111,9 +111,13 @@ private struct GeneralSettings: View {
         }
         // 主窗口关闭后，设置窗口仍需独立选取目录并显示错误。
         .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
-            switch result {
-            case .success(let url): Task { chooseError = await model.chooseRoot(url) }
-            case .failure(let error): chooseError = error.localizedDescription
+            Task {
+                do {
+                    try await model.chooseRoot(try result.get())
+                    chooseError = nil
+                } catch {
+                    chooseError = LibraryModel.message(for: error)
+                }
             }
         }
         // 用户可能在系统设置里更改了登录项，切回设置窗口时重新读取。

@@ -17,7 +17,7 @@ struct FileOperationTests {
             #expect(try Data(contentsOf: first).isEmpty)
             #expect(folder.lastPathComponent == "未命名文件夹")
             #expect(secondFolder.lastPathComponent == "未命名文件夹 2")
-            #expect(try Library.scan(root, precision: 2, rates: .builtIn).folders.count == 2)
+            #expect(try Library.scan(root, rates: .builtIn).folders.count == 2)
         }
     }
 
@@ -177,7 +177,7 @@ struct FileOperationTests {
             for path in ["a/b/c", "ab", "d"] {
                 try fileManager.createDirectory(at: root.appending(path: path), withIntermediateDirectories: true)
             }
-            let tree = try Library.scan(root, precision: 2, rates: .builtIn)
+            let tree = try Library.scan(root, rates: .builtIn)
 
             let forA = Library.moveDestinations(for: root.appending(path: "a"), in: tree)
             let forBill = Library.moveDestinations(for: root.appending(path: "a/b/x.sumfold"), in: tree)

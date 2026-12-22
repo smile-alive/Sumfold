@@ -13,7 +13,7 @@ public enum HintDelay {
         held == line ? held : nil
     }
 
-    /// 合计错误随行内提示一起延迟。不能按报错行数判断，因为 `sum` 和变量引用也可能跟着报错。
+    /// 合计错误随行内提示一起延迟。不能按报错行数判断，因为 `sum` 和变量引用也可能因此报错。
     public static func holdsTotalIssue(heldLine: Int?, cannotCalculate: Bool, wasShown: Bool) -> Bool {
         heldLine != nil && cannotCalculate && !wasShown
     }

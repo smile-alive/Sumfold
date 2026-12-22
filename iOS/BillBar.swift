@@ -43,7 +43,7 @@ struct BillBar: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        // 挂在整条栏上：编辑态的键会随键盘收起消失，挂在键上弹窗会跟着关掉。
+        // 弹窗挂在整条栏上。编辑态的键会随键盘收起而消失，如果挂在键上，弹窗会一起关闭。
         .sheet(isPresented: $isEditingCurrencies) {
             NavigationStack {
                 KeyboardCurrencyPicker()
@@ -62,7 +62,7 @@ struct BillBar: View {
         if let total = document.evaluation.total.fileTotal {
             Menu {
                 Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result)
+                    model.copy(total.result(precision: model.precision))
                 }
             } label: {
                 label
@@ -107,7 +107,7 @@ struct BillBar: View {
         KeyboardCurrencies.codes(keyboardCurrencies).filter { document.rates.rates[$0] != nil }
     }
 
-    /// 币种层用不到 sum，这个位置换成编辑币种，滚动条再长也一直看得见。
+    /// 币种层用不到 sum，所以这个位置换成编辑币种的键。它在滚动区域外，币种再多也一直可见。
     @ViewBuilder private var trailingKey: some View {
         if showsCurrencies {
             key(systemImage: "slider.horizontal.3", label: "Edit Toolbar Currencies") {

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct BillListScreen: View {
     @Environment(LibraryModel.self) private var model
-    @AppStorage("BillViewMode") private var viewMode = BillViewMode.list
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
     let location: SidebarItem
 
     var body: some View {

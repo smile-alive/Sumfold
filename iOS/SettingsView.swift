@@ -78,9 +78,13 @@ struct SettingsView: View {
                 }
             }
             .fileImporter(isPresented: $isChoosingRoot, allowedContentTypes: [.folder]) { result in
-                switch result {
-                case .success(let url): Task { chooseError = await model.chooseRoot(url) }
-                case .failure(let error): chooseError = error.localizedDescription
+                Task {
+                    do {
+                        try await model.chooseRoot(try result.get())
+                        chooseError = nil
+                    } catch {
+                        chooseError = LibraryModel.message(for: error)
+                    }
                 }
             }
         }
