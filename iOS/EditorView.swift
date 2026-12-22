@@ -425,7 +425,9 @@ final class EditorTextView: UITextView {
             guard fragment.rangeInElement.location.compare(viewport.endLocation) == .orderedAscending else {
                 return false
             }
-            colorSyntax(in: fragment, layoutManager: layoutManager, contentStorage: contentStorage)
+            if markedTextRange == nil {
+                layoutManager.colorSyntax(in: fragment, contentStorage: contentStorage, lineResults: lineResults)
+            }
             let frame = fragment.layoutFragmentFrame
             top = min(top, origin.y + frame.minY)
             bottom = max(bottom, origin.y + frame.maxY)
@@ -460,59 +462,8 @@ final class EditorTextView: UITextView {
         }
     }
 
-    // MARK: Syntax
-
-    /// 渲染属性不触发布局，重新上色时滚动位置保持不变。
-    private func colorSyntax(
-        in fragment: NSTextLayoutFragment, layoutManager: NSTextLayoutManager, contentStorage: NSTextContentStorage
-    ) {
-        let documentStart = contentStorage.documentRange.location
-        let paragraph = fragment.rangeInElement
-        let start = contentStorage.offset(from: documentStart, to: paragraph.location)
-        let length = contentStorage.offset(from: paragraph.location, to: paragraph.endLocation)
-        if markedTextRange != nil { return }
-        let line = lineResults.lineIndex(at: start)
-        layoutManager.setRenderingAttributes([:], for: paragraph)
-        let lines = lineResults.lines
-        guard line < lines.count, line < lineResults.evaluatedLineStarts.count else { return }
-        let evaluatedStart = lineResults.evaluatedLineStarts[line]
-        for span in lines[line].spans where span.range.upperBound - evaluatedStart <= length {
-            guard
-                let lower = contentStorage.location(
-                    paragraph.location, offsetBy: span.range.lowerBound - evaluatedStart),
-                let upper = contentStorage.location(lower, offsetBy: span.range.count),
-                let range = NSTextRange(location: lower, end: upper)
-            else { continue }
-            layoutManager.setRenderingAttributes([.foregroundColor: SyntaxColor.color(for: span.category)], for: range)
-        }
-    }
-
-    // 字重影响布局，必须写入文本存储。
     private func boldHeaders() {
-        var headers = IndexSet()
-        let length = textStorage.length
-        for line in lineResults.lines {
-            for span in line.spans where span.category == .header {
-                headers.insert(integersIn: span.range.clamped(to: 0..<length))
-            }
-        }
-        var bold = IndexSet()
-        textStorage.enumerateAttribute(.font, in: NSRange(location: 0, length: length)) { value, range, _ in
-            if (value as? UIFont) == boldFont {
-                bold.insert(integersIn: range.location..<NSMaxRange(range))
-            }
-        }
-        let toBold = headers.subtracting(bold)
-        let toRegular = bold.subtracting(headers)
-        guard !toBold.isEmpty || !toRegular.isEmpty else { return }
-        textStorage.beginEditing()
-        for range in toBold.rangeView {
-            textStorage.addAttribute(.font, value: boldFont, range: NSRange(range))
-        }
-        for range in toRegular.rangeView {
-            textStorage.addAttribute(.font, value: regularFont, range: NSRange(range))
-        }
-        textStorage.endEditing()
+        textStorage.boldHeaders(of: lineResults, regular: regularFont, bold: boldFont)
     }
 
     // MARK: Formatting
@@ -684,18 +635,5 @@ final class ResultsView: UIView {
             .font: item.isBold ? boldFont : font,
             .foregroundColor: item.isHint ? UIColor.secondaryLabel : tintColor ?? .tintColor,
         ]
-    }
-}
-
-/// 变量和币种在深浅背景下的对比度须达到 4.5:1，注释须达到 3:1。
-enum SyntaxColor {
-    static func color(for category: SyntaxCategory) -> UIColor {
-        switch category {
-        case .variable: .link
-        case .number: .label
-        case .currency: .systemIndigo
-        case .comment: .secondaryLabel
-        case .header: .label
-        }
     }
 }
