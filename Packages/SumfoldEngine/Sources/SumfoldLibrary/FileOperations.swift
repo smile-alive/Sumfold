@@ -53,7 +53,7 @@ extension Library {
         return try moveItem(folder, to: folder.deletingLastPathComponent().appending(path: name))
     }
 
-    /// 按 Unicode 标量检查：句点或斜杠后跟组合符时，按字符比较会漏掉它们。
+    /// 按 Unicode 标量检查。句点或斜杠后跟组合符时，按字符比较会漏掉它们。
     /// 扩展名属于文件包（如 `.app`）的文件夹会被扫描跳过，建好也看不到。
     private static func validateFolderName(_ name: String) throws {
         let scalars = name.unicodeScalars
@@ -125,13 +125,18 @@ extension Library {
         return destination
     }
 
-    /// 返回该项在废纸篓中的 URL。
     public static func trash(_ url: URL) throws -> URL {
-        let resulting = try Coordinated.write(url, options: .forDeleting) { url in
+        func moveToTrash(_ url: URL) throws -> NSURL? {
             var resulting: NSURL?
             try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
             return resulting
         }
+        #if os(iOS)
+            // iOS 的 trashItem 会在另一个队列里协调同一文件。外面再协调一次，两边会互相等待，永久卡住。
+            let resulting = try moveToTrash(url)
+        #else
+            let resulting = try Coordinated.write(url, options: .forDeleting, moveToTrash)
+        #endif
         guard let resulting else { throw CocoaError(.fileWriteUnknown, userInfo: [NSURLErrorKey: url]) }
         return resulting as URL
     }
