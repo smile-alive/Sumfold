@@ -134,6 +134,8 @@ private struct RatesSection: View {
             LabeledContent(keyLabel) {
                 HStack {
                     field
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(.primary)
                     saveButton
                 }
             }
