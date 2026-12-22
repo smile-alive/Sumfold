@@ -32,7 +32,7 @@ struct EditorView: UIViewRepresentable {
         coordinator.textView = textView
         controller.textView = textView
         coordinator.observeUndo(of: textView)
-        coordinator.observeKeyboardHide()
+        coordinator.observeKeyboard()
         textView.load(document.text, evaluation: document.evaluation)
         coordinator.reloadCount = document.reloadCount
         coordinator.shown = document.evaluation
@@ -82,13 +82,16 @@ struct EditorView: UIViewRepresentable {
             ]
         }
 
-        /// 查找栏关闭时没有回调，所以把键盘收起当作查找结束。
-        /// 键盘收起完成后才显示底栏，否则底栏会随键盘一起下移。
-        func observeKeyboardHide() {
-            observations.append(
-                NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardDidHideMessage.self) {
-                    [weak self] _ in self?.controller.setFinding(false)
-                })
+        func observeKeyboard() {
+            observations += [
+                // 查找栏关闭时没有回调。它挂在键盘上，所以等键盘区域变完、查找栏确实不在了才算结束，
+                // 否则底栏会先被还没收起的查找栏顶高，再跳下去。点进正文或关掉查找都走这里。
+                NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardDidChangeFrameMessage.self) {
+                    [weak self] _ in
+                    guard let self, textView?.findInteraction?.isFindNavigatorVisible != true else { return }
+                    controller.setFinding(false)
+                }
+            ]
         }
 
         func textViewDidChange(_ textView: UITextView) {
@@ -100,8 +103,6 @@ struct EditorView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            // 查找时点进正文，系统会关掉查找栏。
-            controller.setFinding(false)
             setEditing(true)
         }
 
