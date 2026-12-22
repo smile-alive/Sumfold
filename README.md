@@ -72,7 +72,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - A line can use variables, `+ - * /`, parentheses, percentages such as `$80 * 15%`, and magnitudes such as `2k` and `3.5万`.
 - `in` converts a whole expression: `$5 + ¥100 in CNY`.
 - A bill's total adds every amount line and skips `sum` lines, so a subtotal never counts twice.
-- Format Bill sets the spaces around operators and lowercases `in`. On the Mac, `Ctrl+I` runs it, and a setting runs it on each line when you press Return.
+- Format Bill sets the spaces around operators and lowercases `in`. On the Mac, `Ctrl+I` runs it by default, and a setting runs it on each line when you press Return.
 
 ### Exchange rates
 
@@ -86,6 +86,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - You can sort bills by date edited, date created, title or amount, group them by date, and search all bills.
 - You can create, rename, move and delete bills and folders, and import or export `.sumfold` files.
 - With Show in Menu Bar enabled, press `Cmd+Q` to close all windows and keep Sumfold in the menu bar. Click the icon to reopen the main window, or right-click to start a bill or quit. With the setting off, `Cmd+Q` quits Sumfold.
+- You can change the keyboard shortcuts for editing and copy commands, and set a global hotkey that shows or hides Sumfold.
 - Settings cover decimal places, conversion currency, theme and editor font size.
 
 ### iPhone
@@ -156,7 +157,8 @@ make help        # list all commands
 | `Shared` | Code used by both apps: library and rates models, settings, localized strings, app icon |
 | `macOS` | Mac app |
 | `iOS` | iPhone app |
-| `iOSUITests` | iPhone UI smoke tests |
+| `iOSTests` | Library model unit tests, run in the simulator with `make test-ios` |
+| `iOSUITests` | iPhone UI smoke tests, run by the same command |
 | `docs/guide.md` | User guide |
 | `docs/rules.md` | Calculation rules. The tests check every example in section 13 |
 | `docs/prd.md` | Product requirements |
