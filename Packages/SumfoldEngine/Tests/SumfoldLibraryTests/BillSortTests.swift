@@ -10,7 +10,7 @@ struct BillSortTests {
             try write("# 2 月\n¥1", to: root.appending(path: "b.sumfold"))
             try write("", to: root.appending(path: "3 月.sumfold"))
             try write("# 1 月\n¥1", to: root.appending(path: "c.sumfold"))
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
 
             let ascending = BillSort.title.sorted(bills.reversed(), currency: "CNY", rates: .builtIn)
             let descending = BillSort.title.sorted(bills, reversed: true, currency: "CNY", rates: .builtIn)
@@ -25,7 +25,7 @@ struct BillSortTests {
             try write("# X\n¥1", to: root.appending(path: "a.sumfold"))
             try write("# X\n¥1", to: root.appending(path: "z.sumfold"))
             try write("# Y\n¥1", to: root.appending(path: "m.sumfold"))
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
             let titles = Bill.listTitles(bills)
 
             let shown = BillSort.title.sorted(bills.reversed(), currency: "CNY", rates: .builtIn, titles: titles)
@@ -49,7 +49,7 @@ struct BillSortTests {
             let rates = ExchangeRates(
                 timestamp: .now,
                 rates: ["USD": 1, "CNY": Decimal(string: "6.672") ?? 0, "EUR": Decimal(string: "0.92") ?? 0])
-            let bills = try Library.scan(root, precision: 2, rates: rates).bills
+            let bills = try Library.scan(root, rates: rates).bills
 
             let inYuan = BillSort.amount.sorted(bills, currency: "CNY", rates: rates)
             let inDollars = BillSort.amount.sorted(bills, currency: "USD", rates: rates)
@@ -71,7 +71,7 @@ struct BillSortTests {
             try bill("b", in: root, created: "2022-01-01T00:00:00Z", modified: "2023-01-01T00:00:00Z")
             try bill("c", in: root, created: "2021-01-01T00:00:00Z", modified: "2024-01-01T00:00:00Z")
             try bill("d", in: root, created: "2020-01-01T00:00:00Z", modified: "2022-01-01T00:00:00Z")
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
 
             func titles(_ sort: BillSort, reversed: Bool = false) -> [String] {
                 sort.sorted(bills, reversed: reversed, currency: "CNY", rates: .builtIn).map(\.title)
@@ -120,7 +120,7 @@ struct BillSortTests {
             try bill("b", in: root, created: "2026-12-12T00:30:00Z", modified: "2026-12-12T00:30:00Z")
             try bill("c", in: root, created: "2026-10-01T00:00:00Z", modified: "2026-10-01T00:00:00Z")
             try bill("d", in: root, created: "2024-05-01T00:00:00Z", modified: "2024-05-01T00:00:00Z")
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .gmt
             let now = try Date("2026-12-12T12:00:00Z", strategy: .iso8601)
@@ -140,7 +140,7 @@ struct BillSortTests {
         try await withTemporaryDirectory { root in
             try write("# Rent\n¥4800 // 押一付一", to: root.appending(path: "a.sumfold"))
             try write("Café $5", to: root.appending(path: "b.sumfold"))
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
 
             #expect(bills.filter { $0.matches("rent") }.map(\.title) == ["Rent"])
             #expect(bills.filter { $0.matches("押一") }.map(\.title) == ["Rent"])

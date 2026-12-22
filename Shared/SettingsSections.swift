@@ -46,7 +46,8 @@ struct CalculationSections: View {
         }
     }
 
-    private static let commonCurrencies = ["CNY", "USD", "EUR", "GBP", "JPY", "HKD"]
+    /// 外汇交易量靠前的币种，加上中文用户常用的港币。
+    static let commonCurrencies = ["CNY", "USD", "EUR", "GBP", "JPY", "HKD"]
 
     private func currencyItem(_ code: String) -> some View {
         Text(verbatim: locale.localizedString(forCurrencyCode: code).map { "\($0) (\(code))" } ?? code)

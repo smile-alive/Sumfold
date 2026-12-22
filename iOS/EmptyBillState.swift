@@ -11,7 +11,7 @@ struct EmptyBillState: View {
     var body: some View {
         // 横屏放不下插图和提示时可以滚动。
         ScrollView {
-            // 卡片贴着插图区底部，和提示的间距与画廊原来的空状态一样。
+            // 两种插图都贴着插图区底部，所以和下面提示的间距相同。
             VStack(spacing: 28) {
                 ZStack(alignment: .bottom) {
                     EmptyBillRows(showsFolder: showsFolder)

@@ -50,7 +50,7 @@ public enum Library {
     /// 同步扫描整棵目录树并计算合计，需在主 actor 之外调用。
     /// 跳过隐藏项、文件包和符号链接，避免循环遍历或在保存时替换链接。
     /// 根目录不可读时抛错。子目录不可读时只标记 `isReadable` 为 false。
-    public static func scan(_ root: URL, precision: Int, rates: ExchangeRates) throws -> Folder {
+    public static func scan(_ root: URL, rates: ExchangeRates) throws -> Folder {
         let keys: [URLResourceKey] = [
             .isDirectoryKey, .isPackageKey, .isSymbolicLinkKey, .creationDateKey, .contentModificationDateKey,
         ]
@@ -70,7 +70,7 @@ public enum Library {
             if values.isDirectory == true {
                 if values.isPackage != true {
                     folders.append(
-                        (try? scan(item, precision: precision, rates: rates))
+                        (try? scan(item, rates: rates))
                             ?? Folder(
                                 url: item, name: item.lastPathComponent, folders: [], bills: [], isReadable: false))
                 }
@@ -78,7 +78,7 @@ public enum Library {
                 bills.append(
                     bill(
                         at: item, created: values.creationDate ?? .distantPast,
-                        modified: values.contentModificationDate ?? .distantPast, precision: precision, rates: rates))
+                        modified: values.contentModificationDate ?? .distantPast, rates: rates))
             }
         }
         folders.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -86,11 +86,9 @@ public enum Library {
         return Folder(url: root, name: root.lastPathComponent, folders: folders, bills: bills, isReadable: true)
     }
 
-    private static func bill(
-        at url: URL, created: Date, modified: Date, precision: Int, rates: ExchangeRates
-    ) -> Bill {
-        // 扫描不走文件协调：每张账单都协调会让扫描慢三倍多。读到写了一半的文件时，
-        // 写完后监听会再触发一次扫描。打开账单时 `read` 仍会协调。
+    private static func bill(at url: URL, created: Date, modified: Date, rates: ExchangeRates) -> Bill {
+        // 扫描不走文件协调，因为每份账单都协调会让扫描慢三倍多。
+        // 扫描读到写了一半的文件时，监听会在写完后再触发一次扫描。打开账单时 `read` 仍会协调。
         guard let text = try? decode(Data(contentsOf: url), from: url) else {
             return Bill(
                 url: url, title: url.deletingPathExtension().lastPathComponent, preview: "", text: "",
@@ -102,7 +100,7 @@ public enum Library {
         return Bill(
             url: url, title: BillText.title(of: text), preview: preview ?? "", text: text, created: created,
             modified: modified,
-            total: Calculator.evaluate(text, precision: precision, rates: rates).total.fileTotal,
+            total: Calculator.evaluate(text, rates: rates).total.fileTotal,
             isReadable: true)
     }
 }

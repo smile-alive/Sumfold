@@ -52,7 +52,9 @@ struct BillEditorMenu: View {
 
     var body: some View {
         if let total = document.evaluation.total.fileTotal {
-            Button("Copy Total \(total.formatted(precision: model.precision))") { model.copy(total.result) }
+            Button("Copy Total \(total.formatted(precision: model.precision))") {
+                model.copy(total.result(precision: model.precision))
+            }
         } else {
             Button("Copy Total") {}
                 .disabled(true)

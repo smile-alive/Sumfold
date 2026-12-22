@@ -21,7 +21,7 @@ help:
 	@echo "build     build the Mac app (Debug)"
 	@echo "build-ios build the iOS app for the simulator (Debug)"
 	@echo "test      run the SumfoldEngine unit tests"
-	@echo "test-ios  run the iOS UI smoke test on a simulator, screenshots in build/ui-tests.xcresult"
+	@echo "test-ios  run the LibraryModel tests and the iOS UI smoke test on a simulator, screenshots in build/ui-tests.xcresult"
 	@echo "bench     run the SumfoldEngine timing budgets in a release build"
 	@echo "lint      check formatting and lint rules, fails on any finding"
 	@echo "format    rewrite sources in place"
@@ -70,7 +70,7 @@ run: build
 	@pkill -x Sumfold && while pgrep -qx Sumfold; do sleep 0.2; done; true
 	open $(APP)
 
-# 用 dmgbuild：它直接写 .DS_Store，不像 create-dmg 那样要打开 Finder 窗口。
+# 用 dmgbuild，因为它直接写 .DS_Store，不像 create-dmg 那样要打开 Finder 窗口。
 $(DMGBUILD):
 	python3 -m venv $(DMGBUILD_ENV)
 	$(DMGBUILD_ENV)/bin/pip install --quiet --disable-pip-version-check dmgbuild==$(DMGBUILD_VERSION)

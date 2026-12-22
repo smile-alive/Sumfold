@@ -3,10 +3,10 @@ import SwiftUI
 
 enum KeyboardCurrencies {
     static let key = "KeyboardCurrencies"
-    /// 系统地区的币种排第一，其余是外汇交易量靠前的币种，加上中文用户常用的港币。
+    /// 系统地区的币种排第一，其余是常用币种。
     static let defaultValue: String = {
         let local = Locale.current.currency?.identifier
-        let common = ["CNY", "USD", "EUR", "GBP", "JPY", "HKD"].filter { $0 != local }
+        let common = CalculationSections.commonCurrencies.filter { $0 != local }
         return ([local].compactMap { $0 } + common).joined(separator: ",")
     }()
 

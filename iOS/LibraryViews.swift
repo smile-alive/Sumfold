@@ -63,7 +63,7 @@ struct FolderList: View {
                         }
                         .contextMenu { FolderMenu(folder: folder.url) { folderToDelete = folder } }
                         .swipeActions {
-                            // 不设 destructive：那样滑动后行会先被收起，确认前就像已经删掉了。
+                            // 不设 destructive。否则滑动后系统先把行收起，确认前看起来已经删掉了。
                             Button("Delete", systemImage: "trash") { folderToDelete = folder }
                                 .tint(.red)
                         }

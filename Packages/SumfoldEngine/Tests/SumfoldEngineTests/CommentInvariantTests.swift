@@ -80,7 +80,7 @@ struct CommentInvariantTests {
                     }
                 return "\(line.result ?? "-") \(issue)"
             },
-            total: evaluation.total.fileTotal?.result
+            total: evaluation.total.fileTotal?.result(precision: 2)
                 ?? (evaluation.total == .cannotCalculate ? "cannotCalculate" : nil))
     }
 

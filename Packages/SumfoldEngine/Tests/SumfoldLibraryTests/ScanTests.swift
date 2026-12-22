@@ -13,7 +13,7 @@ struct ScanTests {
             try write("$1", to: root.appending(path: "记账/.c.sumfold"))
             try write("$1", to: root.appending(path: "Tool.app/Contents/d.sumfold"))
 
-            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+            let library = try Library.scan(root, rates: .builtIn)
 
             #expect(library.url == root)
             #expect(library.folders.map(\.name) == ["记账"])
@@ -40,7 +40,7 @@ struct ScanTests {
             let root = link.appending(path: "Documents", directoryHint: .isDirectory)
             try write("$2", to: root.appending(path: "b.sumfold"))
 
-            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+            let library = try Library.scan(root, rates: .builtIn)
 
             #expect(library.bills.map(\.url.path) == [root.appending(path: "b.sumfold").path])
             #expect(library.folders.first?.url.path == root.appending(path: "Rent").path)
@@ -53,7 +53,7 @@ struct ScanTests {
             try Data([0x24, 0x31, 0xFF, 0xFE]).write(to: root.appending(path: "Broken.sumfold"))
             try write("7", to: root.appending(path: "Fine.sumfold"))
 
-            let bills = try Library.scan(root, precision: 2, rates: .builtIn).bills
+            let bills = try Library.scan(root, rates: .builtIn).bills
 
             #expect(bills.map(\.title) == ["Broken", "7"])
             #expect(bills.map(\.isReadable) == [false, true])
@@ -72,7 +72,7 @@ struct ScanTests {
             // 恢复权限后才能清理临时目录。
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
 
-            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+            let library = try Library.scan(root, rates: .builtIn)
 
             #expect(library.bills.map(\.title) == ["¥1"])
             #expect(library.folders.map(\.name) == ["Locked", "Open"])
@@ -93,7 +93,7 @@ struct ScanTests {
             try FileManager.default.createSymbolicLink(
                 at: ledger.appending(path: "linked folder"), withDestinationURL: root.appending(path: "outside"))
 
-            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+            let library = try Library.scan(root, rates: .builtIn)
 
             let scanned = try #require(library.folders.first { $0.name == "记账" })
             #expect(scanned.bills.isEmpty)
@@ -104,7 +104,7 @@ struct ScanTests {
     @Test func missingRootThrows() {
         let missing = FileManager.default.temporaryDirectory.appending(path: "missing-\(UUID().uuidString)")
 
-        #expect(throws: (any Error).self) { try Library.scan(missing, precision: 2, rates: .builtIn) }
+        #expect(throws: (any Error).self) { try Library.scan(missing, rates: .builtIn) }
     }
 
     @Test func duplicateTitlesInAListShowFileNamesAcrossGroups() async throws {
@@ -114,7 +114,7 @@ struct ScanTests {
             try write("# 水电\n¥200", to: root.appending(path: "a.sumfold"))
             try write("", to: root.appending(path: "Sub/水电.sumfold"))
             try write("# 网费\n¥100", to: root.appending(path: "b.sumfold"))
-            let library = try Library.scan(root, precision: 2, rates: .builtIn)
+            let library = try Library.scan(root, rates: .builtIn)
             let bills = library.bills + library.folders.flatMap(\.bills)
 
             let titles = Bill.listTitles(bills)

@@ -25,11 +25,21 @@ final class EditorTextView: NSTextView {
 
     private let contentStorage: NSTextContentStorage
     private let resultsView = ResultsView(font: defaultFont, boldFont: bold(defaultFont))
-    private var lines: [LineEvaluation] = []
-    private var lineStarts = LineStarts("")
-    // 计算时的行首偏移。组字期间，编辑器里的行首位置可能已经改变。
-    private var evaluatedLineStarts = LineStarts("")
-    private var heldHintLine: Int?
+    private var lineResults = LineResults() {
+        didSet {
+            guard lineResults.isTotalIssueHeld != oldValue.isTotalIssueHeld else { return }
+            // 编辑时立即隐藏合计错误，避免闪烁。恢复显示可能发生在 updateNSView 中，
+            // 所以等视图更新结束后再读取最新状态，以免覆盖下一次编辑。
+            if lineResults.isTotalIssueHeld {
+                onTotalIssueHeldChange?(true)
+            } else {
+                Task { [weak self] in
+                    guard let self else { return }
+                    onTotalIssueHeldChange?(lineResults.isTotalIssueHeld)
+                }
+            }
+        }
+    }
     var onTotalIssueHeldChange: ((Bool) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
 
@@ -46,22 +56,6 @@ final class EditorTextView: NSTextView {
         return accepted
     }
 
-    private var totalIssueHeld = false {
-        didSet {
-            guard totalIssueHeld != oldValue else { return }
-            // 编辑时立即隐藏合计错误，避免闪烁。若在 updateNSView 中恢复显示，
-            // 需等视图更新结束后读取最新状态，以免覆盖下一次编辑。
-            if totalIssueHeld {
-                onTotalIssueHeldChange?(true)
-            } else {
-                Task { [weak self] in
-                    guard let self else { return }
-                    onTotalIssueHeldChange?(totalIssueHeld)
-                }
-            }
-        }
-    }
-    private var totalCannotCalculate = false
     private var releaseHintTask: Task<Void, Never>?
 
     init() {
@@ -142,33 +136,17 @@ final class EditorTextView: NSTextView {
             return
         }
         let spokenBefore = cursorLineSpokenResult
-        let before = lines
-        lines = evaluation.lines
-        lineStarts = LineStarts(string)
-        evaluatedLineStarts = lineStarts
-        let cursorLine = lineIndex(at: selectedRange().location)
-        let totalIssueWasShown = totalCannotCalculate && !totalIssueHeld
-        totalCannotCalculate = evaluation.total == .cannotCalculate
-        // 拆分或合并行时，行号变化可能让旧提示再次延迟。若出现闪烁，按编辑范围换算原行号。
-        holdHint(
-            afterEdit
-                ? HintDelay.heldLine(
-                    afterEditOn: cursorLine, hasIssue: cursorLine < lines.count && lines[cursorLine].issue != nil,
-                    wasShown: cursorLine < before.count && before[cursorLine].issue != nil
-                        && heldHintLine != cursorLine)
-                : nil)
-        totalIssueHeld = HintDelay.holdsTotalIssue(
-            heldLine: heldHintLine, cannotCalculate: totalCannotCalculate, wasShown: totalIssueWasShown)
+        lineResults.show(evaluation, text: string, cursor: selectedRange().location, afterEdit: afterEdit)
+        scheduleHintRelease()
         boldHeaders()
         // 下方的 `sum` 即使没有重新布局，也可能需要更新结果。
         decorateViewport()
         announceCursorLineResult(ifChangedFrom: spokenBefore)
     }
 
-    private func holdHint(_ line: Int?) {
+    private func scheduleHintRelease() {
         releaseHintTask?.cancel()
-        heldHintLine = line
-        guard line != nil else { return }
+        guard lineResults.heldLine != nil else { return }
         releaseHintTask = Task { [weak self] in
             try? await Task.sleep(for: HintDelay.interval)
             guard !Task.isCancelled else { return }
@@ -177,27 +155,25 @@ final class EditorTextView: NSTextView {
     }
 
     private func releaseHeldHint() {
-        guard heldHintLine != nil else { return }
+        guard lineResults.heldLine != nil else { return }
         let spokenBefore = cursorLineSpokenResult
-        heldHintLine = nil
-        totalIssueHeld = false
+        lineResults.releaseHold()
         decorateViewport()
         announceCursorLineResult(ifChangedFrom: spokenBefore)
     }
 
     override func setSelectedRanges(_ ranges: [NSValue], affinity: NSSelectionAffinity, stillSelecting: Bool) {
         super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
-        guard heldHintLine != nil else { return }
+        guard lineResults.heldLine != nil else { return }
         // 选区通知可能早于行首偏移更新，下一轮再判断是否换行。
         Task { [weak self] in
-            guard let self,
-                HintDelay.heldLine(heldHintLine, afterCursorMovedTo: lineIndex(at: selectedRange().location)) == nil
-            else { return }
+            guard let self, lineResults.releasesHold(cursor: selectedRange().location) else { return }
             releaseHeldHint()
         }
     }
 
-    // makeNSView 写入正文会同步输入上下文，输入法停用旧会话时嵌套运行 run loop，SwiftUI 布局因此重入而崩溃。
+    // makeNSView 写入正文时会同步输入上下文。输入法停用旧会话时会嵌套运行 run loop，导致 SwiftUI 布局重入并崩溃。
+    // 所以进入窗口前不返回输入上下文。
     override var inputContext: NSTextInputContext? {
         window == nil ? nil : super.inputContext
     }
@@ -215,9 +191,9 @@ final class EditorTextView: NSTextView {
     }
 
     private var cursorLineSpokenResult: String? {
-        let line = lineIndex(at: selectedRange().location)
-        guard line < lines.count else { return nil }
-        return lines[line].result ?? (line == heldHintLine ? nil : lines[line].issue?.hint)
+        let location = selectedRange().location
+        return lineResults.result(at: location)
+            ?? lineResults.shownIssue(onLine: lineResults.lineIndex(at: location))?.hint
     }
 
     /// VoiceOver 无法感知自绘结果的变化。只播报光标所在行，避免盖过打字回显。
@@ -230,7 +206,7 @@ final class EditorTextView: NSTextView {
     }
 
     func compositionDidChange() {
-        lineStarts = LineStarts(string)
+        lineResults.textDidChange(string)
         decorateViewport()
     }
 
@@ -314,7 +290,9 @@ final class EditorTextView: NSTextView {
             let frame = fragment.layoutFragmentFrame
             top = min(top, origin.y + frame.minY)
             bottom = max(bottom, origin.y + frame.maxY)
-            let line = lineIndex(at: contentStorage.offset(from: documentStart, to: fragment.rangeInElement.location))
+            let line = lineResults.lineIndex(
+                at: contentStorage.offset(from: documentStart, to: fragment.rangeInElement.location))
+            let lines = lineResults.lines
             guard line < lines.count, let first = fragment.textLineFragments.first else { return true }
             let baseline = origin.y + frame.minY + first.typographicBounds.minY + first.glyphOrigin.y
             if let result = lines[line].result {
@@ -322,7 +300,7 @@ final class EditorTextView: NSTextView {
                     ResultsView.Item(
                         text: result, isBold: lines[line].isAggregate, isHint: false, width: resultsWidth,
                         baseline: baseline))
-            } else if let issue = lines[line].issue, line != heldHintLine {
+            } else if let issue = lineResults.shownIssue(onLine: line) {
                 // typographicBounds 的宽度包含行尾空格，坐标相对当前布局片段。
                 let lineEnd = origin.x + frame.minX + first.typographicBounds.maxX
                 let width = ResultColumn.hintWidth(
@@ -354,10 +332,6 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    private func lineIndex(at offset: Int) -> Int {
-        lineStarts.line(at: offset)
-    }
-
     // MARK: Syntax
 
     /// 渲染属性不触发布局，重新上色时滚动位置保持不变。
@@ -367,13 +341,14 @@ final class EditorTextView: NSTextView {
         let paragraph = fragment.rangeInElement
         let start = contentStorage.offset(from: documentStart, to: paragraph.location)
         let length = contentStorage.offset(from: paragraph.location, to: paragraph.endLocation)
-        let line = lineIndex(at: start)
+        let line = lineResults.lineIndex(at: start)
         if hasMarkedText(), NSLocationInRange(markedRange().location, NSRange(location: start, length: length + 1)) {
             return
         }
         layoutManager.setRenderingAttributes([:], for: paragraph)
-        guard line < lines.count, line < evaluatedLineStarts.count else { return }
-        let evaluatedStart = evaluatedLineStarts[line]
+        let lines = lineResults.lines
+        guard line < lines.count, line < lineResults.evaluatedLineStarts.count else { return }
+        let evaluatedStart = lineResults.evaluatedLineStarts[line]
         for span in lines[line].spans where span.range.upperBound - evaluatedStart <= length {
             guard
                 let lower = contentStorage.location(
@@ -391,7 +366,7 @@ final class EditorTextView: NSTextView {
         var headers = IndexSet()
         // addAttribute 遇到越界范围会抛出 NSRangeException。
         let length = storage.length
-        for line in lines {
+        for line in lineResults.lines {
             for span in line.spans where span.category == .header {
                 headers.insert(integersIn: span.range.clamped(to: 0..<length))
             }
@@ -461,11 +436,11 @@ final class EditorTextView: NSTextView {
     }
 
     /// 自动整理参考 VS Code 的 formatOnType：回车后整理刚写完的一行。
-    /// 不在自动保存或失去焦点时整理：失去焦点可能发生在 SwiftUI 移除编辑器的更新中，此时改文本会重入布局。
+    /// 不在自动保存或失去焦点时整理。因为失去焦点可能发生在 SwiftUI 移除编辑器的更新中，此时改文本会重入布局。
     override func insertNewline(_ sender: Any?) {
         super.insertNewline(sender)
         guard formatsAutomatically else { return }
-        let line = lineIndex(at: selectedRange().location) - 1
+        let line = lineResults.lineIndex(at: selectedRange().location) - 1
         if line >= 0 { applyFormatting(line: line) }
     }
 
@@ -540,8 +515,7 @@ final class EditorTextView: NSTextView {
     }
 
     @objc func copyLineResult(_ sender: Any?) {
-        let line = lineIndex(at: selectedRange().location)
-        guard line < lines.count, let result = lines[line].result else {
+        guard let result = lineResults.result(at: selectedRange().location) else {
             NSSound.beep()
             return
         }

@@ -3,7 +3,7 @@ import Observation
 import SumfoldEngine
 
 /// 读取时会统一换行和空格。只有用户编辑后才写盘，保留未编辑文件的原始字节。
-/// 读写都在主 actor 之外进行：文件在 iCloud 上时，协调可能要等下载或等别的进程写完。
+/// 读写都在主 actor 之外进行。因为文件在 iCloud 上时，协调可能要等下载或等别的进程写完。
 @MainActor
 @Observable
 public final class BillDocument {
@@ -27,8 +27,9 @@ public final class BillDocument {
 
     private var savedText: String
     private var autosaveTask: Task<Void, Never>?
-    /// 保存、改名和重载按顺序执行。文件协调只给同一文件的单次读写排队，一次保存却分比较、写入、改名三步，
-    /// 回到主 actor 后还要更新 `savedText` 和路径；重载插在这几步之间会拿旧文本覆盖编辑器。
+    /// 保存、改名和重载按顺序执行。文件协调只让同一文件的单次读写排队。
+    /// 一次保存却分比较、写入、改名三步，回到主 actor 后还要更新 `savedText` 和路径。
+    /// 重载如果插在这些步骤之间，会用旧文本覆盖编辑器。
     private var lastOperation: Task<Void, Never>?
     private var isFailingToSave = false
     /// 只保留上一次路径。若菜单打开期间需要支持多次改名，须记录更早的路径。
@@ -131,7 +132,7 @@ public final class BillDocument {
         guard let saved = try await Self.write(snapshot, to: old, title: BillText.title(of: snapshot)) else { return }
         savedText = snapshot
         isFailingToSave = false
-        // 写盘期间资料库可能已把文档移到别处，这次改名以新位置为准，等下次扫描纠正。
+        // 写盘期间资料库可能已把文档移到别处。这时保留资料库给的路径，忽略本次改名结果，等下次扫描纠正。
         guard saved != old, url == old else { return }
         url = saved
         renamedFrom = old

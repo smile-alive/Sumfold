@@ -12,7 +12,7 @@ public enum DirectoryWatcherError: Error, Hashable {
 #if os(macOS)
     public enum DirectoryWatcher {
         /// 返回前开始监听。目录树或根路径变化时，调用方需重新扫描。
-        /// 每次通知都给出监听时的根路径：FSEvents 报告根目录被移走，但不报告新位置。
+        /// 每次通知都给出监听时的根路径，因为 FSEvents 只报告根目录被移走，不报告新位置。
         /// 扫描期间只保留最新通知。取消迭代任务即可停止监听。
         /// 无法创建或启动事件流时抛错。
         public static func changes(of root: URL) throws(DirectoryWatcherError) -> AsyncStream<URL> {

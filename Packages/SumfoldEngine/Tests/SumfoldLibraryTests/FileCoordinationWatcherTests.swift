@@ -60,7 +60,7 @@ struct FileCoordinationWatcherTests {
         }
     }
 
-    /// 只有经过协调的访问才会让监听者让出文件；Mac 上不经协调的改动也会通知监听者，靠通知分辨不出来。
+    /// 只有经过协调的访问才会让监听者让出文件。Mac 上不经协调的改动也会通知监听者，所以靠通知分辨不出两者。
     @Test(.timeLimit(.minutes(1)))
     func coordinatesReadSaveMoveAndTrash() async throws {
         try await withTemporaryDirectory { root in

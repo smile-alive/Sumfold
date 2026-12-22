@@ -4,6 +4,8 @@ import SwiftUI
 
 enum BillViewMode: String {
     case list, gallery
+
+    static let storageKey = "BillViewMode"
 }
 
 struct ListSettingsMenus: View {

@@ -5,17 +5,22 @@ import SumfoldLibrary
 /// 自选文件夹保存为 security-scoped bookmark，访问期间要配对调用开始和结束。
 struct LibraryRootStore {
     private static let bookmarkKey = "LibraryRootBookmark"
+    private let defaults: UserDefaults
     /// 正在访问的自选文件夹。
     private(set) var scopedRoot: URL?
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
 
     var isUsingAppFolder: Bool { scopedRoot == nil }
 
     mutating func restore() -> (root: URL?, warning: String?) {
         // 只来自启动参数，供 UI 测试使用独立的库，iOS 上没有地方写入这个键。
-        if let path = UserDefaults.standard.string(forKey: "LibraryRootPath") {
+        if let path = defaults.string(forKey: "LibraryRootPath") {
             return (URL(filePath: path, directoryHint: .isDirectory), nil)
         }
-        guard let bookmark = UserDefaults.standard.data(forKey: Self.bookmarkKey) else {
+        guard let bookmark = defaults.data(forKey: Self.bookmarkKey) else {
             return (.documentsDirectory, nil)
         }
         do {
@@ -23,7 +28,7 @@ struct LibraryRootStore {
             let url = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
             guard url.startAccessingSecurityScopedResource() else { throw LibraryRootError.noPermission }
             scopedRoot = url
-            if isStale { UserDefaults.standard.set(try url.bookmarkData(), forKey: Self.bookmarkKey) }
+            if isStale { defaults.set(try url.bookmarkData(), forKey: Self.bookmarkKey) }
             return (url, nil)
         } catch {
             // 文件夹被删或权限失效时退回 app 文件夹，并告诉用户原因。
@@ -38,7 +43,7 @@ struct LibraryRootStore {
     mutating func select(_ url: URL) throws {
         guard url.startAccessingSecurityScopedResource() else { throw LibraryRootError.noPermission }
         do {
-            UserDefaults.standard.set(try url.bookmarkData(), forKey: Self.bookmarkKey)
+            defaults.set(try url.bookmarkData(), forKey: Self.bookmarkKey)
         } catch {
             url.stopAccessingSecurityScopedResource()
             throw error
@@ -48,17 +53,17 @@ struct LibraryRootStore {
     }
 
     mutating func useAppFolder() {
-        UserDefaults.standard.removeObject(forKey: Self.bookmarkKey)
+        defaults.removeObject(forKey: Self.bookmarkKey)
         scopedRoot?.stopAccessingSecurityScopedResource()
         scopedRoot = nil
     }
 
-    /// 访问权限跟着文件夹走，移动后继续有效。重新生成 bookmark，下次启动直接找到新位置。
+    /// 文件夹移动后访问权限仍然有效。重新生成 bookmark，让下次启动能找到新位置。
     mutating func rootDidMove(to url: URL) {
         guard scopedRoot != nil else { return }
         scopedRoot = url
         if let bookmark = try? url.bookmarkData() {
-            UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
+            defaults.set(bookmark, forKey: Self.bookmarkKey)
         }
     }
 
@@ -80,7 +85,7 @@ extension LibraryModel {
         Task {
             guard await saveDocument() else { return }
             rootStore.useAppFolder()
-            reportWatchWarning(open(.documentsDirectory))
+            open(.documentsDirectory)
         }
     }
 }

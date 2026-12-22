@@ -16,7 +16,8 @@ public struct TextReplacement: Equatable, Sendable {
     }
 
     /// 把原文中的位置换算到替换后的文本。替换范围外的位置只平移长度差。
-    /// 范围内的位置按非空白字符对齐：原位置紧挨着一个字符时落在该字符前；在空白里时，仍落在两侧字符之间的空白里。
+    /// 范围内的位置按非空白字符对齐。原位置后面紧跟一个字符时，换算到该字符前。
+    /// 原位置后面是空白时，仍换算到两侧字符之间。
     public func map(_ offset: Int) -> Int {
         if offset <= range.lowerBound { return offset }
         if offset >= range.upperBound { return offset + replacement.count - original.count }

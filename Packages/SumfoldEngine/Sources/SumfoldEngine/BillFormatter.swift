@@ -1,12 +1,13 @@
 import Foundation
 
-/// 只调整空白：运算符、括号、`%`、`=` 和 `in` 两边，金额里币种和数字之间，`#` 和 `//` 之后，以及行尾；`in` 写成小写。
-/// 变量、标题、注释内容和报错的行保持原文。记号的位置和种类来自计算时的扫描，这里只决定空白。
+/// 只调整空白，并把 `in` 写成小写。调整空白的位置是运算符、括号、`%`、`=` 和 `in` 两边，金额里币种和数字之间，
+/// `#` 和 `//` 之后，以及行尾。变量、标题、注释内容和报错的行保持原文。
+/// 记号的位置和种类来自计算时的扫描，这里只决定空白。
 public enum BillFormatter {
     /// `line` 为 nil 时整理全文，否则只整理这一行（从 0 开始）。
     /// `evaluation` 是调用方已算好的 `text` 的结果，传入可省去一次计算。
     /// 整理后重算，任何一行的结果、提示或合计有变化就整篇保留原文。
-    /// 规则本身保证不改变含义，测试覆盖了这一点，所以 Debug 构建下出现变化时直接报错。
+    /// 规则本身不改变含义，测试覆盖了这一点。因此 Debug 构建下出现变化时触发断言。
     public static func format(
         _ text: String, line: Int? = nil, precision: Int = 2, rates: ExchangeRates? = nil,
         evaluation: Evaluation? = nil
@@ -25,7 +26,7 @@ public enum BillFormatter {
         return formatted
     }
 
-    /// `#老六` -> `# 老六`。记号后已有空白、到了行尾，或紧跟同一字符（`##`、`///`）时不动。
+    /// 把 `#老六` 整理成 `# 老六`。记号后已有空白、到了行尾，或紧跟同一字符（`##`、`///`）时不动。
     private static func spacing(_ line: [UInt16], after start: Int?, mark: Int) -> [UInt16] {
         guard let start, start + mark < line.count else { return line }
         let next = line[start + mark]
@@ -104,11 +105,11 @@ public enum BillFormatter {
         // 空行、标题和单独的注释没有可整理的算式。
         guard evaluation.result != nil, let first = pieces.first else {
             let headerStart = evaluation.spans.first { $0.category == .header }.map { local($0.range).lowerBound }
-            // 先补后面的注释，前面插入空格不会挪动注释的位置。
+            // 先处理靠后的注释，再处理标题。顺序反过来时，前面插入的空格会让 `commentStart` 失效。
             let commented = spacing(trimmingTrailingSpace(source), after: commentStart, mark: 2)
             return spacing(commented, after: headerStart, mark: 1)
         }
-        // 无报错的行里，记号之间只有空白；出现别的字符说明扫描漏记了记号，保守地保留原文。
+        // 无报错的行里，记号之间只有空白。出现别的字符说明扫描漏记了记号，保守地保留原文。
         var position = 0
         for piece in pieces {
             guard isBlank(source[position..<piece.range.lowerBound]) else { return nil }
@@ -156,8 +157,8 @@ public enum BillFormatter {
         return values.map(\.piece)
     }
 
-    /// 币种当作单位紧贴数字：`100 USD`、`$ 5` 去掉空白。空白前是字母时保持原样：
-    /// `USD 100`、`5k USD` 连起来会成为一个词，`美元 1` 连起来可能是已定义的变量 `美元1`。
+    /// 币种当作单位紧贴数字，`100 USD`、`$ 5` 去掉空白。空白前是字母时保留空白。
+    /// 因为 `USD 100`、`5k USD` 连起来会成为一个词，`美元 1` 连起来可能是已定义的变量 `美元1`。
     private static func emit(_ range: Range<Int>, gaps: [Range<Int>], from source: [UInt16]) -> [UInt16] {
         var output: [UInt16] = []
         var index = range.lowerBound

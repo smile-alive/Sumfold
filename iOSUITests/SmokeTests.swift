@@ -32,7 +32,11 @@ final class SmokeTests: XCTestCase {
 
     override func tearDown() async throws {
         guard library != nil else { return }
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: lockedFolder.path)
+        // 只读文件夹要先恢复权限才能删，测试里可能给它改过名。
+        for name in try FileManager.default.contentsOfDirectory(atPath: library.path) where name.contains("Locked") {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: library.appending(path: name).path)
+        }
         try FileManager.default.removeItem(at: library)
     }
 
@@ -54,7 +58,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["New Bill"].waitForNonExistence(timeout: 5))
         let title = "Smoke \(UUID().uuidString.prefix(6))"
         editor.typeText("# \(title)\n$5")
-        // 打字比点栏里的键慢一拍处理，先等字到位，否则符号会插到前面。
+        // 输入的文字比点击栏里的键处理得晚。先等文字出现，否则符号会插到文字前面。
         let typed = expectation(for: NSPredicate(format: "value == %@", "# \(title)\n$5"), evaluatedWith: editor)
         wait(for: [typed], timeout: 5)
         app.buttons["×"].tap()
@@ -216,6 +220,33 @@ final class SmokeTests: XCTestCase {
         let saved = Self.notes(in: moved)
         XCTAssertTrue(
             saved.contains("5") && saved.contains("7"), "the edits should be saved at the new path: \(saved)")
+    }
+
+    /// 停在文件夹页时，页面随模型里的位置更新。改名后显示新名字，文件夹被外部删掉后退回根页。
+    @MainActor
+    func testFolderPageFollowsRenameAndRemoval() throws {
+        app.buttons["Locked"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Locked"].waitForExistence(timeout: 5))
+        app.buttons["View Options"].tap()
+        app.buttons["Rename…"].tap()
+        let name = app.alerts["Rename"].textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Locked", "the current name should be filled in")
+        name.typeText(" 2")
+        app.alerts["Rename"].buttons["Rename"].tap()
+        XCTAssertTrue(app.navigationBars["Locked 2"].waitForExistence(timeout: 5), "the page should show the new name")
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Locked Bill")).firstMatch
+        row.tap()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the bill should still be listed after going back")
+        snapshot("12-after-rename")
+
+        // 改成隐藏名，对 app 来说等于被删掉，tearDown 仍能随整个库一起清理。
+        try coordinatedMove(library.appending(path: "Locked 2"), to: library.appending(path: ".Locked"))
+        XCTAssertTrue(app.buttons["All Bills"].waitForExistence(timeout: 10), "a removed folder should close its page")
+        XCTAssertFalse(app.navigationBars["Locked 2"].exists)
+        snapshot("13-after-removal")
     }
 
     /// 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。

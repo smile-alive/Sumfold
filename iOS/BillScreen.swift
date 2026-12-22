@@ -44,7 +44,7 @@ private struct DocumentScreen: View {
                 model.trashBill(document.url, title: document.displayTitle)
             }
         }
-        // 栏里放不下时系统把按钮收进溢出菜单，分享先收，完成键一直留着。
+        // 栏里放不下时系统把按钮收进溢出菜单。分享按钮最先收进去，完成键一直留在栏里。
         .toolbar {
             if editor.isEditing {
                 ToolbarItem(placement: .topBarPinnedTrailing) {
@@ -56,7 +56,7 @@ private struct DocumentScreen: View {
                 ShareLink(item: model.share(of: document.url), preview: SharePreview(document.displayTitle))
             }
             .visibilityPriority(.low)
-            // 不再自己套一层省略号菜单，免得放不下时菜单套菜单。
+            // 不另外套一层省略号菜单，否则放不下时会菜单套菜单。
             ToolbarOverflowMenu { menu(document) }
         }
     }
@@ -65,7 +65,7 @@ private struct DocumentScreen: View {
         Section {
             if let total = document.evaluation.total.fileTotal {
                 Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result)
+                    model.copy(total.result(precision: model.precision))
                 }
             }
             if let result = editor.cursorLineResult {
@@ -91,7 +91,7 @@ private struct BuiltInRatesBanner: View {
     var body: some View {
         let date = ExchangeRates.builtIn.timestamp.formatted(
             Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLanguage.shared.locale))
-        // 整条提示都能点，「设置」两个字本身不到 44pt。
+        // 整条提示都能点，因为「设置」两个字本身不到 44pt。
         Button {
             model.isShowingSettings = true
         } label: {

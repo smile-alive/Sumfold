@@ -63,11 +63,17 @@ public struct FileTotal: Sendable, Hashable {
         case currency(String)
     }
 
-    public var result: String
     /// 排序和换算使用未舍入的值，避免二次舍入。
     public var value: Decimal
     public var kind: Kind
 
+    /// 和编辑区的结果同样写法，保留币种的全部小数位，用于拷贝。
+    public func result(precision: Int) -> String {
+        let unit: Unit? = if case .currency(let code) = kind { .currency(code) } else { nil }
+        return Quantity(value: value, unit: unit).formatted(precision: precision)
+    }
+
+    /// 列表和合计栏的写法，货币最多两位小数。
     public func formatted(precision: Int) -> String {
         switch kind {
         case .number:
@@ -188,9 +194,7 @@ private struct DocumentEvaluator {
             case .currency(let code): kind = .currency(code)
             case .percent: preconditionFailure("Block skips percentages")
             }
-            return Evaluation(
-                lines: lines,
-                total: .value(FileTotal(result: value.formatted(precision: precision), value: value.value, kind: kind)))
+            return Evaluation(lines: lines, total: .value(FileTotal(value: value.value, kind: kind)))
         }
     }
 

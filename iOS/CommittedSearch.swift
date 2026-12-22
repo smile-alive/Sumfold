@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 extension View {
-    /// 输入法上屏后才更新 query，打拼音时列表不会闪「未找到 fan」。
+    /// 输入法上屏后才更新 query，打拼音时列表不会短暂显示「未找到 fan」。
     func committedSearchable(_ query: Binding<String>, prompt: Text? = nil) -> some View {
         modifier(CommittedSearchable(query: query, prompt: prompt))
     }
