@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SumfoldLibrary
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
@@ -27,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.appearance = Theme.saved.appearance
+        KeyboardShortcuts.onKeyUp(for: .toggleApp) { [weak self] in
+            self?.toggleAppVisibility()
+        }
     }
 
     // 最后关闭的可能是设置窗口。只有主窗口关闭时才判断是否退出。
@@ -129,6 +133,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         restoreDockIcon()
         openMainWindow?()
         activateAfterOpeningWindow()
+    }
+
+    private func toggleAppVisibility() {
+        let hasVisibleWindow = NSApp.windows.contains {
+            $0.styleMask.contains(.closable) && $0.isVisible && !$0.isMiniaturized
+        }
+        if NSApp.isActive, hasVisibleWindow {
+            NSApp.hide(nil)
+        } else {
+            showMainWindow()
+        }
     }
 
     @objc private func newBill() {

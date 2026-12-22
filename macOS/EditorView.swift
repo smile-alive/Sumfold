@@ -5,7 +5,7 @@ import SwiftUI
 
 struct EditorView: NSViewRepresentable {
     let document: BillDocument
-    let fontSize: EditorFontSize
+    let fontSize: Int
     let takesFocus: Bool
     let onError: (any Error) -> Void
     let onTotalIssueHeldChange: (Bool) -> Void

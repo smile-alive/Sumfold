@@ -1,4 +1,6 @@
 import KeyboardShortcuts
+import SumfoldEngine
+import SumfoldLibrary
 import SwiftUI
 
 @main
@@ -20,7 +22,8 @@ struct SumfoldApp: App {
         .onChange(of: showsStatusItem, initial: true) { appDelegate.setStatusItemVisible(showsStatusItem) }
         .commands {
             LibraryCommands(library: library, showMainWindow: appDelegate.showMainWindow)
-            EditorCommands()
+            EditorCommands(library: library)
+            FontSizeCommands()
             if showsStatusItem {
                 CommandGroup(replacing: .appTermination) {
                     Button(String(appLocalized: "Move to Menu Bar")) {
@@ -53,21 +56,70 @@ struct SumfoldApp: App {
 
 /// 只作用于编辑区，焦点不在编辑区时置灰。
 private struct EditorCommands: Commands {
-    @AppStorage(FormatSettings.shortcutKey) private var formatShortcut: String?
+    let library: LibraryModel
+    private var shortcuts = ShortcutStore.shared
     @FocusedValue(\.isEditingBill) private var isEditingBill
 
     var body: some Commands {
         CommandGroup(after: .pasteboard) {
-            Button(String(appLocalized: "Copy Line Result")) {
+            Button(AppShortcut.copyLineResult.title) {
                 NSApp.sendAction(#selector(EditorTextView.copyLineResult(_:)), to: nil, from: nil)
             }
-            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .copyLineResult))
             .disabled(isEditingBill != true)
-            Button(String(appLocalized: "Format Bill")) {
+            Button(AppShortcut.copyTotal.title) {
+                if let total = library.document?.evaluation.total.fileTotal {
+                    library.copy(total.result)
+                }
+            }
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .copyTotal))
+            .disabled(library.document?.evaluation.total.fileTotal == nil)
+            Divider()
+            Button(AppShortcut.formatBill.title) {
                 NSApp.sendAction(#selector(EditorTextView.formatBill(_:)), to: nil, from: nil)
             }
-            .keyboardShortcut(FormatSettings.shortcut(from: formatShortcut)?.toSwiftUI)
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .formatBill))
             .disabled(isEditingBill != true)
+            Button(AppShortcut.toggleComment.title) {
+                NSApp.sendAction(#selector(EditorTextView.toggleComment(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .toggleComment))
+            .disabled(isEditingBill != true)
+            Button(AppShortcut.toggleHeader.title) {
+                NSApp.sendAction(#selector(EditorTextView.toggleHeader(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .toggleHeader))
+            .disabled(isEditingBill != true)
+            Button(AppShortcut.insertSum.title) {
+                NSApp.sendAction(#selector(EditorTextView.insertSum(_:)), to: nil, from: nil)
+            }
+            .keyboardShortcut(shortcuts.swiftUIShortcut(for: .insertSum))
+            .disabled(isEditingBill != true)
+        }
+    }
+}
+
+private struct FontSizeCommands: Commands {
+    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
+
+    var body: some Commands {
+        CommandGroup(before: .toolbar) {
+            Button(String(appLocalized: "Increase Font Size")) {
+                fontSize = EditorFontSize.increased(from: fontSize)
+            }
+            .keyboardShortcut("+", modifiers: .command)
+            .disabled(fontSize >= EditorFontSize.range.upperBound)
+            Button(String(appLocalized: "Decrease Font Size")) {
+                fontSize = EditorFontSize.decreased(from: fontSize)
+            }
+            .keyboardShortcut("-", modifiers: .command)
+            .disabled(fontSize <= EditorFontSize.range.lowerBound)
+            Button(String(appLocalized: "Reset Font Size")) {
+                fontSize = EditorFontSize.defaultPoints
+            }
+            .keyboardShortcut("0", modifiers: .command)
+            .disabled(fontSize == EditorFontSize.defaultPoints)
+            Divider()
         }
     }
 }

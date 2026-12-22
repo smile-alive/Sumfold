@@ -109,7 +109,7 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "整理格式" } }
       }
     },
-    "Shortcut" : {
+    "Shortcuts" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "快捷键" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "快速鍵" } }
@@ -644,12 +644,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "收合到選單列" } }
       }
     },
-    "Command-Q moves Sumfold to the menu bar. Right-click the icon to quit." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "按 Command+Q 将 Sumfold 收起到菜单栏。右键点按图标可退出。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "按 Command+Q 將 Sumfold 收合到選單列。以右鍵按一下圖像即可結束。" } }
-      }
-    },
     "Open Sumfold" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开 Sumfold" } },
@@ -740,22 +734,28 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "換算幣別" } }
       }
     },
-    "Dynamic" : {
+    "Decrease Font Size" : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態" } }
-      }
-    },
-    "Dynamic adjusts font size to the editor width." : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "动态字号随编辑区宽度自动调整。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "動態字體大小隨編輯區寬度自動調整。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "减小字号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "減小字體" } }
       }
     },
     "Editor Font Size" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑区字号" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯區字體大小" } }
+      }
+    },
+    "Increase Font Size" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "增大字号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "增大字體" } }
+      }
+    },
+    "Reset Font Size" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复默认字号" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "恢復預設字體" } }
       }
     },
     "Using built-in fiat rates (%@)." : {
@@ -800,12 +800,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法計算" } }
       }
     },
-    "Large (%lld pt)" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "大（%lld pt）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "大（%lld pt）" } }
-      }
-    },
     "Last Updated" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最后更新" } },
@@ -816,12 +810,6 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "资料库位置" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "資料庫位置" } }
-      }
-    },
-    "Medium (%lld pt)" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "中（%lld pt）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "中（%lld pt）" } }
       }
     },
     "Not Chosen" : {
@@ -846,12 +834,6 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存" } }
-      }
-    },
-    "Small (%lld pt)" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "小（%lld pt）" } }
       }
     },
     "Update failed. Couldn't reach the provider." : {
@@ -1068,6 +1050,54 @@
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法打开所选文件夹，已改用默认文件夹。%@" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法打開所選檔案夾，已改用預設檔案夾。%@" } }
+      }
+    },
+    "Editing" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "編輯" } }
+      }
+    },
+    "Global" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全局" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全域" } }
+      }
+    },
+    "Toggle Comment" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "切换注释" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "切換註解" } }
+      }
+    },
+    "Toggle Header" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "切换标题" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "切換標題" } }
+      }
+    },
+    "Insert Sum" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "插入合计" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "插入合計" } }
+      }
+    },
+    "Show or Hide Sumfold" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示或隐藏 Sumfold" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示或隱藏 Sumfold" } }
+      }
+    },
+    "Reset to Defaults" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复默认" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "恢復預設" } }
+      }
+    },
+    "Already used by \"%@\"." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已被「%@」占用。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已被「%@」使用。" } }
       }
     }
   },

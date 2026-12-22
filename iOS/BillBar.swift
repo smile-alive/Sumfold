@@ -205,6 +205,7 @@ private struct TotalLabel: View {
                 Text(total.formatted(precision: model.precision))
                     .monospacedDigit()
                     .fontWeight(.semibold)
+                    .truncationMode(.middle)
             case .cannotCalculate where !isIssueHeld:
                 Text(LineIssue.cannotCalculate.hint)
                     .foregroundStyle(.secondary)
