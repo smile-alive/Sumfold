@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 
 struct EditorView: UIViewRepresentable {
+    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
     let document: BillDocument
     let controller: EditorController
     let takesFocus: Bool
@@ -16,6 +17,7 @@ struct EditorView: UIViewRepresentable {
     func makeUIView(context: Context) -> EditorTextView {
         let coordinator = context.coordinator
         let textView = EditorTextView()
+        textView.baseFontSize = fontSize
         textView.interfaceLocale = context.environment.locale
         textView.delegate = coordinator
         textView.takesFocusWhenShown = takesFocus
@@ -39,6 +41,7 @@ struct EditorView: UIViewRepresentable {
 
     func updateUIView(_ textView: EditorTextView, context: Context) {
         let coordinator = context.coordinator
+        textView.baseFontSize = fontSize
         textView.interfaceLocale = context.environment.locale
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount
@@ -156,6 +159,11 @@ final class EditorTextView: UITextView {
     private var cursorLineResult: String?
     private var lastSpoken: String?
 
+    var baseFontSize = EditorFontSize.defaultPoints {
+        didSet {
+            if baseFontSize != oldValue { updateFonts() }
+        }
+    }
     var takesFocusWhenShown = false
     /// 由 `EditorView` 提供，使用文档当前的精度和汇率校验整理结果。
     var formatter: ((String) -> String)?
@@ -174,12 +182,12 @@ final class EditorTextView: UITextView {
     }
 
     private static func fonts(
-        for traits: UITraitCollection?
+        for traits: UITraitCollection?, baseSize: Int
     ) -> (
         regular: UIFont, bold: UIFont, plain: [NSAttributedString.Key: Any]
     ) {
         // 不用 Menlo：它的 `$` 比字母细。
-        let base = UIFont.monospacedSystemFont(ofSize: 16, weight: .regular)
+        let base = UIFont.monospacedSystemFont(ofSize: CGFloat(EditorFontSize.clamped(baseSize)), weight: .regular)
         let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: base, compatibleWith: traits)
         let bold = font.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? font
         let paragraph = NSMutableParagraphStyle()
@@ -188,11 +196,11 @@ final class EditorTextView: UITextView {
     }
 
     init() {
-        (regularFont, boldFont, plainAttributes) = Self.fonts(for: nil)
+        (regularFont, boldFont, plainAttributes) = Self.fonts(for: nil, baseSize: EditorFontSize.defaultPoints)
         resultsView = ResultsView(font: regularFont, boldFont: boldFont)
         super.init(frame: .zero, textContainer: nil)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
-            self.contentSizeCategoryDidChange()
+            self.updateFonts()
         }
         // 访问 layoutManager 会让 UITextView 永久退回 TextKit 1。
         precondition(textLayoutManager != nil, "the editor relies on TextKit 2")
@@ -236,8 +244,30 @@ final class EditorTextView: UITextView {
         }
     }
 
-    private func contentSizeCategoryDidChange() {
-        (regularFont, boldFont, plainAttributes) = Self.fonts(for: traitCollection)
+    override var keyCommands: [UIKeyCommand]? {
+        let base = super.keyCommands ?? []
+        return base + [
+            UIKeyCommand(input: "+", modifierFlags: .command, action: #selector(increaseFontSize)),
+            UIKeyCommand(input: "=", modifierFlags: .command, action: #selector(increaseFontSize)),
+            UIKeyCommand(input: "-", modifierFlags: .command, action: #selector(decreaseFontSize)),
+            UIKeyCommand(input: "0", modifierFlags: .command, action: #selector(resetFontSize)),
+        ]
+    }
+
+    @objc private func increaseFontSize() {
+        UserDefaults.standard.set(EditorFontSize.increased(from: baseFontSize), forKey: EditorFontSize.storageKey)
+    }
+
+    @objc private func decreaseFontSize() {
+        UserDefaults.standard.set(EditorFontSize.decreased(from: baseFontSize), forKey: EditorFontSize.storageKey)
+    }
+
+    @objc private func resetFontSize() {
+        UserDefaults.standard.set(EditorFontSize.defaultPoints, forKey: EditorFontSize.storageKey)
+    }
+
+    private func updateFonts() {
+        (regularFont, boldFont, plainAttributes) = Self.fonts(for: traitCollection, baseSize: baseFontSize)
         resultsView.setFonts(regular: regularFont, bold: boldFont)
         typingAttributes = plainAttributes
         // 语法颜色是渲染属性，不在文本存储里，整段重设字体不会丢。标题加粗随后由 boldHeaders 补回。

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
     @State private var isChoosingRoot = false
     @State private var chooseError: String?
 
@@ -12,6 +13,30 @@ struct SettingsView: View {
             Form {
                 Section("General") {
                     LanguagePicker()
+                    VStack(alignment: .leading, spacing: 8) {
+                        LabeledContent("Editor Font Size") {
+                            Text(verbatim: "\(EditorFontSize.clamped(fontSize)) pt")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        Slider(
+                            value: Binding(
+                                get: { Double(EditorFontSize.clamped(fontSize)) },
+                                set: { fontSize = EditorFontSize.clamped(Int($0.rounded())) }),
+                            in: Double(EditorFontSize.range.lowerBound)...Double(EditorFontSize.range.upperBound),
+                            step: Double(EditorFontSize.step)
+                        ) {
+                            Text("Editor Font Size")
+                        } minimumValueLabel: {
+                            Image(systemName: "textformat.size.smaller")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        } maximumValueLabel: {
+                            Image(systemName: "textformat.size.larger")
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 }
                 Section {
                     LabeledContent("Location") {

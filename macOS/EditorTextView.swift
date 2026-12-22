@@ -13,7 +13,7 @@ final class EditorTextView: NSTextView {
         }
     }
 
-    var fontSize = EditorFontSize.defaultValue {
+    var fontSize = EditorFontSize.defaultPoints {
         didSet { applyFontSize() }
     }
     var takesFocusWhenShown = false
@@ -242,7 +242,6 @@ final class EditorTextView: NSTextView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        applyFontSize()
         let width = max(newSize.width - 2 * textContainerInset.width - resultsWidth - Self.gutter, 40)
         if let textContainer, textContainer.size.width != width {
             textContainer.size = NSSize(width: width, height: .greatestFiniteMagnitude)
@@ -269,7 +268,7 @@ final class EditorTextView: NSTextView {
 
     /// 直接修改字体，保留选区和撤销历史。
     private func applyFontSize() {
-        let size = fontSize.pointSize(forWidth: bounds.width)
+        let size = CGFloat(EditorFontSize.clamped(fontSize))
         guard size != regularFont.pointSize else { return }
         regularFont = Self.editorFont(size: size)
         boldFont = Self.bold(regularFont)
@@ -441,10 +440,24 @@ final class EditorTextView: NSTextView {
     /// 由 `EditorView` 提供，使用文档当前的精度和汇率校验整理结果。
     var formatter: ((_ text: String, _ line: Int?) -> String)?
 
-    private var formatsAutomatically: Bool { UserDefaults.standard.bool(forKey: FormatSettings.autoFormatKey) }
+    private var formatsAutomatically: Bool { UserDefaults.standard.bool(forKey: ShortcutStore.autoFormatKey) }
 
     @objc func formatBill(_ sender: Any?) {
         applyFormatting(line: nil)
+    }
+
+    @objc func toggleComment(_ sender: Any?) {
+        toggleLinePrefix("//")
+    }
+
+    @objc func toggleHeader(_ sender: Any?) {
+        toggleLinePrefix("#")
+    }
+
+    @objc func insertSum(_ sender: Any?) {
+        guard !hasMarkedText(), isEditable else { return }
+        breakUndoCoalescing()
+        insertText("sum", replacementRange: selectedRange())
     }
 
     /// 自动整理参考 VS Code 的 formatOnType：回车后整理刚写完的一行。
@@ -456,22 +469,74 @@ final class EditorTextView: NSTextView {
         if line >= 0 { applyFormatting(line: line) }
     }
 
-    /// 只替换有变化的一段，撤销一步即可恢复。组字期间不整理，避免打断输入法。
     private func applyFormatting(line: Int?) {
-        guard !hasMarkedText(), isEditable, let formatter, let storage = textStorage else { return }
-        guard let edit = TextReplacement(from: Array(string.utf16), to: Array(formatter(string, line).utf16)) else {
+        guard let formatter else { return }
+        applyEdit(formatter(string, line))
+    }
+
+    private func toggleLinePrefix(_ prefix: String) {
+        guard !hasMarkedText(), isEditable else { return }
+        let nsText = string as NSString
+        var selection = selectedRange()
+        if selection.length > 0, NSMaxRange(selection) <= nsText.length,
+            nsText.character(at: NSMaxRange(selection) - 1) == 0x0A
+        {
+            selection.length -= 1
+        }
+        let blockRange = nsText.lineRange(for: selection)
+        let block = nsText.substring(with: blockRange)
+        let hasTrailingNewline = block.hasSuffix("\n")
+        let body = hasTrailingNewline ? String(block.dropLast()) : block
+        var lines = body.components(separatedBy: "\n")
+        let nonEmptyIndices = lines.indices.filter { !lines[$0].trimmingCharacters(in: .whitespaces).isEmpty }
+        let targets = nonEmptyIndices.isEmpty ? Array(lines.indices) : nonEmptyIndices
+        let allHavePrefix = targets.allSatisfy { index in
+            lines[index].drop(while: { $0 == " " || $0 == "\t" }).hasPrefix(prefix)
+        }
+        for index in targets {
+            let line = lines[index]
+            if allHavePrefix {
+                let indent = line.prefix(while: { $0 == " " || $0 == "\t" })
+                var rest = line.dropFirst(indent.count).dropFirst(prefix.count)
+                if rest.first == " " { rest = rest.dropFirst() }
+                lines[index] = String(indent) + String(rest)
+            } else {
+                lines[index] = "\(prefix) \(line)"
+            }
+        }
+        let replaced = lines.joined(separator: "\n") + (hasTrailingNewline ? "\n" : "")
+        let updated = nsText.replacingCharacters(in: blockRange, with: replaced)
+        let caret = selectedRange()
+        let nextSelection: NSRange? =
+            if !allHavePrefix, caret.length == 0, caret.location == blockRange.location {
+                NSRange(location: blockRange.location + prefix.utf16.count + 1, length: 0)
+            } else {
+                nil
+            }
+        applyEdit(updated, selection: nextSelection)
+    }
+
+    /// 只替换有变化的一段，撤销一步即可恢复。组字期间不改文本，避免打断输入法。
+    private func applyEdit(_ updated: String, selection overrideSelection: NSRange? = nil) {
+        guard !hasMarkedText(), isEditable, let storage = textStorage else { return }
+        guard let edit = TextReplacement(from: Array(string.utf16), to: Array(updated.utf16)) else {
             return
         }
         let range = NSRange(location: edit.range.lowerBound, length: edit.range.count)
         let replacement = String(decoding: edit.replacement, as: UTF16.self)
         let selection = selectedRange()
-        let start = edit.map(selection.location)
-        let end = edit.map(NSMaxRange(selection))
+        let nextSelection =
+            overrideSelection
+            ?? {
+                let start = edit.map(selection.location)
+                let end = edit.map(NSMaxRange(selection))
+                return NSRange(location: start, length: max(end - start, 0))
+            }()
         breakUndoCoalescing()
         guard shouldChangeText(in: range, replacementString: replacement) else { return }
         storage.replaceCharacters(in: range, with: NSAttributedString(string: replacement, attributes: plainAttributes))
         didChangeText()
-        setSelectedRange(NSRange(location: start, length: max(end - start, 0)))
+        setSelectedRange(nextSelection)
     }
 
     @objc func copyLineResult(_ sender: Any?) {

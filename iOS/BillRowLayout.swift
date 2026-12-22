@@ -18,6 +18,9 @@ struct BillRowLayout<Detail: View>: View {
                     Text(amount)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                 }
             }
             HStack(spacing: 6) {

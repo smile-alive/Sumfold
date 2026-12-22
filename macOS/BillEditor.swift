@@ -4,7 +4,7 @@ import SwiftUI
 
 struct BillEditor: View {
     @Environment(LibraryModel.self) private var model
-    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultValue
+    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
     let document: BillDocument
     @State private var totalIssueHeld = false
     @State private var isEditing = false
@@ -28,9 +28,14 @@ struct BillEditor: View {
                 Spacer()
                 switch evaluation.total {
                 case .value(let total):
-                    Text(total.formatted(precision: model.precision))
+                    let formatted = total.formatted(precision: model.precision)
+                    Text(formatted)
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .minimumScaleFactor(0.8)
                         .textSelection(.enabled)
+                        .help(formatted)
                 case .cannotCalculate where !totalIssueHeld:
                     Text(LineIssue.cannotCalculate.hint)
                         .foregroundStyle(.secondary)

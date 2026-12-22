@@ -26,7 +26,7 @@ enum Theme: String, CaseIterable {
 
 // 编辑器横幅需要跨窗口选中汇率页。
 enum SettingsTab: Hashable {
-    case general, calculation, appearance, rates
+    case general, calculation, appearance, shortcuts, rates
 }
 
 struct SettingsView: View {
@@ -38,11 +38,12 @@ struct SettingsView: View {
             Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
             Tab("Calculation", systemImage: "function", value: .calculation) { CalculationSettings() }
             Tab("Appearance", systemImage: "circle.lefthalf.filled", value: .appearance) { AppearanceSettings() }
+            Tab("Shortcuts", systemImage: "command", value: .shortcuts) { ShortcutsSettings() }
             Tab("Exchange Rates", systemImage: "dollarsign.arrow.circlepath", value: SettingsTab.rates) {
                 RatesFormLayout { RatesSettings() }
             }
         }
-        .frame(width: 460)
+        .frame(width: 480)
     }
 }
 
@@ -65,8 +66,7 @@ private struct GeneralSettings: View {
     @State private var isChoosingRoot = false
     @State private var chooseError: String?
     @AppStorage(AppDelegate.showsStatusItemKey) private var showsStatusItem = AppDelegate.showsStatusItemDefault
-    @AppStorage(FormatSettings.autoFormatKey) private var formatsAutomatically = false
-    @AppStorage(FormatSettings.shortcutKey) private var formatShortcut: String?
+    @AppStorage(ShortcutStore.autoFormatKey) private var formatsAutomatically = false
 
     var body: some View {
         SettingsForm {
@@ -75,10 +75,6 @@ private struct GeneralSettings: View {
                 LanguagePicker()
                 Toggle("Show in Menu Bar", isOn: $showsStatusItem)
             } footer: {
-                if showsStatusItem {
-                    Text("Command-Q moves Sumfold to the menu bar. Right-click the icon to quit.")
-                        .foregroundStyle(.secondary)
-                }
                 if let error = loginItem.errorMessage {
                     Text(error).foregroundStyle(.secondary)
                 }
@@ -108,21 +104,6 @@ private struct GeneralSettings: View {
                 }
             }
             Section {
-                KeyboardShortcuts.Recorder(
-                    "Shortcut",
-                    shortcut: Binding(
-                        get: { FormatSettings.shortcut(from: formatShortcut) },
-                        set: { formatShortcut = FormatSettings.stored($0) })
-                )
-                // 菜单项只接受 SwiftUI 能表示的按键，小键盘等按键存下来也不会生效。
-                .shortcutValidation { shortcut in
-                    shortcut.toSwiftUI == nil
-                        ? .disallow(reason: String(appLocalized: "This key can't be used for menu shortcuts."))
-                        : .allow
-                }
-                // 参考 JetBrains 和 Xcode：冲突时说明被谁占用，由用户决定是否仍然使用。
-                // 主菜单含系统「服务」项，默认的拦截会挡掉很多可用组合。
-                .keyboardShortcutsConflictPolicy(KeyboardShortcuts.ConflictPolicy(menuItem: .warn))
                 Toggle("Format Automatically", isOn: $formatsAutomatically)
             } header: {
                 Text("Format Bill")
@@ -150,7 +131,7 @@ private struct CalculationSettings: View {
 
 private struct AppearanceSettings: View {
     @AppStorage(Theme.storageKey) private var theme = Theme.defaultValue
-    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultValue
+    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
 
     var body: some View {
         SettingsForm {
@@ -163,24 +144,72 @@ private struct AppearanceSettings: View {
                 .pickerStyle(.inline)
             }
             Section {
-                Picker("Editor Font Size", selection: $fontSize) {
-                    Text("Small (\(Self.points(.small)) pt)").tag(EditorFontSize.small)
-                    Text("Medium (\(Self.points(.medium)) pt)").tag(EditorFontSize.medium)
-                    Text("Large (\(Self.points(.large)) pt)").tag(EditorFontSize.large)
-                    Text("Dynamic").tag(EditorFontSize.dynamic)
-                }
-            } footer: {
-                if fontSize == .dynamic {
-                    Text("Dynamic adjusts font size to the editor width.")
-                        .foregroundStyle(.secondary)
+                LabeledContent("Editor Font Size") {
+                    HStack(spacing: 8) {
+                        Text(verbatim: "\(fontSize) pt")
+                            .monospacedDigit()
+                        Stepper(
+                            "Editor Font Size", value: $fontSize, in: EditorFontSize.range, step: EditorFontSize.step
+                        )
+                        .labelsHidden()
+                    }
                 }
             }
         }
         .onChange(of: theme) { NSApp.appearance = theme.appearance }
     }
+}
 
-    private static func points(_ size: EditorFontSize) -> Int {
-        Int(size.pointSize(forWidth: 0))
+private struct ShortcutsSettings: View {
+    private var store = ShortcutStore.shared
+
+    var body: some View {
+        SettingsForm {
+            Section("Editing") {
+                recorder(for: .formatBill)
+                recorder(for: .toggleComment)
+                recorder(for: .toggleHeader)
+                recorder(for: .insertSum)
+            }
+            Section("Copy") {
+                recorder(for: .copyLineResult)
+                recorder(for: .copyTotal)
+            }
+            Section("Global") {
+                KeyboardShortcuts.Recorder("Show or Hide Sumfold", name: .toggleApp) { _ in
+                    store.refreshGlobalShortcut()
+                }
+            }
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Reset to Defaults") { store.resetAll() }
+                        .disabled(!store.hasCustomShortcuts)
+                }
+            }
+        }
+    }
+
+    private func recorder(for action: AppShortcut) -> some View {
+        KeyboardShortcuts.Recorder(
+            action.title,
+            shortcut: Binding(
+                get: { store.shortcut(for: action) },
+                set: { store.set($0, for: action) })
+        )
+        // 菜单项只接受 SwiftUI 能表示的按键，小键盘等按键存下来也不会生效。
+        .shortcutValidation { shortcut in
+            if shortcut.toSwiftUI == nil {
+                return .disallow(reason: String(appLocalized: "This key can't be used for menu shortcuts."))
+            }
+            if let existing = store.conflict(for: shortcut, excluding: action) {
+                return .disallow(reason: String(appLocalized: "Already used by \"\(existing.title)\"."))
+            }
+            return .allow
+        }
+        // 参考 JetBrains 和 Xcode：冲突时说明被谁占用，由用户决定是否仍然使用。
+        // 主菜单含系统「服务」项，默认的拦截会挡掉很多可用组合。
+        .keyboardShortcutsConflictPolicy(KeyboardShortcuts.ConflictPolicy(menuItem: .warn))
     }
 }
 
