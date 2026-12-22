@@ -59,6 +59,16 @@ private struct SettingsForm<Content: View>: View {
     }
 }
 
+private struct CenteredLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack {
+            configuration.label
+            Spacer()
+            configuration.content.foregroundStyle(.secondary)
+        }
+    }
+}
+
 private struct GeneralSettings: View {
     @Environment(LibraryModel.self) private var model
     @State private var loginItem = LoginItem()
@@ -98,6 +108,7 @@ private struct GeneralSettings: View {
                             .fixedSize()
                     }
                 }
+                .labeledContentStyle(CenteredLabeledContentStyle())
             } footer: {
                 if let chooseError {
                     Text(chooseError).foregroundStyle(.secondary)
@@ -158,6 +169,7 @@ private struct AppearanceSettings: View {
                         .labelsHidden()
                     }
                 }
+                .labeledContentStyle(CenteredLabeledContentStyle())
             }
         }
         .onChange(of: theme) { NSApp.appearance = theme.appearance }
@@ -192,6 +204,7 @@ private struct ShortcutsSettings: View {
                 }
             }
         }
+        .labeledContentStyle(CenteredLabeledContentStyle())
     }
 
     private func recorder(for action: AppShortcut) -> some View {
@@ -232,5 +245,6 @@ private struct RatesFormLayout: Layout {
 private struct RatesSettings: View {
     var body: some View {
         SettingsForm { RatesSections() }
+            .labeledContentStyle(CenteredLabeledContentStyle())
     }
 }
