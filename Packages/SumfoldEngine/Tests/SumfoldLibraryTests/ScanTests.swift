@@ -107,6 +107,64 @@ struct ScanTests {
         #expect(throws: (any Error).self) { try Library.scan(missing, rates: .builtIn) }
     }
 
+    /// 内容换成同样长度、修改时间也还原，仍得到旧合计，说明没有重新读取。
+    @Test func rescanReusesBillsWithTheSameDateAndSize() async throws {
+        try await withTemporaryDirectory { root in
+            let date = Date(timeIntervalSince1970: 1_800_000_000)
+            let bill = root.appending(path: "Sub/a.sumfold")
+            try write("$10", to: bill)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: bill.path)
+            let first = try Library.scan(root, rates: .builtIn)
+
+            try write("$20", to: bill)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: bill.path)
+            let reused = try Library.scan(root, rates: .builtIn, reusing: first)
+            let fresh = try Library.scan(root, rates: .builtIn)
+
+            #expect(reused.folders.first?.bills.map(\.total?.value) == [10])
+            #expect(fresh.folders.first?.bills.map(\.total?.value) == [20])
+        }
+    }
+
+    @Test func rescanReadsChangedAndNewBillsAndDropsDeletedOnes() async throws {
+        try await withTemporaryDirectory { root in
+            let date = Date(timeIntervalSince1970: 1_800_000_000)
+            let names = ["deleted", "newer", "resized"]
+            for name in names {
+                let url = root.appending(path: "\(name).sumfold")
+                try write("$10", to: url)
+                try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+            }
+            let first = try Library.scan(root, rates: .builtIn)
+
+            try FileManager.default.removeItem(at: root.appending(path: "deleted.sumfold"))
+            try write("$20", to: root.appending(path: "newer.sumfold"))
+            let resized = root.appending(path: "resized.sumfold")
+            try write("$300", to: resized)
+            try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: resized.path)
+            try write("$4", to: root.appending(path: "added.sumfold"))
+            let second = try Library.scan(root, rates: .builtIn, reusing: first)
+
+            #expect(second.bills.map(\.total?.value) == [4, 20, 300])
+            #expect(try second == Library.scan(root, rates: .builtIn))
+        }
+    }
+
+    @Test func rescanRetriesBillsThatCouldNotBeRead() async throws {
+        try await withTemporaryDirectory { root in
+            let bill = root.appending(path: "a.sumfold")
+            try write("$10", to: bill)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: bill.path)
+            let first = try Library.scan(root, rates: .builtIn)
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: bill.path)
+
+            let second = try Library.scan(root, rates: .builtIn, reusing: first)
+
+            #expect(first.bills.map(\.isReadable) == [false])
+            #expect(second.bills.map(\.total?.value) == [10])
+        }
+    }
+
     @Test func duplicateTitlesInAListShowFileNamesAcrossGroups() async throws {
         try await withTemporaryDirectory { root in
             try write("# 房租\n¥4800", to: root.appending(path: "房租.sumfold"))
