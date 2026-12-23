@@ -9,6 +9,7 @@ extension View {
 
 private struct UndoTrashBar: ViewModifier {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
@@ -35,7 +36,7 @@ private struct UndoTrashBar: ViewModifier {
                         .glassEffect(in: .capsule)
                         .padding(.horizontal)
                         .padding(.bottom, 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .background(TrashUndoResponder(undoManager: model.trashUndoManager))
                     }
                 }

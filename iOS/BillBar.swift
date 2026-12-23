@@ -195,9 +195,14 @@ private struct TotalLabel: View {
     let total: BillTotal
     /// 合计错误随行内提示一起延迟，规则见 `HintDelay`。
     let isIssueHeld: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(spacing: 8) {
+        // 辅助功能字号下「合计」和金额并排放不下，改成上下两行。
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Text("Total")
                 .foregroundStyle(.secondary)
             switch total {
@@ -216,7 +221,7 @@ private struct TotalLabel: View {
         .font(.body)
         .lineLimit(1)
         // 金额很长时缩小字号，不挤掉右边的新建按钮。
-        .minimumScaleFactor(0.6)
+        .minimumScaleFactor(isStacked ? 0.35 : 0.6)
         .accessibilityElement(children: .combine)
     }
 }
