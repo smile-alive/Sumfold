@@ -5,21 +5,25 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// 只在分栏外读：分栏里每一栏都可能拿到 compact。
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
-    @State private var columns = NavigationSplitViewVisibility.doubleColumn
+    @State private var isFullScreen = false
+    @State private var foldMidX: CGFloat?
+    @State private var editingHandoff = EditingHandoff()
+    @State private var width: CGFloat = 0
     @State private var isShowingFolders = true
 
     var body: some View {
         @Bindable var model = model
         Group {
-            // 宽屏没打开账单时列表铺满整屏，画廊能按宽度分列、避开折痕；打开账单才分栏。
-            if isCollapsed || isBillOpen { splitView } else { library }
+            if isCollapsed { splitView } else { wideView }
         }
         .environment(\.showsBillSelection, !isCollapsed)
+        .environment(\.editingHandoff, editingHandoff)
         .onChange(of: isBillOpen, initial: true) { _, isOpen in
             if !isOpen {
                 // 全屏只对当前账单有效，下一张账单从两栏开始。
-                columns = .doubleColumn
+                isFullScreen = false
                 // 宽屏关账单时也要退回列表，否则合上后停在空白的账单页。
                 if compactColumn == .detail { compactColumn = .sidebar }
             } else if isCollapsed, compactColumn != .detail {
@@ -69,14 +73,47 @@ struct RootView: View {
         }
     }
 
-    // iPhone 上分栏最多并排两栏，所以文件夹和列表叠在左栏的栈里。
     private var splitView: some View {
-        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-            library.environment(\.isSplitSidebar, !isCollapsed)
+        NavigationSplitView(preferredCompactColumn: $compactColumn) {
+            library
         } detail: {
             if isBillOpen {
-                BillScreen(fullScreen: isCollapsed ? nil : fullScreen)
+                BillScreen(fullScreen: nil)
             }
+        }
+    }
+
+    /// 宽屏不用 NavigationSplitView：它的左栏不能铺满整屏，开关账单只能整个换视图，没有过渡。
+    private var wideView: some View {
+        // 和系统分栏的左栏同宽；半折时也照系统分栏，两栏等宽、分界落在折痕上。
+        let sidebarWidth = foldMidX ?? min(320, width * 3 / 8)
+        return HStack(spacing: 0) {
+            library
+                .environment(\.isWideLibrary, true)
+                .frame(width: isBillOpen ? sidebarWidth : nil)
+                .accessibilityHidden(isFullScreen)
+            if isBillOpen {
+                NavigationStack {
+                    BillScreen(fullScreen: $isFullScreen)
+                }
+                .transition(.move(edge: .trailing))
+            }
+        }
+        .padding(.leading, isFullScreen ? -sidebarWidth : 0)
+        .animation(reduceMotion ? nil : .smooth, value: isBillOpen)
+        .animation(reduceMotion ? nil : .smooth, value: foldMidX)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
+        .onGeometryChange(for: CGFloat?.self) { proxy in
+            // 只看竖向的折痕：横向折痕不切开左右两栏。
+            proxy.reservedRegions(kind: .division)
+                .first { $0.isActive && $0.frame.height > $0.frame.width }?
+                .frame.midX
+        } action: {
+            foldMidX = $0
         }
     }
 
@@ -98,12 +135,6 @@ struct RootView: View {
                 // 回到文件夹页时清掉位置，新建账单才会落在根目录。
                 select(path.last ?? .allBills)
             })
-    }
-
-    private var fullScreen: Binding<Bool> {
-        Binding(
-            get: { columns == .detailOnly },
-            set: { columns = $0 ? .detailOnly : .doubleColumn })
     }
 
     private func select(_ location: SidebarItem) {
@@ -129,6 +160,7 @@ extension View {
 extension EnvironmentValues {
     /// 分栏时列表要标出编辑器里打开的是哪张账单，一层层推入时不用。
     @Entry var showsBillSelection = false
-    /// 列表是否在两栏的左栏里，撤销提示要多让出一段底部距离。
-    @Entry var isSplitSidebar = false
+    /// 宽屏时撤销提示要多让出一段底部距离。
+    @Entry var isWideLibrary = false
+    @Entry var editingHandoff: EditingHandoff?
 }

@@ -34,6 +34,11 @@ struct EditorView: UIViewRepresentable {
         coordinator.observeUndo(of: textView)
         coordinator.observeKeyboard()
         textView.load(document.text, evaluation: document.evaluation)
+        coordinator.handoff = context.environment.editingHandoff
+        if let selection = coordinator.handoff?.selection(continuing: document) {
+            textView.selectedRange = selection
+            textView.takesFocusWhenShown = true
+        }
         coordinator.reloadCount = document.reloadCount
         coordinator.shown = document.evaluation
         return textView
@@ -60,6 +65,7 @@ struct EditorView: UIViewRepresentable {
         var reloadCount = 0
         var shown: Evaluation?
         weak var textView: EditorTextView?
+        var handoff: EditingHandoff?
         /// 令牌随 Coordinator 释放，监听随之自动取消。
         private var observations: [NotificationCenter.ObservationToken] = []
 
@@ -90,7 +96,12 @@ struct EditorView: UIViewRepresentable {
                     [weak self] _ in
                     guard let self, textView?.findInteraction?.isFindNavigatorVisible != true else { return }
                     controller.setFinding(false)
-                }
+                },
+                // 接着硬件键盘时也会收到通知，但键盘停在屏幕下沿之外，所以看它和屏幕有没有交集。
+                NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardWillChangeFrameMessage.self) {
+                    [weak self] message in
+                    self?.controller.setKeyboardOnScreen(!message.endFrame.intersection(message.screen.bounds).isEmpty)
+                },
             ]
         }
 
@@ -103,6 +114,7 @@ struct EditorView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
+            handoff?.beginEditing(textView, document: document)
             setEditing(true)
         }
 

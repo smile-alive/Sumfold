@@ -4,14 +4,21 @@ import SwiftUI
 
 struct BillScreen: View {
     @Environment(LibraryModel.self) private var model
+    /// 宽屏关账单时模型先清空文档，账单页还在滑出，这期间显示原来的内容。
+    @State private var lastDocument: BillDocument?
     /// 分栏时才有：编辑器可以收起其余几栏。
     let fullScreen: Binding<Bool>?
 
     var body: some View {
-        if let document = model.document {
-            DocumentScreen(document: document, fullScreen: fullScreen)
-                // 切换账单时重建编辑区和它的状态，隔离撤销历史、滚动位置和光标行结果。
-                .id(ObjectIdentifier(document))
+        Group {
+            if let document = model.document ?? lastDocument {
+                DocumentScreen(document: document, fullScreen: fullScreen)
+                    // 切换账单时重建编辑区和它的状态，隔离撤销历史、滚动位置和光标行结果。
+                    .id(ObjectIdentifier(document))
+            }
+        }
+        .onChange(of: model.document.map(ObjectIdentifier.init), initial: true) {
+            if let document = model.document { lastDocument = document }
         }
     }
 }
@@ -30,6 +37,10 @@ private struct DocumentScreen: View {
         if fullScreen != nil { .hidden } else if verticalEdge != nil { .toolbar } else { .bar }
     }
 
+    private var showsSystemBottomBar: Bool {
+        newBillPlacement != .bar && !editor.isEditing && !editor.isFinding
+    }
+
     var body: some View {
         EditorView(
             document: document, controller: editor,
@@ -37,14 +48,14 @@ private struct DocumentScreen: View {
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.ratesModel.fiat.snapshot == nil {
-                BuiltInRatesBanner()
+                BuiltInRatesBanner(verticalEdge: verticalEdge)
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !editor.isFinding, editor.isEditing || newBillPlacement != .toolbar {
+            if !editor.isFinding, editor.isEditing || newBillPlacement == .bar {
                 BillBar(
                     document: document, editor: editor, newBillPlacement: newBillPlacement,
-                    showsDoneKey: verticalEdge != nil
+                    verticalEdge: verticalEdge
                 )
                 .transition(.opacity)
             }
@@ -87,16 +98,18 @@ private struct DocumentScreen: View {
             // 不另外套一层省略号菜单，否则放不下时会菜单套菜单。
             ToolbarOverflowMenu { menu(document) }
             // 竖排时合计带金额，系统把它留在底部横排；新建是图标，进竖栏。两者由系统对齐。
-            if newBillPlacement == .toolbar, !editor.isEditing {
+            if showsSystemBottomBar {
                 ToolbarItem(placement: .bottomBar) {
                     BillTotalMenu(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
                         .padding(.horizontal, 8)
                 }
                 ToolbarSpacer(.flexible, placement: .bottomBar)
-                ToolbarItem(placement: .bottomBar) {
-                    Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
+                if newBillPlacement == .toolbar {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
+                    }
+                    .visibilityPriority(.high)
                 }
-                .visibilityPriority(.high)
             }
         }
     }
@@ -127,18 +140,22 @@ private struct DocumentScreen: View {
 
 private struct BuiltInRatesBanner: View {
     @Environment(LibraryModel.self) private var model
-    @Environment(\.toolbarVerticalEdge) private var verticalEdge
+    /// 由账单页传入，理由同 BillBar.verticalEdge。
+    let verticalEdge: HorizontalEdge?
 
     @ViewBuilder var body: some View {
         if verticalEdge == nil {
             button.background(.bar)
         } else {
             // 竖栏时顶部没有导航栏，通栏灰条像一条空导航栏，改成浮在内容上的卡片。
+            // 顶部安全区落在竖栏首个按钮的上沿，卡片和按钮同高，就和它在同一行。
             button
-                // 卡片离屏幕边只有 12pt，外屏四角圆角各不相同，按屏幕圆角同心取值。
+                .frame(minHeight: 48)
+                // 外屏四角圆角各不相同，按屏幕圆角同心取值。
                 .glassEffect(in: .rect(corners: .concentric(minimum: 22)))
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
+                // 左右和底部按键栏对齐。
+                .padding(.leading, verticalEdge == .leading ? 0 : 20)
+                .padding(.trailing, verticalEdge == .trailing ? 0 : 20)
         }
     }
 
@@ -175,6 +192,8 @@ final class EditorController {
     var isEditing = false
     /// 查找栏贴在键盘上方，底栏这时会叠在它上面，所以藏起来。
     private(set) var isFinding = false
+    /// 接着硬件键盘时编辑也没有软键盘。
+    private(set) var isKeyboardOnScreen = false
     var cursorLineResult: String?
     var totalIssueHeld = false
     @ObservationIgnored weak var textView: EditorTextView?
@@ -187,6 +206,13 @@ final class EditorController {
     func find() {
         setFinding(true)
         textView?.findInteraction?.presentFindNavigator(showingReplace: false)
+    }
+
+    func setKeyboardOnScreen(_ isOnScreen: Bool) {
+        guard isOnScreen != isKeyboardOnScreen else { return }
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .keyboardSpring) {
+            isKeyboardOnScreen = isOnScreen
+        }
     }
 
     func setFinding(_ isFinding: Bool) {

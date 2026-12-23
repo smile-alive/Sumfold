@@ -17,14 +17,15 @@ struct BillBar: View {
     let document: BillDocument
     let editor: EditorController
     let newBillPlacement: NewBillPlacement
-    /// iPhone Duo 合上时竖栏只剩键盘上方一小段，完成键会被收进溢出菜单，所以放进这条栏。
-    let showsDoneKey: Bool
+    /// 由账单页传入：全屏动画中这条栏自己读到的会暂时变成 nil。
+    let verticalEdge: HorizontalEdge?
 
     enum NewBillPlacement {
         /// 新建键和合计同在这条栏里，编辑时变形为符号键。
         case bar
         /// 合计和新建都在系统栏里，这条栏只在编辑时出现。
         case toolbar
+        /// 分栏时新建只在列表栏，合计在系统底栏里，这条栏只在编辑时出现。
         case hidden
     }
 
@@ -40,7 +41,8 @@ struct BillBar: View {
                     trailingKey
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
-                    if showsDoneKey {
+                    // 竖栏只剩键盘上方一小段，完成键会被收进溢出菜单。
+                    if verticalEdge != nil {
                         key(systemImage: "checkmark", label: "Done", action: editor.endEditing)
                             .frame(width: height, height: height)
                             .foregroundStyle(.white)
@@ -62,8 +64,11 @@ struct BillBar: View {
         }
         .font(.title3)
         .foregroundStyle(.primary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.leading, horizontalPadding(at: .leading))
+        .padding(.trailing, horizontalPadding(at: .trailing))
+        .padding(.top, 8)
+        .padding(.bottom, alignsWithSystemBar && !editor.isKeyboardOnScreen ? 24 : 8)
+        .ignoresSafeArea(alignsWithSystemBar ? .container : [], edges: .bottom)
         // 弹窗挂在整条栏上。编辑态的键会随键盘收起而消失，如果挂在键上，弹窗会一起关闭。
         .sheet(isPresented: $isEditingCurrencies) {
             NavigationStack {
@@ -75,6 +80,14 @@ struct BillBar: View {
                     }
             }
         }
+    }
+
+    /// 编辑时换下系统底栏，按键要落在同一位置才不跳。系统底栏离下沿 24pt、侧边 20pt、竖栏一侧 0，内外屏实测。
+    private var alignsWithSystemBar: Bool { newBillPlacement != .bar }
+
+    private func horizontalPadding(at edge: HorizontalEdge) -> CGFloat {
+        guard alignsWithSystemBar else { return 16 }
+        return verticalEdge == edge ? 0 : 20
     }
 
     private var totalGroup: some View {
