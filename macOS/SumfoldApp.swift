@@ -24,6 +24,12 @@ struct SumfoldApp: App {
             LibraryCommands(library: library, showMainWindow: appDelegate.showMainWindow)
             EditorCommands(library: library)
             FontSizeCommands()
+            // 同一位置后声明的排在前面。
+            CommandGroup(before: .toolbar) {
+                ViewOptionsMenu(model: library)
+                    .disabled(library.tree == nil)
+                Divider()
+            }
             if showsStatusItem {
                 CommandGroup(replacing: .appTermination) {
                     Button(String(appLocalized: "Move to Menu Bar")) {
@@ -149,7 +155,7 @@ private struct LibraryCommands: Commands {
             }
             .disabled(item?.folder == nil)
             if let item {
-                MoveToMenu(model: library, item: item.url)
+                MoveToMenu(model: library, item: item.url, isInMenuBar: true)
             } else {
                 // 菜单栏仍会显示可用的空子菜单，改用禁用的按钮占位。
                 Button(String(appLocalized: "Move To")) {}
@@ -165,6 +171,7 @@ private struct LibraryCommands: Commands {
                 if let item { library.exportItem(item.url) }
             }
             .disabled(item == nil)
+            ShareButton(model: library, bill: library.document?.url)
             Divider()
             Button(String(appLocalized: "Move to Trash")) {
                 // 焦点值可能滞后。编辑文本时不能把账单移到废纸篓。
