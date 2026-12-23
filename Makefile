@@ -9,7 +9,7 @@ IOS_APP := $(DERIVED)/Build/Products/Debug-iphonesimulator/Sumfold.app
 IOS_SIM ?= iPhone 18 Pro
 XCODEBUILD_IOS := xcodebuild -project Sumfold.xcodeproj -scheme Sumfold-iOS \
 	-destination 'generic/platform=iOS Simulator' -derivedDataPath $(DERIVED) -quiet
-DEVICE_APP := $(DERIVED)/Build/Products/Debug-iphoneos/Sumfold.app
+DEVICE_APP := $(DERIVED)/Build/Products/Release-iphoneos/Sumfold.app
 DMGBUILD_VERSION := 2.0.0
 DMGBUILD_ENV := build/dmgbuild-$(DMGBUILD_VERSION)
 DMGBUILD := $(DMGBUILD_ENV)/bin/dmgbuild
@@ -29,7 +29,7 @@ help:
 	@echo "run       build, quit the running Mac app, launch the new one"
 	@echo "dmg       build the Mac app (Release) and pack it into build/Sumfold-<version>.dmg"
 	@echo "run-ios   build, install and launch on a simulator (IOS_SIM=\"iPhone 18 Pro\")"
-	@echo "device    build, sign, install and launch on an iPhone (DEVICE=<udid>)"
+	@echo "device    build (Release), sign, install and launch on an iPhone (DEVICE=<udid>)"
 	@echo "hooks     run make lint before every git commit"
 
 generate:
@@ -92,7 +92,7 @@ run-ios: build-ios
 # UDID 用 xcrun devicectl list devices 查。
 device: generate
 	@test -n "$(DEVICE)" || { echo "usage: make device DEVICE=<device udid>"; exit 1; }
-	xcodebuild build -project Sumfold.xcodeproj -scheme Sumfold-iOS -destination 'id=$(DEVICE)' \
+	xcodebuild build -project Sumfold.xcodeproj -scheme Sumfold-iOS -configuration Release -destination 'id=$(DEVICE)' \
 		-derivedDataPath $(DERIVED) -quiet -allowProvisioningUpdates CODE_SIGN_STYLE=Automatic
 	xcrun devicectl device install app --device $(DEVICE) $(DEVICE_APP)
 	xcrun devicectl device process launch --device $(DEVICE) --terminate-existing app.sumfold.Sumfold
