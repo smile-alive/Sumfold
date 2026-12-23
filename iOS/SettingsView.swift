@@ -57,9 +57,7 @@ struct SettingsView: View {
                         if let chooseError {
                             Text(chooseError)
                         }
-                        Text(
-                            "Bills are stored as .sumfold files. Choose a folder in iCloud Drive to sync with your Mac."
-                        )
+                        Text("Choose a folder in iCloud Drive to sync with your Mac.")
                     }
                 }
                 CalculationSections()

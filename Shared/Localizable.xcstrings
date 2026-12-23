@@ -1034,10 +1034,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "使用預設檔案夾" } }
       }
     },
-    "Bills are stored as .sumfold files. Choose a folder in iCloud Drive to sync with your Mac." : {
+    "Choose a folder in iCloud Drive to sync with your Mac." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账单以 .sumfold 文件保存。选择 iCloud 云盘中的文件夹，即可与 Mac 同步。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "帳單以 .sumfold 檔案儲存。選擇 iCloud 雲碟中的檔案夾，即可與 Mac 同步。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "选择 iCloud 云盘中的文件夹，即可与 Mac 同步。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "選擇 iCloud 雲碟中的檔案夾，即可與 Mac 同步。" } }
       }
     },
     "Sumfold doesn't have permission to open this folder." : {
