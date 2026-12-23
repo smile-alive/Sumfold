@@ -17,7 +17,6 @@ struct BillScreen: View {
 private struct DocumentScreen: View {
     @Environment(LibraryModel.self) private var model
     @State private var editor = EditorController()
-    @State private var isConfirmingDelete = false
     let document: BillDocument
 
     var body: some View {
@@ -37,13 +36,6 @@ private struct DocumentScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        // 工具栏菜单弹出的 confirmationDialog 在 iPhone 上会画成指向菜单的气泡，这里用居中弹窗。
-        .alert("Delete \"\(document.displayTitle)\"?", isPresented: $isConfirmingDelete) {
-            Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) {
-                model.trashBill(document.url, title: document.displayTitle)
-            }
-        }
         // 栏里放不下时系统把按钮收进溢出菜单。分享按钮最先收进去，完成键一直留在栏里。
         .toolbar {
             if editor.isEditing {
@@ -80,7 +72,10 @@ private struct DocumentScreen: View {
         }
         Section {
             MoveToMenu(model: model, item: document.url)
-            Button("Delete…", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+            // 不弹确认，删错了用提示条撤销，和列表里删除一样。
+            Button("Delete", systemImage: "trash", role: .destructive) {
+                model.trashBill(document.url, title: document.displayTitle)
+            }
         }
     }
 }

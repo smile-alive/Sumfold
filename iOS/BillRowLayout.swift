@@ -6,24 +6,34 @@ struct BillRowLayout<Detail: View>: View {
     let amount: String?
     let date: String
     @ViewBuilder let detail: Detail
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        // 辅助功能字号下并排放不下，金额会被截成另一个数，所以每项各占一行。
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let titleLine =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        let detailLine =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
         VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
+            titleLine {
                 Text(title)
                     .font(.headline)
-                    .lineLimit(1)
-                Spacer()
+                    .lineLimit(isStacked ? 3 : 1)
+                if !isStacked { Spacer() }
                 if let amount {
                     Text(amount)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(isStacked ? 0.35 : 0.8)
                 }
             }
-            HStack(spacing: 6) {
+            detailLine {
                 Text(date)
                     .layoutPriority(1)
                 detail

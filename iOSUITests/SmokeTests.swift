@@ -134,6 +134,15 @@ final class SmokeTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5), "undo should bring the bill back")
 
+        // 账单页里删除同样不弹确认，回到列表后可以撤销。
+        row.tap()
+        app.buttons["More"].tap()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 4), "deleting from the bill should offer undo")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "deleting a bill should not ask for confirmation")
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "undo should bring the bill back")
+
         row.swipeLeft()
         app.buttons["Delete"].tap()
         // 已知限制：trashItem 只在 app 容器里有废纸篓，测试库在容器外，移到废纸篓会失败。只放过这一种失败。

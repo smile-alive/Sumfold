@@ -932,12 +932,6 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還原" } }
       }
     },
-    "Delete \"%@\"?" : {
-      "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除「%@」？" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "刪除「%@」？" } }
-      }
-    },
     "Done" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "完成" } },
