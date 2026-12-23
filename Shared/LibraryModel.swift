@@ -100,6 +100,8 @@ final class LibraryModel {
     private(set) var root: URL?
     /// 最近一次扫描的磁盘内容。除了扫描，只有移到废纸篓成功后会修改它。
     private var scannedTree: Folder?
+    /// `scannedTree` 的合计用的汇率。和当前汇率相同时，下一次扫描才能沿用没变的账单。
+    @ObservationIgnored private var scannedRates: ExchangeRates?
     /// 界面显示的树：磁盘内容减去等待删除的账单。
     var tree: Folder? {
         #if os(iOS)
@@ -265,9 +267,11 @@ final class LibraryModel {
         guard let root else { return }
         scanGeneration += 1
         let generation = scanGeneration
+        let rates = rates
+        let previous = scannedRates == rates ? scannedTree : nil
         let result: Result<Folder, any Error>
         do {
-            result = .success(try await Self.load(root, rates: rates))
+            result = .success(try await Self.load(root, rates: rates, reusing: previous))
         } catch {
             result = .failure(error)
         }
@@ -275,6 +279,7 @@ final class LibraryModel {
         switch result {
         case .success(let scanned):
             scannedTree = scanned
+            scannedRates = rates
             scanError = nil
             pruneSelection()
         case .failure(let error):
@@ -295,8 +300,10 @@ final class LibraryModel {
     }
 
     @concurrent
-    private nonisolated static func load(_ root: URL, rates: ExchangeRates) async throws -> Folder {
-        try Library.scan(root, rates: rates)
+    private nonisolated static func load(
+        _ root: URL, rates: ExchangeRates, reusing previous: Folder?
+    ) async throws -> Folder {
+        try Library.scan(root, rates: rates, reusing: previous)
     }
 
     /// 按路径匹配，忽略目录 URL 末尾斜杠的差异。

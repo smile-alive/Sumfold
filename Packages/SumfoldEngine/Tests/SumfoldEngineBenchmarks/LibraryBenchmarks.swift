@@ -23,5 +23,10 @@ struct LibraryBenchmarks {
         #expect(tree.folders.flatMap(\.folders).flatMap(\.bills).allSatisfy { $0.total != nil })
         print("scan100Bills median: \(median)")
         #expect(median < .milliseconds(50))
+
+        // 自动保存后的重扫：账单都没变，只剩目录遍历。
+        let rescan = medianDuration(runs: 11) { try? Library.scan(root, rates: .builtIn, reusing: tree) }
+        print("rescan100UnchangedBills median: \(rescan)")
+        #expect(rescan < median)
     }
 }
