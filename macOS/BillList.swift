@@ -110,23 +110,15 @@ struct BillList: View {
                     Button("New Bill", systemImage: "square.and.pencil") { model.newBill() }
                 }
                 ToolbarSpacer(.fixed)
-                ToolbarItem { ShareButton(bill: model.shownSelectedBill) }
+                ToolbarItem { ShareButton(model: model, bill: model.shownSelectedBill) }
             }
         }
     }
 
     private var viewOptions: some View {
-        @Bindable var model = model
         // 同一个窗口的工具栏里还有账单的「更多」菜单，两个省略号分不清。
-        return Menu("View Options", systemImage: "line.3.horizontal.decrease") {
-            Picker("View", selection: $viewMode) {
-                Label("View as List", systemImage: "list.bullet").tag(BillViewMode.list)
-                Label("View as Gallery", systemImage: "square.grid.2x2").tag(BillViewMode.gallery)
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-            Divider()
-            ListSettingsMenus(settings: $model.listSettings)
+        Menu("View Options", systemImage: "line.3.horizontal.decrease") {
+            ViewOptionsMenu(model: model)
         }
         .menuIndicator(.hidden)
     }
@@ -140,6 +132,23 @@ struct BillList: View {
     /// nil 表示「全部账单」。
     private var emptyFolderName: String? {
         model.selectedFolder.map { _ in locationName }
+    }
+}
+
+/// 工具栏的「显示选项」和菜单栏的「显示」共用。菜单栏拿不到视图环境，模型显式传入。
+struct ViewOptionsMenu: View {
+    @Bindable var model: LibraryModel
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
+
+    var body: some View {
+        Picker(String(appLocalized: "View"), selection: $viewMode) {
+            Label(String(appLocalized: "View as List"), systemImage: "list.bullet").tag(BillViewMode.list)
+            Label(String(appLocalized: "View as Gallery"), systemImage: "square.grid.2x2").tag(BillViewMode.gallery)
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        Divider()
+        ListSettingsMenus(settings: $model.listSettings)
     }
 }
 

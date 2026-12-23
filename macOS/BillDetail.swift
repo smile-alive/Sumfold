@@ -33,7 +33,7 @@ struct BillDetail: View {
             }
             ToolbarSpacer(.fixed)
             ToolbarItemGroup {
-                ShareButton(bill: document?.url)
+                ShareButton(model: model, bill: document?.url)
                 Menu("More", systemImage: "ellipsis") {
                     if let document {
                         BillEditorMenu(document: document)
