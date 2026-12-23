@@ -35,15 +35,63 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.settingsTab) {
-            Tab("General", systemImage: "gearshape", value: .general) { GeneralSettings() }
-            Tab("Calculation", systemImage: "function", value: .calculation) { CalculationSettings() }
-            Tab("Appearance", systemImage: "circle.lefthalf.filled", value: .appearance) { AppearanceSettings() }
-            Tab("Shortcuts", systemImage: "command", value: .shortcuts) { ShortcutsSettings() }
-            Tab("Exchange Rates", systemImage: "dollarsign.arrow.circlepath", value: SettingsTab.rates) {
+            Tab(value: .general) {
+                GeneralSettings()
+            } label: {
+                SettingsTabLabel(title: "General", icon: .general)
+            }
+            Tab(value: .calculation) {
+                CalculationSettings()
+            } label: {
+                SettingsTabLabel(title: "Calculation", icon: .calculation)
+            }
+            Tab(value: .appearance) {
+                AppearanceSettings()
+            } label: {
+                SettingsTabLabel(title: "Appearance", icon: .appearance)
+            }
+            Tab(value: .shortcuts) {
+                ShortcutsSettings()
+            } label: {
+                SettingsTabLabel(title: "Shortcuts", icon: .shortcuts)
+            }
+            Tab(value: SettingsTab.rates) {
                 RatesFormLayout { RatesSettings() }
+            } label: {
+                SettingsTabLabel(title: "Exchange Rates", icon: .rates)
             }
         }
         .frame(width: 480)
+    }
+}
+
+/// 图标要一直用同一个 NSImage。用 systemImage 时，SwiftUI 每次切换标签都会新建图片，
+/// 主屏是 2x、窗口在 1x 外接屏上时图标会抖动 1px（FB26073397）。
+private struct SettingsTabLabel: View {
+    let title: LocalizedStringKey
+    let icon: NSImage
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(nsImage: icon)
+        }
+    }
+}
+
+extension NSImage {
+    fileprivate static let general = settingsIcon("gearshape")
+    fileprivate static let calculation = settingsIcon("function")
+    fileprivate static let appearance = settingsIcon("circle.lefthalf.filled")
+    fileprivate static let shortcuts = settingsIcon("command")
+    fileprivate static let rates = settingsIcon("dollarsign.arrow.circlepath")
+
+    private static func settingsIcon(_ symbolName: String) -> NSImage {
+        guard let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil) else {
+            preconditionFailure("Missing SF Symbol \(symbolName).")
+        }
+        return image
     }
 }
 
