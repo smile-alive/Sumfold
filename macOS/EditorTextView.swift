@@ -4,6 +4,7 @@ import SumfoldLibrary
 
 final class EditorTextView: NSTextView {
     private static let gutter: CGFloat = 16
+    static let inset: CGFloat = 12
 
     private static let defaultFont = editorFont(size: 13)
 
@@ -95,7 +96,7 @@ final class EditorTextView: NSTextView {
         backgroundColor = .textBackgroundColor
         defaultParagraphStyle = Self.paragraph(for: regularFont)
         typingAttributes = plainAttributes
-        textContainerInset = NSSize(width: 12, height: 12)
+        textContainerInset = NSSize(width: Self.inset, height: Self.inset)
         isVerticallyResizable = true
         isHorizontallyResizable = false
         autoresizingMask = [.width]
@@ -213,11 +214,13 @@ final class EditorTextView: NSTextView {
     // MARK: Width
 
     private var resultsWidth: CGFloat {
-        min(max(bounds.width * 0.35, 120), 320)
+        max(min(bounds.width, ResultColumn.maxContentWidth + 2 * Self.inset) * 0.35, 120)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
+        let inset = Self.inset + ResultColumn.sideMargin(availableWidth: newSize.width - 2 * Self.inset)
+        if textContainerInset.width != inset { textContainerInset.width = inset }
         let width = max(newSize.width - 2 * textContainerInset.width - resultsWidth - Self.gutter, 40)
         if let textContainer, textContainer.size.width != width {
             textContainer.size = NSSize(width: width, height: .greatestFiniteMagnitude)

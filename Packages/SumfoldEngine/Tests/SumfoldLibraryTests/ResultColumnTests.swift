@@ -3,6 +3,12 @@ import SumfoldLibrary
 import Testing
 
 struct ResultColumnTests {
+    @Test func onlyWidthBeyondTheMaximumGoesToTheSides() {
+        #expect(ResultColumn.sideMargin(availableWidth: 400) == 0)
+        #expect(ResultColumn.sideMargin(availableWidth: ResultColumn.maxContentWidth) == 0)
+        #expect(ResultColumn.sideMargin(availableWidth: ResultColumn.maxContentWidth + 100) == 50)
+    }
+
     @Test func hintUsesTheSpaceRightOfTheLineText() {
         #expect(ResultColumn.hintWidth(right: 900, lineEnd: 100, gap: 16, minimum: 258) == 784)
     }
