@@ -69,7 +69,7 @@ struct BillBar: View {
         .horizontalPadding(beside: verticalEdge, otherwise: alignsWithSystemBar ? 20 : 16)
         .padding(.top, 8)
         // 用负边距伸进安全区。如果改用 ignoresSafeArea，正文会把安全区再让一次，和这条栏之间空出一截。
-        .padding(.bottom, alignsWithSystemBar && !editor.isKeyboardOnScreen ? 24 - bottomSafeArea : 8)
+        .padding(.bottom, alignsWithSystemBar && !editor.isKeyboardOnScreen ? bottomEdge - bottomSafeArea : 8)
         // 弹窗挂在整条栏上。编辑态的键会随键盘收起而消失，如果挂在键上，弹窗会一起关闭。
         .sheet(isPresented: $isEditingCurrencies) {
             NavigationStack {
@@ -83,8 +83,12 @@ struct BillBar: View {
         }
     }
 
-    /// 和旁边系统栏里的按钮排在同一行。系统底栏离下沿 24pt、侧边 20pt，内外屏实测。
+    /// 和旁边系统栏里的按钮排在同一行。
     private var alignsWithSystemBar: Bool { newBillPlacement != .bar }
+
+    /// 实测系统底栏的按钮，iPhone Duo 高 48pt、离下沿 24pt；iPad 高 44pt、贴着安全区，窗口和全屏的安全区不同。
+    /// 这条栏高 48pt，按中线对齐。
+    private var bottomEdge: CGFloat { UIDevice.isPad ? bottomSafeArea - 2 : 24 }
 
     private var totalGroup: some View {
         BillTotalMenu(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)

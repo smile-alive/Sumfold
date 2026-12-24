@@ -4,7 +4,7 @@
 
 # Sumfold
 
-**Mac 和 iPhone 上的纯文本金额计算器。**
+**Mac、iPhone 和 iPad 上的纯文本金额计算器。**
 
 一行写一笔，结果实时显示在右边，账单自动合计。每份账单都是你选的文件夹里的一个文本文件。
 
@@ -89,13 +89,14 @@
 - 编辑和拷贝命令的快捷键可以自定义，还能设一个全局热键来显示或隐藏 Sumfold。
 - 设置里可以改小数位数、换算币种、主题和编辑区字号。
 
-### iPhone
+### iPhone 和 iPad
 
-- iPhone 版的资料库格式和计算规则都和 Mac 版一样。
+- iPhone 和 iPad 版的资料库格式和计算规则都和 Mac 版一样。
 - 默认资料库在「文件」App 的 Sumfold 文件夹里，也可以在设置里换成别的文件夹。
 - 键盘上方有一排按键：币种、`in`、运算符和 `sum`。
 - 左滑删除账单，点「撤销」或摇一摇就能恢复。
 - 在 iPhone Duo 的内屏上，左边是文件夹和账单列表，右边是编辑区。
+- 在 iPad 上，窗口够宽时和 Mac 一样分三栏。常用命令可以从菜单栏或用外接键盘的快捷键执行。
 - 旁白逐行朗读账单和每行的结果，编辑区跟随系统字号。
 
 默认跟随系统语言。可以在每台设备的「设置 > 通用 > 语言」里选择英文、简体中文或繁体中文。界面立即切换，Mac 的系统菜单在退出并重新打开 Sumfold 后更新。
@@ -128,7 +129,7 @@ make run
 
 `make dmg` 把 Release 版打包成 `build/Sumfold-<version>.dmg`，需要 Python 3.11 或更高版本。app 用的是开发签名，没有公证，别的 Mac 下载后会被 Gatekeeper 拦下。
 
-### iPhone
+### iPhone 和 iPad
 
 ```sh
 make device DEVICE=<udid>
@@ -157,7 +158,7 @@ make help        # 列出所有命令
 | `Packages/SumfoldEngine` | `SumfoldEngine`：解析和计算。`SumfoldLibrary`：账单文件、资料库文件夹、汇率 |
 | `Shared` | 两个 app 共用的代码：资料库和汇率模型、设置、本地化字符串、app 图标 |
 | `macOS` | Mac app |
-| `iOS` | iPhone app |
+| `iOS` | iPhone 和 iPad app |
 | `iOSTests` | 资料库模型的单元测试，用 `make test-ios` 在模拟器里运行 |
 | `iOSUITests` | iPhone 界面冒烟测试，同一条命令运行 |
 | `docs/guide.md` | 使用说明 |

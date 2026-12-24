@@ -1,12 +1,29 @@
 import SumfoldLibrary
 import SwiftUI
 
+/// iPhone 上点文件夹推入列表页；iPad 上是边栏，点文件夹切换旁边的列表。
 struct FolderList: View {
     @Environment(LibraryModel.self) private var model
     @State private var folderToDelete: Folder?
+    /// 只有边栏传入。
+    var selection: Binding<SidebarItem?>?
 
     var body: some View {
-        @Bindable var model = model
+        if selection != nil {
+            page
+                .listStyle(.sidebar)
+                // 边栏窄，标题和三个按钮挤在一行会被截断。
+                .navigationBarTitleDisplayMode(.large)
+        } else {
+            @Bindable var model = model
+            page
+                .listStyle(.insetGrouped)
+                .committedSearchable($model.searchText, prompt: Text("Search All Bills"))
+                .toolbar { LibraryBottomBar(model: model) }
+        }
+    }
+
+    private var page: some View {
         Group {
             if model.tree == nil, let error = model.scanError {
                 ContentUnavailableView {
@@ -17,14 +34,13 @@ struct FolderList: View {
                     Button("Settings") { model.isShowingSettings = true }
                         .buttonStyle(.borderedProminent)
                 }
-            } else if model.isSearching {
+            } else if model.isSearching, selection == nil {
                 BillListContent()
             } else {
                 folders
             }
         }
         .navigationTitle("Folders")
-        .committedSearchable($model.searchText, prompt: Text("Search All Bills"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("New Folder", systemImage: "folder.badge.plus") { model.newFolder() }
@@ -34,12 +50,16 @@ struct FolderList: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { model.isShowingSettings = true }
             }
-            LibraryBottomBar(model: model)
         }
     }
 
+    /// 边栏用系统的行背景，才有选中高亮。
+    private var rowBackground: Color? {
+        selection == nil ? Color(.secondarySystemGroupedBackground) : nil
+    }
+
     private var folders: some View {
-        List {
+        List(selection: selection) {
             if let warning = model.rootWarning {
                 Section {
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
@@ -47,7 +67,7 @@ struct FolderList: View {
                         .font(.footnote)
                     Button("Choose Folder in Settings") { model.isShowingSettings = true }
                 }
-                .listRowBackground(Color(.secondarySystemGroupedBackground))
+                .listRowBackground(rowBackground)
             }
             Section {
                 NavigationLink(value: SidebarItem.allBills) {
@@ -55,7 +75,7 @@ struct FolderList: View {
                         .badge(model.allBills.count)
                 }
             }
-            .listRowBackground(Color(.secondarySystemGroupedBackground))
+            .listRowBackground(rowBackground)
             if let folders = model.tree?.folders, !folders.isEmpty {
                 Section("Folders") {
                     OutlineGroup(folders, children: \.subfolders) { folder in
@@ -71,10 +91,9 @@ struct FolderList: View {
                         }
                     }
                 }
-                .listRowBackground(Color(.secondarySystemGroupedBackground))
+                .listRowBackground(rowBackground)
             }
         }
-        .listStyle(.insetGrouped)
         // confirmationDialog 在 iPhone 上会画成盖住列表的气泡，这里用居中弹窗。
         .alert("Delete \"\(folderToDelete?.name ?? "")\" and its bills?", item: $folderToDelete) { folder in
             Button("Cancel", role: .cancel) {}
