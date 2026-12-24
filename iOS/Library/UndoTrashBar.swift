@@ -10,6 +10,7 @@ extension View {
 private struct UndoTrashBar: ViewModifier {
     @Environment(LibraryModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isSplit) private var isSplit
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @Environment(\.isSearching) private var isSearching
@@ -38,10 +39,13 @@ private struct UndoTrashBar: ViewModifier {
         VStack {
             if isShown, let bill = model.pendingTrash {
                 HStack(spacing: 12) {
-                    Image(systemName: "checkmark")
+                    // 分栏的列表窄，大字号时把对勾的位置让给账单名。
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "checkmark")
+                    }
                     Text("Deleted \"\(bill.title)\"")
-                        .lineLimit(1)
-                    Spacer()
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         model.undoTrash()
                     } label: {
@@ -53,6 +57,7 @@ private struct UndoTrashBar: ViewModifier {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, verticalEdge == nil ? 4 : 2)
+                .wholePointHeight()
                 .glassEffect(in: .rect(cornerRadius: 26))
                 .horizontalPadding(beside: verticalEdge, otherwise: isSplit ? 20 : 16)
                 .padding(.bottom, edge == .top ? 8 : bottomPadding)

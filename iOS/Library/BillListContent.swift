@@ -47,6 +47,7 @@ struct BillListContent: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal)
                     .padding(.vertical, 8)
+                    .wholePointHeight()
                     .background(.bar)
             }
         }

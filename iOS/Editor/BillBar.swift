@@ -80,6 +80,7 @@ struct BillBar: View {
                         }
                     }
             }
+            .limitedTypeSize()
         }
     }
 

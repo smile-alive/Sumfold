@@ -9,8 +9,15 @@ struct SumfoldApp: App {
             RootView()
                 .environment(library)
                 .environment(\.locale, AppLanguage.shared.locale)
+                .limitedTypeSize()
         }
         .commands { AppCommands(library: library) }
+    }
+}
+
+extension View {
+    func limitedTypeSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
