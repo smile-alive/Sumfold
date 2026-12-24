@@ -1,41 +1,62 @@
+import SumfoldLibrary
 import SwiftUI
-
-/// 打开的账单不带 URL。标题改名会换路径，路由值随之改变会让导航栈重建编辑器并收起键盘。
-enum Route: Hashable {
-    case bills(SidebarItem)
-    case bill
-}
 
 struct RootView: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
-    @State private var path: [Route] = []
+    /// 只在分栏外读：分栏里每一栏都可能拿到 compact。
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var compactColumn = NavigationSplitViewColumn.sidebar
+    /// 系统默认在内屏竖放时收起左栏，没打开账单就是一片空白，所以指定两栏。
+    @State private var columns = NavigationSplitViewVisibility.doubleColumn
+    @State private var isShowingFolders = true
+    /// 窄屏返回列表时，关掉的账单留到页面滑走，否则会先变成白板再滑出去。
+    @State private var shownBill: BillDocument?
 
     var body: some View {
         @Bindable var model = model
-        NavigationStack(path: $path) {
-            FolderList()
-                .navigationDestination(for: Route.self) { route in
-                    switch route {
-                    case .bills(let location): BillListScreen(location: location)
-                    case .bill: BillScreen()
-                    }
+        // 宽窄屏共用一个分栏，切换时编辑区不重建，撤销历史和滚动位置都在。
+        NavigationSplitView(columnVisibility: iPhoneColumns, preferredCompactColumn: $compactColumn) {
+            library
+        } detail: {
+            ZStack {
+                if let shownBill {
+                    BillScreen(document: shownBill, isLibraryHidden: !isCollapsed && columns == .detailOnly)
+                        // 切换账单时重建编辑区和它的状态，隔离撤销历史、滚动位置和光标行结果。
+                        .id(ObjectIdentifier(shownBill))
                 }
-        }
-        .onChange(of: isBillOpen, initial: true) { _, isOpen in
-            if isOpen, path.last != .bill { path.append(.bill) }
-            if !isOpen, path.last == .bill { path.removeLast() }
-        }
-        .onChange(of: path) { _, path in userDidNavigate(to: path) }
-        // 换了账单库，旧库的文件夹页已无意义。
-        .onChange(of: model.openCount) { path.removeAll { $0 != .bill } }
-        // 文件夹改名、移动后换成新路径，被删掉后退回根页。位置以模型为准，否则页面会一直指向旧路径。
-        .onChange(of: model.sidebarSelection) { old, new in
-            guard let old, let new else { return }
-            path = path.compactMap { route in
-                guard route == .bills(old) else { return route }
-                return new == .allBills ? nil : .bills(new)
             }
+            .onDisappear {
+                if !isBillOpen { shownBill = nil }
+            }
+            // 内屏竖放时右边只剩约 350pt，低于系统默认的最小宽度，左栏会浮在账单上面。
+            .navigationSplitViewColumnWidth(min: 320, ideal: 360)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .environment(\.isSplit, !isCollapsed)
+        // 宽屏时也同步，变窄时账单页已经在栈顶，不会先露出列表再推入账单。
+        .onChange(of: isBillOpen, initial: true) { _, isOpen in
+            compactColumn = isOpen ? .detail : .sidebar
+            // 左栏收起时关掉账单，屏幕上会什么都没有。
+            if !isOpen { columns = .doubleColumn }
+        }
+        .onChange(of: openBill.map(ObjectIdentifier.init), initial: true) {
+            if openBill != nil || !isCollapsed { shownBill = openBill }
+        }
+        .onChange(of: isCollapsed) {
+            // 搜索时开合，或者编辑时合上、在后台展开，系统会收起左栏。
+            columns = .doubleColumn
+            if !isBillOpen { shownBill = nil }
+        }
+        // 栈里从账单页返回时关掉账单。分栏时编辑区一直在，不用关。
+        .onChange(of: compactColumn) { _, column in
+            if isCollapsed, column != .detail, isBillOpen { model.selectedBill = nil }
+        }
+        // 换了账单库，旧库的文件夹页已无意义。
+        .onChange(of: model.openCount) { isShowingFolders = true }
+        // 正在看的文件夹被删掉后退回根页。
+        .onChange(of: model.sidebarSelection) { old, new in
+            if case .folder = old, new == .allBills { isShowingFolders = true }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -57,28 +78,73 @@ struct RootView: View {
         .libraryAlerts()
     }
 
-    /// 账单页是否在栈顶由模型决定。打开失败时不进账单页。
-    /// 返回时保存失败，模型保留文档，提示期间停在列表页，取消后回到账单。
-    /// 在返回动画中途重新推入会留下两层底部工具栏，所以等提示关掉再推入。
-    private var isBillOpen: Bool {
-        model.document != nil && model.selectedBill != nil && model.unsavedSwitch == nil
+    /// 收起左栏时顶栏按这个节奏长高，汇率提示同步让出它那一行，正文才不会跳。展开时顶栏直接消失，不带动画。
+    private var iPhoneColumns: Binding<NavigationSplitViewVisibility> {
+        $columns.animation(columns == .detailOnly ? nil : .smooth(duration: 0.25))
     }
 
-    /// 停在列表页时，按当前页面更新模型的位置和选中项。推入账单页不用同步。
-    private func userDidNavigate(to path: [Route]) {
-        guard path.last != .bill else { return }
-        // 回到文件夹页时清掉位置，新建账单才会落在根目录。
-        let location =
-            path.reversed().lazy.compactMap { route -> SidebarItem? in
-                if case .bills(let location) = route { return location }
-                return nil
-            }.first ?? .allBills
-        if model.sidebarSelection != location {
-            model.sidebarSelection = location
-            // 每一页的搜索框相互独立，换页时清空搜索词。
-            model.searchText = ""
+    // iPhone 上分栏最多并排两栏，所以文件夹和列表叠在左栏的栈里。
+    private var library: some View {
+        NavigationStack(path: listPath) {
+            FolderList()
+                .libraryPage()
+                .navigationDestination(for: SidebarItem.self) {
+                    // 搜索时展开 iPhone Duo，系统会在环境传到之前就读这一页，缺了模型会崩溃。
+                    BillListScreen(location: $0).libraryPage().environment(model)
+                }
         }
-        // 模型关掉文档时由上面的 onChange 移除账单页，这里只处理用户返回。
-        if isBillOpen { model.selectedBill = nil }
     }
+
+    /// 合上或分屏变窄时，分栏退回一层层推入的栈。
+    private var isCollapsed: Bool { sizeClass != .regular }
+
+    /// 账单页是否打开由模型决定。打开失败时不进账单页。
+    /// 返回时保存失败，模型保留文档，提示期间停在列表页，取消后回到账单。
+    private var openBill: BillDocument? {
+        model.selectedBill != nil && model.unsavedSwitch == nil ? model.document : nil
+    }
+
+    private var isBillOpen: Bool { openBill != nil }
+
+    /// 左栏的栈最多两层：文件夹页和一个列表页。列表页跟着模型的位置走，模型改名或移动文件夹时栈顶跟着换。
+    private var listPath: Binding<[SidebarItem]> {
+        Binding(
+            get: { isShowingFolders ? [] : [model.sidebarSelection ?? .allBills] },
+            set: { path in
+                isShowingFolders = path.isEmpty
+                // 回到文件夹页时清掉位置，新建账单才会落在根目录。
+                select(path.last ?? .allBills)
+            })
+    }
+
+    private func select(_ location: SidebarItem) {
+        guard model.sidebarSelection != location else { return }
+        model.sidebarSelection = location
+        // 每一页的搜索框相互独立，换位置时清空搜索词。
+        model.searchText = ""
+    }
+}
+
+extension View {
+    fileprivate func libraryPage() -> some View {
+        self
+            // 系统把分栏左栏画成白底灰卡片，和右边的编辑区连成一片。统一成分组列表的灰底白卡片，
+            // 窄屏时本来就是这样。卡片颜色由各行的 listRowBackground 定。
+            .scrollContentBackground(.hidden)
+            .containerBackground(Color(.systemGroupedBackground), for: .navigation)
+    }
+}
+
+extension View {
+    /// 有系统竖栏时，贴着竖栏的一侧不留边距，另一侧留 20pt，和系统的标题、列表卡片对齐。
+    func horizontalPadding(beside verticalEdge: HorizontalEdge?, otherwise length: CGFloat = 16) -> some View {
+        self
+            .padding(.leading, verticalEdge == nil ? length : verticalEdge == .leading ? 0 : 20)
+            .padding(.trailing, verticalEdge == nil ? length : verticalEdge == .trailing ? 0 : 20)
+    }
+}
+
+extension EnvironmentValues {
+    /// 列表和账单是否并排显示。每一栏自己读 horizontalSizeClass 都可能拿到 compact，所以从根视图传入。
+    @Entry var isSplit = false
 }

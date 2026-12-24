@@ -16,6 +16,20 @@ struct BillBar: View {
     @State private var isEditingCurrencies = false
     let document: BillDocument
     let editor: EditorController
+    let newBillPlacement: NewBillPlacement
+    /// 由账单页传入：收起左栏的动画中，这条栏自己读到的会暂时变成 nil。
+    let verticalEdge: HorizontalEdge?
+    /// 不含键盘。
+    let bottomSafeArea: CGFloat
+
+    enum NewBillPlacement {
+        /// 在这条栏里，编辑时变形为符号键。
+        case bar
+        /// 在系统竖栏里，和列表页的位置一致。
+        case toolbar
+        /// 分栏时新建只在列表栏。
+        case hidden
+    }
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
@@ -29,20 +43,33 @@ struct BillBar: View {
                     trailingKey
                         .frame(width: height)
                         .barGroup("trailing", in: glass)
+                    // 竖栏只剩键盘上方一小段，完成键会被收进溢出菜单。
+                    if verticalEdge != nil {
+                        key(systemImage: "checkmark", label: "Done", action: editor.endEditing)
+                            .frame(width: height, height: height)
+                            .foregroundStyle(.white)
+                            .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+                            .glassEffectID("done", in: glass)
+                            .transition(.barContent)
+                    }
                 } else {
                     totalGroup
                     Spacer(minLength: 0)
-                    key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
-                        .frame(width: height)
-                        .barGroup("trailing", in: glass)
+                    if newBillPlacement == .bar {
+                        key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
+                            .frame(width: height)
+                            .barGroup("trailing", in: glass)
+                    }
                 }
             }
             .frame(height: height)
         }
         .font(.title3)
         .foregroundStyle(.primary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .horizontalPadding(beside: verticalEdge, otherwise: alignsWithSystemBar ? 20 : 16)
+        .padding(.top, 8)
+        // 用负边距伸进安全区。如果改用 ignoresSafeArea，正文会把安全区再让一次，和这条栏之间空出一截。
+        .padding(.bottom, alignsWithSystemBar && !editor.isKeyboardOnScreen ? 24 - bottomSafeArea : 8)
         // 弹窗挂在整条栏上。编辑态的键会随键盘收起而消失，如果挂在键上，弹窗会一起关闭。
         .sheet(isPresented: $isEditingCurrencies) {
             NavigationStack {
@@ -56,21 +83,13 @@ struct BillBar: View {
         }
     }
 
-    @ViewBuilder private var totalGroup: some View {
-        let label = TotalLabel(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
+    /// 和旁边系统栏里的按钮排在同一行。系统底栏离下沿 24pt、侧边 20pt，内外屏实测。
+    private var alignsWithSystemBar: Bool { newBillPlacement != .bar }
+
+    private var totalGroup: some View {
+        BillTotalMenu(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
             .padding(.horizontal, 16)
-        if let total = document.evaluation.total.fileTotal {
-            Menu {
-                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result(precision: model.precision))
-                }
-            } label: {
-                label
-            }
-            .barGroup("leading", in: glass)
-        } else {
-            label.barGroup("leading", in: glass, interactive: false)
-        }
+            .barGroup("leading", in: glass, interactive: document.evaluation.total.fileTotal != nil)
     }
 
     private var conversionKeys: some View {
@@ -188,6 +207,28 @@ extension AnyTransition {
     fileprivate static let barContent = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.1)),
         removal: .opacity.animation(.easeIn(duration: 0.08)))
+}
+
+/// 有合计时点开可以复制。
+struct BillTotalMenu: View {
+    @Environment(LibraryModel.self) private var model
+    let total: BillTotal
+    let isIssueHeld: Bool
+
+    var body: some View {
+        let label = TotalLabel(total: total, isIssueHeld: isIssueHeld)
+        if let total = total.fileTotal {
+            Menu {
+                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
+                    model.copy(total.result(precision: model.precision))
+                }
+            } label: {
+                label
+            }
+        } else {
+            label
+        }
+    }
 }
 
 private struct TotalLabel: View {

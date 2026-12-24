@@ -47,17 +47,19 @@ struct FolderList: View {
                         .font(.footnote)
                     Button("Choose Folder in Settings") { model.isShowingSettings = true }
                 }
+                .listRowBackground(Color(.secondarySystemGroupedBackground))
             }
             Section {
-                NavigationLink(value: Route.bills(.allBills)) {
+                NavigationLink(value: SidebarItem.allBills) {
                     Label("All Bills", systemImage: "folder")
                         .badge(model.allBills.count)
                 }
             }
+            .listRowBackground(Color(.secondarySystemGroupedBackground))
             if let folders = model.tree?.folders, !folders.isEmpty {
                 Section("Folders") {
                     OutlineGroup(folders, children: \.subfolders) { folder in
-                        NavigationLink(value: Route.bills(.folder(folder.url))) {
+                        NavigationLink(value: SidebarItem.folder(folder.url)) {
                             Label(folder.name, systemImage: "folder")
                                 .badge(folder.bills.count)
                         }
@@ -69,6 +71,7 @@ struct FolderList: View {
                         }
                     }
                 }
+                .listRowBackground(Color(.secondarySystemGroupedBackground))
             }
         }
         .listStyle(.insetGrouped)

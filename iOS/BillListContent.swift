@@ -4,6 +4,7 @@ import SwiftUI
 /// 文件夹页搜索时也用它显示结果。
 struct BillListContent: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.isSplit) private var isSplit
     @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
 
     var body: some View {
@@ -63,6 +64,9 @@ struct BillListContent: View {
                                 folder: model.displayPath(of: bill.url.deletingLastPathComponent()))
                         }
                         .foregroundStyle(.primary)
+                        .listRowBackground(Color(isOpen(bill) ? .systemGray4 : .secondarySystemGroupedBackground))
+                        // 打开的账单只靠底色区分，VoiceOver 要读出「已选中」。
+                        .accessibilityAddTraits(isOpen(bill) ? .isSelected : [])
                         .contextMenu { BillMenu(bill: bill) { delete(bill) } }
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(bill) }
@@ -79,6 +83,10 @@ struct BillListContent: View {
         // 没有行的分组列表背景是白色，所以自己铺底色，和画廊一致。
         .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
+    }
+
+    private func isOpen(_ bill: Bill) -> Bool {
+        isSplit && model.selectedBill?.path == bill.url.path
     }
 }
 

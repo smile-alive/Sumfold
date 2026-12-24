@@ -3,6 +3,8 @@ import SwiftUI
 
 struct BillGallery: View {
     @Environment(LibraryModel.self) private var model
+    @Environment(\.isSplit) private var isSplit
+    @Environment(\.toolbarVerticalEdge) private var verticalEdge
     let sections: [BillSection]
     let titles: [URL: String]
     let style: RowStyle
@@ -30,13 +32,16 @@ struct BillGallery: View {
                     }
                 }
             }
-            .padding()
+            .padding(.vertical)
+            // 分栏时和左栏的按钮、列表卡片对齐。
+            .horizontalPadding(beside: verticalEdge, otherwise: isSplit ? 20 : 16)
         }
         .background(Color(.systemGroupedBackground))
     }
 
     private func card(_ bill: Bill) -> some View {
-        Button {
+        let isOpen = isSplit && model.selectedBill?.path == bill.url.path
+        return Button {
             model.selectedBill = bill.url
         } label: {
             VStack(spacing: 4) {
@@ -52,7 +57,13 @@ struct BillGallery: View {
                         .padding(10)
                     }
                     .clipShape(.rect(cornerRadius: 12))
-                    .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.separator) }
+                    .overlay {
+                        if isOpen {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3)
+                        } else {
+                            RoundedRectangle(cornerRadius: 12).strokeBorder(.separator)
+                        }
+                    }
                     .padding(.bottom, 4)
                     .accessibilityHidden(true)
                 Text(titles[bill.url, default: bill.displayTitle])
@@ -66,6 +77,7 @@ struct BillGallery: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
         .contextMenu { BillMenu(bill: bill) { delete(bill) } }
     }
 }
