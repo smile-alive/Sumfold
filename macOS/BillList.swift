@@ -24,7 +24,7 @@ struct BillList: View {
                 List(selection: $selection) {
                     // 占位行放进 List 本身，尺寸和缩进才与真实账单行一致。
                     if bills.isEmpty, !model.isSearching {
-                        EmptyBillRows(folderName: emptyFolderName)
+                        EmptyBillRows(folderName: model.selectedFolderName)
                     }
                     ForEach(sections) { section in
                         Section {
@@ -73,7 +73,7 @@ struct BillList: View {
                 } else if viewMode == .gallery {
                     VStack(spacing: 28) {
                         EmptyCardStack()
-                        EmptyBillMessage(folderName: emptyFolderName)
+                        EmptyBillMessage(folderName: model.selectedFolderName)
                     }
                 }
             }
@@ -125,13 +125,7 @@ struct BillList: View {
 
     private var locationName: String {
         if model.isSearching { return String(appLocalized: "Search Results") }
-        if let url = model.selectedFolder { return model.folder(at: url)?.name ?? url.lastPathComponent }
-        return String(appLocalized: "All Bills")
-    }
-
-    /// nil 表示「全部账单」。
-    private var emptyFolderName: String? {
-        model.selectedFolder.map { _ in locationName }
+        return model.selectedFolderName ?? String(appLocalized: "All Bills")
     }
 }
 

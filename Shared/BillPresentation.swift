@@ -109,7 +109,19 @@ struct BillShare: Transferable {
     }
 }
 
+extension Folder {
+    /// OutlineGroup 用 nil 区分叶节点和空文件夹。
+    var subfolders: [Folder]? { folders.isEmpty ? nil : folders }
+}
+
 extension LibraryModel {
+    func folderName(_ url: URL) -> String {
+        folder(at: url)?.name ?? url.lastPathComponent
+    }
+
+    /// nil 表示「全部账单」。
+    var selectedFolderName: String? { selectedFolder.map(folderName) }
+
     func share(of bill: URL) -> BillShare {
         BillShare { [self] in
             guard await saveDocument() else { throw CocoaError(.fileWriteUnknown) }

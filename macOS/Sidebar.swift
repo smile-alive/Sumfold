@@ -56,11 +56,6 @@ struct Sidebar: View {
     }
 }
 
-extension Folder {
-    /// OutlineGroup 用 nil 区分叶节点和空文件夹。
-    fileprivate var subfolders: [Folder]? { folders.isEmpty ? nil : folders }
-}
-
 struct FolderMenu: View {
     @Environment(LibraryModel.self) private var model
     let folder: URL
