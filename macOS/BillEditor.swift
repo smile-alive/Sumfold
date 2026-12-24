@@ -45,6 +45,8 @@ struct BillEditor: View {
             }
             .font(.system(size: 13))
             .padding(.horizontal, 16)
+            // 正文限宽居中时，合计仍和结果列对齐。
+            .frame(maxWidth: ResultColumn.maxContentWidth + 2 * EditorTextView.inset)
             .frame(height: 32)
         }
         .focusedSceneValue(\.isEditingBill, isEditing)
