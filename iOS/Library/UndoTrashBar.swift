@@ -39,10 +39,13 @@ private struct UndoTrashBar: ViewModifier {
         VStack {
             if isShown, let bill = model.pendingTrash {
                 HStack(spacing: 12) {
-                    Image(systemName: "checkmark")
+                    // 分栏的列表窄，大字号时把对勾的位置让给账单名。
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "checkmark")
+                    }
                     Text("Deleted \"\(bill.title)\"")
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                    Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         model.undoTrash()
                     } label: {
