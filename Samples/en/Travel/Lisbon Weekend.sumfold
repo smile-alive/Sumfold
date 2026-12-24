@@ -1,0 +1,9 @@
+# Lisbon Weekend
+// 2 nights for 2
+flight = $420 * 2
+hotel = €135 * 2
+food = €48.5 * 4
+tram = 4 * €3
+taxi = $25 + €18
+tip = food * 10%
+trip = sum in EUR

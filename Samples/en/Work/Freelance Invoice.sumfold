@@ -1,0 +1,5 @@
+# Freelance Invoice
+hours = 32
+rate = $85
+fee = hours * rate
+tax = fee * 8%

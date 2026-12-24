@@ -29,7 +29,9 @@ settings:
     SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     # 两端同一个 Bundle ID，上架时可以通用购买。
-    PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.Sumfold
+    # 单独成一个变量，命令行只改 app 的 ID，不影响测试 target。
+    SUMFOLD_BUNDLE_ID: app.sumfold.Sumfold
+    PRODUCT_BUNDLE_IDENTIFIER: $(SUMFOLD_BUNDLE_ID)
     PRODUCT_NAME: Sumfold
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: Sumfold
@@ -151,3 +153,30 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
         # XCTestCase 的初始化方法不隔离，测试类不能默认放在主 actor 上。
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+  # 只由 make screenshots 运行，单独一个 scheme，不混进 make test-ios。
+  Sumfold-iOSScreenshots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: iOSScreenshots
+        excludes: ["*.sh"]
+    dependencies:
+      - target: Sumfold-iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.SumfoldScreenshots
+        CODE_SIGN_STYLE: Automatic
+        PRODUCT_NAME: SumfoldScreenshots
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+schemes:
+  Sumfold-iOSScreenshots:
+    build:
+      targets:
+        Sumfold-iOS: [test]
+        Sumfold-iOSScreenshots: [test]
+    test:
+      targets: [Sumfold-iOSScreenshots]

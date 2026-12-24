@@ -15,7 +15,10 @@ struct BillScreen: View {
     /// 分栏时左栏收起了，顶部多出一行放展开按钮。
     let isLibraryHidden: Bool
 
-    private var needsRatesBanner: Bool { model.ratesModel.fiat.snapshot == nil }
+    /// `HidesRatesBanner` 只来自启动参数，供 `make screenshots` 使用。
+    private var needsRatesBanner: Bool {
+        model.ratesModel.fiat.snapshot == nil && !UserDefaults.standard.bool(forKey: "HidesRatesBanner")
+    }
     /// iPhone 横屏，或者竖栏时左栏收起，顶栏中间空着，提示放进去，不另占一行。辅助功能大字号放不下。
     private var isBannerInTopBar: Bool {
         guard !dynamicTypeSize.isAccessibilitySize else { return false }
