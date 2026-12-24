@@ -5,6 +5,7 @@ import SwiftUI
 struct BillListContent: View {
     @Environment(LibraryModel.self) private var model
     @Environment(\.isSplit) private var isSplit
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
 
     var body: some View {
@@ -28,6 +29,8 @@ struct BillListContent: View {
             if bills.isEmpty, model.tree != nil {
                 if model.isSearching {
                     ContentUnavailableView.search(text: model.searchText)
+                        // 横屏弹出键盘后，剩下的高度放不下这段文字和撤销条。
+                        .opacity(verticalSizeClass == .compact && model.pendingTrash != nil ? 0 : 1)
                 } else {
                     EmptyBillState(
                         folderName: model.selectedFolderName, viewMode: viewMode, showsFolder: style.showsFolder)
