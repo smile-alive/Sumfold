@@ -103,7 +103,7 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { model.ratesModel.refreshIfNeeded() }
         }
-        .sheet(isPresented: $model.isShowingSettings) { SettingsView() }
+        .sheet(isPresented: $model.isShowingSettings) { SettingsView().limitedTypeSize() }
         .libraryAlerts()
     }
 

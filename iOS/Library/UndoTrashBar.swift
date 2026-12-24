@@ -10,6 +10,7 @@ extension View {
 private struct UndoTrashBar: ViewModifier {
     @Environment(LibraryModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.isSplit) private var isSplit
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
     @Environment(\.isSearching) private var isSearching
@@ -40,7 +41,7 @@ private struct UndoTrashBar: ViewModifier {
                 HStack(spacing: 12) {
                     Image(systemName: "checkmark")
                     Text("Deleted \"\(bill.title)\"")
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                     Spacer()
                     Button {
                         model.undoTrash()
