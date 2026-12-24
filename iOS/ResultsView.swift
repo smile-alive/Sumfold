@@ -30,7 +30,10 @@ final class ResultsView: UIView {
         isOpaque = false
         backgroundColor = .clear
         isUserInteractionEnabled = false
-        contentMode = .redraw
+        // 左栏收起或展开时，正文宽度在系统的动画里变，而重排结果在动画之外。
+        // 宽度跟着父视图走，已画好的结果贴着右边，才会和正文一起移动。
+        autoresizingMask = .flexibleWidth
+        contentMode = .topRight
         isAccessibilityElement = false
     }
 

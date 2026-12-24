@@ -8,6 +8,7 @@ struct EditorView: UIViewRepresentable {
     let document: BillDocument
     let controller: EditorController
     let takesFocus: Bool
+    let sideInsets: UIEdgeInsets
     let onError: (any Error) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -42,6 +43,7 @@ struct EditorView: UIViewRepresentable {
     func updateUIView(_ textView: EditorTextView, context: Context) {
         let coordinator = context.coordinator
         textView.baseFontSize = fontSize
+        textView.sideInsets = sideInsets
         textView.interfaceLocale = context.environment.locale
         if document.reloadCount != coordinator.reloadCount {
             coordinator.reloadCount = document.reloadCount
@@ -90,7 +92,12 @@ struct EditorView: UIViewRepresentable {
                     [weak self] _ in
                     guard let self, textView?.findInteraction?.isFindNavigatorVisible != true else { return }
                     controller.setFinding(false)
-                }
+                },
+                // 接着硬件键盘时也会收到通知，但键盘停在屏幕下沿之外，所以看它和屏幕有没有交集。
+                NotificationCenter.default.addObserver(of: nil, for: UIResponder.KeyboardWillChangeFrameMessage.self) {
+                    [weak self] message in
+                    self?.controller.setKeyboardOnScreen(!message.endFrame.intersection(message.screen.bounds).isEmpty)
+                },
             ]
         }
 
@@ -145,7 +152,6 @@ struct EditorView: UIViewRepresentable {
 
 final class EditorTextView: UITextView {
     private static let gutter: CGFloat = 12
-    private static let sideInset: CGFloat = 16
 
     private var regularFont: UIFont
     private var boldFont: UIFont
@@ -171,6 +177,13 @@ final class EditorTextView: UITextView {
         }
     }
     var takesFocusWhenShown = false
+    private var hasJustLostFocus = false
+    /// 正文左侧和结果列右侧的边距，只用 left 和 right。
+    var sideInsets = UIEdgeInsets.zero {
+        didSet {
+            if sideInsets != oldValue { setNeedsLayout() }
+        }
+    }
     /// 由 `EditorView` 提供，使用文档当前的精度和汇率校验整理结果。
     var formatter: ((String) -> String)?
     var onCursorLineResultChange: ((String?) -> Void)?
@@ -222,6 +235,12 @@ final class EditorTextView: UITextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("not used from a nib")
+    }
+
+    /// iPhone Duo 开合时，SwiftUI 把编辑区从一个容器拆下装进另一个，拆下前系统先收走焦点。装回来后要接着编辑。
+    override func willMove(toWindow newWindow: UIWindow?) {
+        super.willMove(toWindow: newWindow)
+        if newWindow == nil, hasJustLostFocus { takesFocusWhenShown = true }
     }
 
     override func didMoveToWindow() {
@@ -392,9 +411,15 @@ final class EditorTextView: UITextView {
         min(max(bounds.width * 0.38, 110), 240)
     }
 
+    /// 分栏时左右各留 20pt，底栏按同样的宽度居中。
+    private var contentInsets: UIEdgeInsets {
+        let extra = ResultColumn.sideMargin(availableWidth: bounds.width - 40)
+        return UIEdgeInsets(top: 12, left: sideInsets.left + extra, bottom: 24, right: sideInsets.right + extra)
+    }
+
     override func layoutSubviews() {
-        let insets = UIEdgeInsets(
-            top: 12, left: Self.sideInset, bottom: 24, right: Self.sideInset + resultsWidth + Self.gutter)
+        var insets = contentInsets
+        insets.right += resultsWidth + Self.gutter
         if textContainerInset != insets { textContainerInset = insets }
         super.layoutSubviews()
     }
@@ -417,7 +442,7 @@ final class EditorTextView: UITextView {
             return
         }
         let origin = CGPoint(x: textContainerInset.left, y: textContainerInset.top)
-        let right = bounds.width - Self.sideInset
+        let right = bounds.width - contentInsets.right
         let documentStart = contentStorage.documentRange.location
         var items: [ResultsView.Item] = []
         var top = CGFloat.greatestFiniteMagnitude
@@ -455,7 +480,7 @@ final class EditorTextView: UITextView {
             resultsView.items = []
             return
         }
-        resultsView.frame = CGRect(x: Self.sideInset, y: top, width: right - Self.sideInset, height: bottom - top)
+        resultsView.frame = CGRect(x: origin.x, y: top, width: right - origin.x, height: bottom - top)
         resultsView.items = items.map { item in
             var item = item
             item.baseline -= top
@@ -518,8 +543,14 @@ final class EditorTextView: UITextView {
 
     @discardableResult
     override func resignFirstResponder() -> Bool {
+        let wasFirstResponder = isFirstResponder
         let resigned = super.resignFirstResponder()
         if resigned { UIAccessibility.post(notification: .layoutChanged, argument: nil) }
+        if wasFirstResponder, resigned {
+            // 拆下编辑区和收走焦点在同一轮事件里。点「完成」后过了这一轮，再开合就不该弹出键盘。
+            hasJustLostFocus = true
+            Task { [weak self] in self?.hasJustLostFocus = false }
+        }
         return resigned
     }
 

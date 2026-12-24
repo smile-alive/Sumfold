@@ -3,7 +3,8 @@ name: Sumfold
 options:
   deploymentTarget:
     macOS: "27.0"
-    iOS: "27.0"
+    # iPhone Duo 的竖栏和折痕接口从 27.1 开始提供。
+    iOS: "27.1"
   createIntermediateGroups: true
 
 packages:

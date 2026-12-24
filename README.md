@@ -9,7 +9,7 @@
 Write one amount per line. Sumfold shows each line's result beside it and totals the bill. Every bill is a text file in a folder you choose.
 
 ![macOS 27+](https://img.shields.io/badge/macOS-27%2B-black?logo=apple)
-![iOS 27+](https://img.shields.io/badge/iOS-27%2B-black?logo=apple)
+![iOS 27.1+](https://img.shields.io/badge/iOS-27.1%2B-black?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -95,6 +95,7 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - The default library is in Sumfold's folder in the Files app. You can pick another folder in Settings.
 - A row above the keyboard has currency, `in`, operator and `sum` keys.
 - Swipe to delete a bill, then tap Undo or shake to bring it back.
+- On the inner display of iPhone Duo, the folders and bill list sit on the left and the editor on the right.
 - VoiceOver reads a bill line by line with each result, and the editor follows Dynamic Type.
 
 Sumfold follows the system language by default. Choose English, Simplified Chinese or Traditional Chinese in Settings > General > Language on each device. On Mac, reopen Sumfold to update the system menus.

@@ -15,6 +15,7 @@ private struct CommittedSearchable: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .background(BottomBarRepair())
             .searchable(text: $text, prompt: prompt)
             .searchPresentationToolbarBehavior(.avoidHidingContent)
             .onAppear { text = query }
@@ -25,6 +26,43 @@ private struct CommittedSearchable: ViewModifier {
             .onChange(of: query) {
                 if query.isEmpty { text = "" }
             }
+    }
+}
+
+/// 开合 iPhone Duo 时系统会换导航控制器，底栏和搜索条有时没接到新的上面，这里补上。
+private struct BottomBarRepair: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = RepairView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
+
+    private final class RepairView: UIView {
+        /// 换导航控制器或重新露出左栏时，页面都会重新进入窗口。
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            // 等这一轮换完导航控制器再查。
+            DispatchQueue.main.async { [weak self] in self?.repair() }
+        }
+
+        private func repair() {
+            let page = sequence(first: self as UIResponder, next: \.next)
+                .lazy.compactMap { $0 as? UIViewController }.first
+            guard let page else { return }
+            // 搜索条留在旧的导航栏里，搜索框和关闭键点了没反应。摘下来，系统会重新接上。
+            if let searchBar = page.navigationItem.searchController?.searchBar,
+                searchBar.superview != nil, searchBar.window == nil
+            {
+                searchBar.removeFromSuperview()
+            }
+            // 展开后，左栏的底栏停在隐藏状态。
+            if page.splitViewController?.isCollapsed == false {
+                page.navigationController?.setToolbarHidden(false, animated: false)
+            }
+        }
     }
 }
 
