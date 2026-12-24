@@ -30,13 +30,20 @@ private struct CommittedSearchable: ViewModifier {
                 isFocusRequested = false
             }
             .onAppear { text = query }
-            .onChange(of: text) {
-                if !UIResponder.isComposingText { query = text }
+            .onChange(of: text, commit)
+            // 拼音按原样上屏时 text 不变，onChange 不会触发。
+            // 几个页面共用一个 query，别的输入框的通知不能让没在搜索的页面写入旧值。
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) { _ in
+                if isFocused { commit() }
             }
             // 只回写清空。回写其他值会用旧值盖掉刚敲的字。
             .onChange(of: query) {
                 if query.isEmpty { text = "" }
             }
+    }
+
+    private func commit() {
+        if !UIResponder.isComposingText { query = text }
     }
 }
 
