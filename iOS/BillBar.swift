@@ -33,11 +33,36 @@ struct BillBar: View {
 
     var body: some View {
         GlassEffectContainer(spacing: 8) {
-            if hasTwoRows {
-                twoRows
-            } else {
-                singleRow
+            HStack(spacing: 8) {
+                if editor.isEditing {
+                    conversionKeys
+                        .padding(.horizontal, 4)
+                        .barGroup("leading", in: glass)
+                    symbolStrip
+                        .barGroup("strip", in: glass)
+                    trailingKey
+                        .frame(width: height)
+                        .barGroup("trailing", in: glass)
+                    // 竖栏只剩键盘上方一小段，完成键会被收进溢出菜单。
+                    if verticalEdge != nil {
+                        key(systemImage: "checkmark", label: "Done", action: editor.endEditing)
+                            .frame(width: height, height: height)
+                            .foregroundStyle(.white)
+                            .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+                            .glassEffectID("done", in: glass)
+                            .transition(.barContent)
+                    }
+                } else {
+                    totalGroup
+                    Spacer(minLength: 0)
+                    if newBillPlacement == .bar {
+                        key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
+                            .frame(width: height)
+                            .barGroup("trailing", in: glass)
+                    }
+                }
             }
+            .frame(height: height)
         }
         .font(.title3)
         .foregroundStyle(.primary)
@@ -65,85 +90,6 @@ struct BillBar: View {
     /// 这条栏高 48pt，按中线对齐。
     private var bottomEdge: CGFloat { UIDevice.isPad ? bottomSafeArea - 2 : 24 }
 
-    /// iPad 分栏时放得下合计和两层按键，不用换层。
-    private var hasTwoRows: Bool { UIDevice.isPad && newBillPlacement == .hidden }
-
-    private var twoRows: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                totalGroup
-                if editor.isEditing {
-                    filledStrip { currencyKeys }
-                        .barGroup("currencies", in: glass)
-                    editCurrenciesKey
-                        .frame(width: height)
-                        .barGroup("editCurrencies", in: glass)
-                } else {
-                    Spacer(minLength: 0)
-                }
-            }
-            .frame(height: height)
-            if editor.isEditing {
-                HStack(spacing: 8) {
-                    convertKey
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 4)
-                        .barGroup("convert", in: glass)
-                    filledStrip { symbolKeys }
-                        .barGroup("strip", in: glass)
-                    sumKey
-                        .padding(.horizontal, 4)
-                        .barGroup("trailing", in: glass)
-                }
-                .frame(height: height)
-            }
-        }
-    }
-
-    /// 放得下时按键平分整行，放不下时横向滚动。
-    private func filledStrip(@ViewBuilder keys: () -> some View) -> some View {
-        let keys = keys()
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) { keys }
-                .padding(.horizontal, 4)
-            scrollingStrip { keys }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var singleRow: some View {
-        HStack(spacing: 8) {
-            if editor.isEditing {
-                conversionKeys
-                    .padding(.horizontal, 4)
-                    .barGroup("leading", in: glass)
-                symbolStrip
-                    .barGroup("strip", in: glass)
-                trailingKey
-                    .frame(width: height)
-                    .barGroup("trailing", in: glass)
-                // 竖栏只剩键盘上方一小段，完成键会被收进溢出菜单。
-                if verticalEdge != nil {
-                    key(systemImage: "checkmark", label: "Done", action: editor.endEditing)
-                        .frame(width: height, height: height)
-                        .foregroundStyle(.white)
-                        .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
-                        .glassEffectID("done", in: glass)
-                        .transition(.barContent)
-                }
-            } else {
-                totalGroup
-                Spacer(minLength: 0)
-                if newBillPlacement == .bar {
-                    key(systemImage: "square.and.pencil", label: "New Bill") { model.newBill() }
-                        .frame(width: height)
-                        .barGroup("trailing", in: glass)
-                }
-            }
-        }
-        .frame(height: height)
-    }
-
     private var totalGroup: some View {
         BillTotalMenu(total: document.evaluation.total, isIssueHeld: editor.totalIssueHeld)
             .padding(.horizontal, 16)
@@ -156,30 +102,22 @@ struct BillBar: View {
                 showsCurrencies.toggle()
             }
             .accessibilityAddTraits(showsCurrencies ? .isSelected : [])
-            convertKey
+            key("in") { editor.insert("in", spaced: true) }
+                .accessibilityLabel("Convert")
         }
-    }
-
-    private var convertKey: some View {
-        key("in") { editor.insert("in", spaced: true) }
-            .accessibilityLabel("Convert")
     }
 
     private var symbolStrip: some View {
-        scrollingStrip {
-            if showsCurrencies { currencyKeys } else { symbolKeys }
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                if showsCurrencies { currencyKeys } else { symbolKeys }
+            }
+            // 末尾留出渐隐的宽度，滑到底时最后一个键完整可见。
+            .padding(.leading, 4)
+            .padding(.trailing, 28)
         }
         // 换层时回到开头。
         .id(showsCurrencies)
-    }
-
-    private func scrollingStrip(@ViewBuilder keys: () -> some View) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 0, content: keys)
-                // 末尾留出渐隐的宽度，滑到底时最后一个键完整可见。
-                .padding(.leading, 4)
-                .padding(.trailing, 28)
-        }
         .scrollIndicators(.hidden)
         .mask {
             LinearGradient(
@@ -194,18 +132,14 @@ struct BillBar: View {
 
     /// 币种层用不到 sum，所以这个位置换成编辑币种的键。它在滚动区域外，币种再多也一直可见。
     @ViewBuilder private var trailingKey: some View {
-        if showsCurrencies { editCurrenciesKey } else { sumKey }
-    }
-
-    private var editCurrenciesKey: some View {
-        key(systemImage: "slider.horizontal.3", label: "Edit Toolbar Currencies") {
-            isEditingCurrencies = true
+        if showsCurrencies {
+            key(systemImage: "slider.horizontal.3", label: "Edit Toolbar Currencies") {
+                isEditingCurrencies = true
+            }
+        } else {
+            key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
+                .accessibilityHint("Inserts sum to total the lines above.")
         }
-    }
-
-    private var sumKey: some View {
-        key(systemImage: "sum", label: "Sum") { editor.insert("sum", spaced: false) }
-            .accessibilityHint("Inserts sum to total the lines above.")
     }
 
     @ViewBuilder private var currencyKeys: some View {
@@ -239,8 +173,7 @@ struct BillBar: View {
             Text(verbatim: label)
                 .lineLimit(1)
                 .padding(.horizontal, 8)
-                // 两行按键栏里的键平分整行；滚动时和单行时按内容取宽。
-                .frame(minWidth: 44, maxWidth: hasTwoRows ? .infinity : nil, minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
