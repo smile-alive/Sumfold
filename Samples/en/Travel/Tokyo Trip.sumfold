@@ -1,0 +1,20 @@
+# Tokyo Trip
+// Dec 20 to 27, two travelers
+travelers = 2
+
+# Getting there
+flights = $640 * travelers // round trip
+rail = 29.65k JPY * travelers // JR Pass, 7 days
+getting_there = sum in USD
+
+# Staying
+hotel = 18.5k yen * 7
+tax = hotel * 10%
+staying = sum in USD
+
+# Day to day
+meals = 4.2k JPY * 7 * travelers
+museums = 2100 JPY * 3 * travelers
+esim = €19 in USD // 10 GB data
+gifts = $60 + 8500 JPY
+day_to_day = sum in USD

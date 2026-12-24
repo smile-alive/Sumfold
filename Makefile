@@ -7,6 +7,7 @@ XCODEBUILD := xcodebuild -project Sumfold.xcodeproj -scheme Sumfold -destination
 	-derivedDataPath $(DERIVED) -quiet
 IOS_APP := $(DERIVED)/Build/Products/Debug-iphonesimulator/Sumfold.app
 IOS_SIM ?= iPhone 18 Pro
+IPAD_SIM ?= iPad Pro 13-inch (M5)
 XCODEBUILD_IOS := xcodebuild -project Sumfold.xcodeproj -scheme Sumfold-iOS \
 	-destination 'generic/platform=iOS Simulator' -derivedDataPath $(DERIVED) -quiet
 DEVICE_APP := $(DERIVED)/Build/Products/Release-iphoneos/Sumfold.app
@@ -14,7 +15,7 @@ DMGBUILD_VERSION := 2.0.0
 DMGBUILD_ENV := build/dmgbuild-$(DMGBUILD_VERSION)
 DMGBUILD := $(DMGBUILD_ENV)/bin/dmgbuild
 
-.PHONY: help generate build build-ios test test-ios bench lint format check run dmg run-ios device hooks clean
+.PHONY: help generate build build-ios test test-ios screenshots bench lint format check run dmg run-ios device hooks clean
 
 help:
 	@echo "generate  create Sumfold.xcodeproj from project.yml"
@@ -22,6 +23,7 @@ help:
 	@echo "build-ios build the iOS app for the simulator (Debug)"
 	@echo "test      run the SumfoldEngine unit tests"
 	@echo "test-ios  run the LibraryModel tests and the iOS UI smoke test on a simulator, screenshots in build/ui-tests.xcresult"
+	@echo "screenshots  retake the iPhone and iPad README images in docs/images (IOS_SIM and IPAD_SIM to change simulators)"
 	@echo "bench     run the SumfoldEngine timing budgets in a release build"
 	@echo "lint      check formatting and lint rules, fails on any finding"
 	@echo "format    rewrite sources in place"
@@ -46,6 +48,10 @@ test-ios: generate
 	@trash build/ui-tests.xcresult 2>/dev/null; true
 	xcodebuild -project Sumfold.xcodeproj -scheme Sumfold-iOS -destination 'platform=iOS Simulator,name=$(IOS_SIM)' \
 		-derivedDataPath $(DERIVED) -resultBundlePath build/ui-tests.xcresult -quiet test
+
+# Mac 的图不在内：Mac 的界面测试会占用鼠标和前台。
+screenshots: generate
+	iOSScreenshots/capture.sh "$(IOS_SIM)" "$(IPAD_SIM)"
 
 test:
 	swift test --package-path $(ENGINE) --skip SumfoldEngineBenchmarks
