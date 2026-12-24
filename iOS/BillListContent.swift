@@ -96,7 +96,8 @@ struct BillSectionHeader: View {
     var body: some View {
         Text(title)
             .font(.title3.bold())
-            .foregroundStyle(.primary)
+            // iPad 的分组标题把 .primary 画成灰色。
+            .foregroundStyle(Color.primary)
             .textCase(nil)
     }
 }

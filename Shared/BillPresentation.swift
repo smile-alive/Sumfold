@@ -8,8 +8,24 @@ enum BillViewMode: String {
     static let storageKey = "BillViewMode"
 }
 
-/// 菜单栏拿不到视图环境里的界面语言，所以文字用 appLocalized 取。
-struct ListSettingsMenus: View {
+/// 工具栏的「显示选项」和菜单栏的「显示」共用。菜单栏拿不到视图环境，所以模型显式传入，文字用 appLocalized 取。
+struct ViewOptionsMenu: View {
+    @Bindable var model: LibraryModel
+    @AppStorage(BillViewMode.storageKey) private var viewMode = BillViewMode.list
+
+    var body: some View {
+        Picker(String(appLocalized: "View"), selection: $viewMode) {
+            Label(String(appLocalized: "View as List"), systemImage: "list.bullet").tag(BillViewMode.list)
+            Label(String(appLocalized: "View as Gallery"), systemImage: "square.grid.2x2").tag(BillViewMode.gallery)
+        }
+        .pickerStyle(.inline)
+        .labelsHidden()
+        Divider()
+        ListSettingsMenus(settings: $model.listSettings)
+    }
+}
+
+private struct ListSettingsMenus: View {
     @Binding var settings: ListSettings
 
     var body: some View {

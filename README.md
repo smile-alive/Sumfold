@@ -4,7 +4,7 @@
 
 # Sumfold
 
-**A plain-text money calculator for Mac and iPhone.**
+**A plain-text money calculator for Mac, iPhone and iPad.**
 
 Write one amount per line. Sumfold shows each line's result beside it and totals the bill. Every bill is a text file in a folder you choose.
 
@@ -89,13 +89,14 @@ The total at the bottom of the bill is 3,102.91 USD. It adds every amount line a
 - You can change the keyboard shortcuts for editing and copy commands, and set a global hotkey that shows or hides Sumfold.
 - Settings cover decimal places, conversion currency, theme and editor font size.
 
-### iPhone
+### iPhone and iPad
 
-- The iPhone app uses the same library format and calculation rules as the Mac app.
+- The iPhone and iPad app uses the same library format and calculation rules as the Mac app.
 - The default library is in Sumfold's folder in the Files app. You can pick another folder in Settings.
 - A row above the keyboard has currency, `in`, operator and `sum` keys.
 - Swipe to delete a bill, then tap Undo or shake to bring it back.
 - On the inner display of iPhone Duo, the folders and bill list sit on the left and the editor on the right.
+- On iPad, wide windows have the same three columns as the Mac. The menu bar and a hardware keyboard have shortcuts for common commands.
 - VoiceOver reads a bill line by line with each result, and the editor follows Dynamic Type.
 
 Sumfold follows the system language by default. Choose English, Simplified Chinese or Traditional Chinese in Settings > General > Language on each device. On Mac, reopen Sumfold to update the system menus.
@@ -128,7 +129,7 @@ make run
 
 `make dmg` packs a Release build into `build/Sumfold-<version>.dmg`. It needs Python 3.11 or later. The app is signed for development and not notarized, so Gatekeeper blocks a downloaded copy on other Macs.
 
-### iPhone
+### iPhone and iPad
 
 ```sh
 make device DEVICE=<udid>
@@ -157,7 +158,7 @@ make help        # list all commands
 | `Packages/SumfoldEngine` | `SumfoldEngine`: parsing and calculation. `SumfoldLibrary`: bill files, the library folder, exchange rates |
 | `Shared` | Code used by both apps: library and rates models, settings, localized strings, app icon |
 | `macOS` | Mac app |
-| `iOS` | iPhone app |
+| `iOS` | iPhone and iPad app |
 | `iOSTests` | Library model unit tests, run in the simulator with `make test-ios` |
 | `iOSUITests` | iPhone UI smoke tests, run by the same command |
 | `docs/guide.md` | User guide |

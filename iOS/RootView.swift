@@ -6,47 +6,76 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// 只在分栏外读：分栏里每一栏都可能拿到 compact。
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var compactColumn = NavigationSplitViewColumn.sidebar
+    @State private var compactColumn = Self.listColumn
     /// 系统默认在内屏竖放时收起左栏，没打开账单就是一片空白，所以指定两栏。
     @State private var columns = NavigationSplitViewVisibility.doubleColumn
+    /// iPad 窗口放得下文件夹、列表和账单三栏。
+    @State private var fitsThreeColumns = false
+    /// 用户在三栏时收起了文件夹栏。窗口变窄或转屏再回来，仍然收着。
+    @State private var isFolderColumnHidden = false
     @State private var isShowingFolders = true
     /// 窄屏返回列表时，关掉的账单留到页面滑走，否则会先变成白板再滑出去。
     @State private var shownBill: BillDocument?
 
+    /// iPad 的列表自成一栏，iPhone 的列表在左栏的栈里。
+    private static let listColumn = UIDevice.isPad ? NavigationSplitViewColumn.content : .sidebar
+
     var body: some View {
         @Bindable var model = model
         // 宽窄屏共用一个分栏，切换时编辑区不重建，撤销历史和滚动位置都在。
-        NavigationSplitView(columnVisibility: iPhoneColumns, preferredCompactColumn: $compactColumn) {
-            library
-        } detail: {
-            ZStack {
-                if let shownBill {
-                    BillScreen(document: shownBill, isLibraryHidden: !isCollapsed && columns == .detailOnly)
-                        // 切换账单时重建编辑区和它的状态，隔离撤销历史、滚动位置和光标行结果。
-                        .id(ObjectIdentifier(shownBill))
+        Group {
+            if UIDevice.isPad {
+                NavigationSplitView(columnVisibility: iPadColumns, preferredCompactColumn: $compactColumn) {
+                    FolderList(selection: selectedLocation)
+                        // 再窄的话，窗口按钮旁边放不下新建文件夹和设置。
+                        .navigationSplitViewColumnWidth(min: 260, ideal: 260)
+                } content: {
+                    BillListScreen(location: model.sidebarSelection ?? .allBills)
+                        .libraryPage()
+                        .navigationSplitViewColumnWidth(min: 300, ideal: 320)
+                } detail: {
+                    bill
+                }
+            } else {
+                NavigationSplitView(columnVisibility: iPhoneColumns, preferredCompactColumn: $compactColumn) {
+                    library
+                } detail: {
+                    bill
                 }
             }
-            .onDisappear {
-                if !isBillOpen { shownBill = nil }
-            }
-            // 内屏竖放时右边只剩约 350pt，低于系统默认的最小宽度，左栏会浮在账单上面。
-            .navigationSplitViewColumnWidth(min: 320, ideal: 360)
         }
         .navigationSplitViewStyle(.balanced)
         .environment(\.isSplit, !isCollapsed)
+        .onGeometryChange(for: Bool.self) {
+            // 三栏时账单至少有 500pt，按键栏的键才够 44pt 宽。
+            $0.size.width >= 1100
+        } action: {
+            fitsThreeColumns = $0
+            columns = defaultColumns
+        }
         // 宽屏时也同步，变窄时账单页已经在栈顶，不会先露出列表再推入账单。
         .onChange(of: isBillOpen, initial: true) { _, isOpen in
-            compactColumn = isOpen ? .detail : .sidebar
-            // 左栏收起时关掉账单，屏幕上会什么都没有。
-            if !isOpen { columns = .doubleColumn }
+            compactColumn = isOpen ? .detail : Self.listColumn
+            // 列表收起时关掉账单，屏幕上会什么都没有。
+            if !isOpen, columns == .detailOnly { columns = defaultColumns }
         }
         .onChange(of: openBill.map(ObjectIdentifier.init), initial: true) {
             if openBill != nil || !isCollapsed { shownBill = openBill }
         }
         .onChange(of: isCollapsed) {
             // 搜索时开合，或者编辑时合上、在后台展开，系统会收起左栏。
-            columns = .doubleColumn
+            columns = defaultColumns
             if !isBillOpen { shownBill = nil }
+        }
+        // 列表不在屏幕上时先露出来，再由列表页激活搜索框。
+        .onChange(of: model.isSearchFocusRequested) {
+            guard model.isSearchFocusRequested else { return }
+            if isCollapsed {
+                model.selectedBill = nil
+                compactColumn = Self.listColumn
+            } else if columns == .detailOnly {
+                columns = defaultColumns
+            }
         }
         // 栈里从账单页返回时关掉账单。分栏时编辑区一直在，不用关。
         .onChange(of: compactColumn) { _, column in
@@ -78,9 +107,45 @@ struct RootView: View {
         .libraryAlerts()
     }
 
+    private var bill: some View {
+        ZStack {
+            if let shownBill {
+                BillScreen(document: shownBill, isLibraryHidden: !isCollapsed && columns == .detailOnly)
+                    // 切换账单时重建编辑区和它的状态，隔离撤销历史、滚动位置和光标行结果。
+                    .id(ObjectIdentifier(shownBill))
+            }
+        }
+        .onDisappear {
+            if !isBillOpen { shownBill = nil }
+        }
+        // 内屏竖放时右边只剩约 350pt，低于系统默认的最小宽度，左栏会浮在账单上面。
+        .navigationSplitViewColumnWidth(min: 320, ideal: 360)
+    }
+
+    private var defaultColumns: NavigationSplitViewVisibility {
+        UIDevice.isPad && fitsThreeColumns && !isFolderColumnHidden ? .all : .doubleColumn
+    }
+
+    /// 只有收放边栏时系统才会写入，所以在这里记住用户的选择。
+    private var iPadColumns: Binding<NavigationSplitViewVisibility> {
+        Binding(
+            get: { columns },
+            set: {
+                columns = $0
+                if fitsThreeColumns, !isCollapsed { isFolderColumnHidden = $0 != .all }
+            })
+    }
+
     /// 收起左栏时顶栏按这个节奏长高，汇率提示同步让出它那一行，正文才不会跳。展开时顶栏直接消失，不带动画。
     private var iPhoneColumns: Binding<NavigationSplitViewVisibility> {
         $columns.animation(columns == .detailOnly ? nil : .smooth(duration: 0.25))
+    }
+
+    private var selectedLocation: Binding<SidebarItem?> {
+        Binding(
+            get: { model.sidebarSelection },
+            // 窄窗口退回文件夹页时，系统会清掉选中项。
+            set: { select($0 ?? .allBills) })
     }
 
     // iPhone 上分栏最多并排两栏，所以文件夹和列表叠在左栏的栈里。
@@ -95,7 +160,7 @@ struct RootView: View {
         }
     }
 
-    /// 合上或分屏变窄时，分栏退回一层层推入的栈。
+    /// 合上或窗口变窄时，分栏退回一层层推入的栈。
     private var isCollapsed: Bool { sizeClass != .regular }
 
     /// 账单页是否打开由模型决定。打开失败时不进账单页。

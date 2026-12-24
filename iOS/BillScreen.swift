@@ -74,6 +74,7 @@ struct BillScreen: View {
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .focusedSceneValue(editor)
         // 栏里放不下时系统把按钮收进溢出菜单，分享按钮最先收进去。竖排时完成键在键盘上方的栏里。
         .toolbar {
             if needsRatesBanner, isBannerInTopBar {
@@ -91,6 +92,16 @@ struct BillScreen: View {
                 ShareLink(item: model.share(of: document.url), preview: SharePreview(document.displayTitle))
             }
             .visibilityPriority(.low)
+            if UIDevice.isPad {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("Copy Line Result", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        if let result = editor.editingLineResult { model.copy(result) }
+                    }
+                    .disabled(editor.editingLineResult == nil)
+                    formatButton
+                    findButton
+                }
+            }
             // 不另外套一层省略号菜单，否则放不下时会菜单套菜单。
             ToolbarOverflowMenu { menu(document) }
             // 编辑时只隐藏，不移除：系统底栏正在显示或隐藏时开合 iPhone Duo，会一直停在隐藏状态。
@@ -110,6 +121,14 @@ struct BillScreen: View {
         }
     }
 
+    private var formatButton: some View {
+        Button("Format Bill", systemImage: "text.alignleft") { editor.formatBill() }
+    }
+
+    private var findButton: some View {
+        Button("Find in Bill", systemImage: "magnifyingglass") { editor.find() }
+    }
+
     @ViewBuilder private func menu(_ document: BillDocument) -> some View {
         Section {
             if let total = document.evaluation.total.fileTotal {
@@ -117,15 +136,17 @@ struct BillScreen: View {
                     model.copy(total.result(precision: model.precision))
                 }
             }
-            if let result = editor.cursorLineResult {
+            if !UIDevice.isPad, let result = editor.cursorLineResult {
                 Button("Copy Line Result \(result)", systemImage: "text.line.first.and.arrowtriangle.forward") {
                     model.copy(result)
                 }
             }
         }
-        Section {
-            Button("Format Bill", systemImage: "text.alignleft") { editor.formatBill() }
-            Button("Find in Bill", systemImage: "magnifyingglass") { editor.find() }
+        if !UIDevice.isPad {
+            Section {
+                formatButton
+                findButton
+            }
         }
         Section {
             MoveToMenu(model: model, item: document.url)
@@ -206,6 +227,8 @@ final class EditorController {
     /// 接着硬件键盘时编辑也没有软键盘。
     private(set) var isKeyboardOnScreen = false
     var cursorLineResult: String?
+    /// 不显示金额的按钮和菜单命令用它：没在编辑时看不到光标，不知道拷贝的是哪一行。
+    var editingLineResult: String? { isEditing ? cursorLineResult : nil }
     var totalIssueHeld = false
     @ObservationIgnored weak var textView: EditorTextView?
 
@@ -214,9 +237,22 @@ final class EditorController {
     func insertHeader() { textView?.insertHeader() }
     func insertParentheses() { textView?.insertParentheses() }
     func formatBill() { textView?.applyFormatting() }
-    func find() {
-        setFinding(true)
-        textView?.findInteraction?.presentFindNavigator(showingReplace: false)
+    func find() { textView?.find(nil) }
+
+    /// 从菜单栏分享。面板从正文右上角弹出，靠近顶栏的分享按钮。
+    func share(_ bill: BillShare, title: String) {
+        guard let textView, let root = textView.window?.rootViewController, root.presentedViewController == nil
+        else { return }
+        let provider = NSItemProvider()
+        provider.register(bill)
+        provider.suggestedName = title
+        let configuration = UIActivityItemsConfiguration(itemProviders: [provider])
+        configuration.metadataProvider = { $0 == .title ? title : nil }
+        let panel = UIActivityViewController(activityItemsConfiguration: configuration)
+        panel.popoverPresentationController?.sourceView = textView
+        panel.popoverPresentationController?.sourceRect = CGRect(
+            x: textView.bounds.maxX - 20, y: textView.bounds.minY + textView.safeAreaInsets.top, width: 1, height: 1)
+        root.present(panel, animated: true)
     }
 
     func setKeyboardOnScreen(_ isOnScreen: Bool) {

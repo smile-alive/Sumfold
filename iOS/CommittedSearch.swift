@@ -3,21 +3,32 @@ import UIKit
 
 extension View {
     /// 输入法上屏后才更新 query，打拼音时列表不会短暂显示「未找到 fan」。
-    func committedSearchable(_ query: Binding<String>, prompt: Text? = nil) -> some View {
-        modifier(CommittedSearchable(query: query, prompt: prompt))
+    /// focusRequest 变为 true 时激活搜索框，供菜单栏的「搜索」使用。
+    func committedSearchable(
+        _ query: Binding<String>, prompt: Text? = nil, focusRequest: Binding<Bool> = .constant(false)
+    ) -> some View {
+        modifier(CommittedSearchable(query: query, prompt: prompt, isFocusRequested: focusRequest))
     }
 }
 
 private struct CommittedSearchable: ViewModifier {
     @Binding var query: String
     let prompt: Text?
+    @Binding var isFocusRequested: Bool
     @State private var text = ""
+    @FocusState private var isFocused: Bool
 
     func body(content: Content) -> some View {
         content
             .background(BottomBarRepair())
             .searchable(text: $text, prompt: prompt)
+            .searchFocused($isFocused)
             .searchPresentationToolbarBehavior(.avoidHidingContent)
+            .onChange(of: isFocusRequested, initial: true) {
+                guard isFocusRequested else { return }
+                isFocused = true
+                isFocusRequested = false
+            }
             .onAppear { text = query }
             .onChange(of: text) {
                 if !UIResponder.isComposingText { query = text }

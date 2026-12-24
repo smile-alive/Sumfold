@@ -30,6 +30,7 @@ struct EditorView: UIViewRepresentable {
         }
         textView.onCursorLineResultChange = { [controller] in controller.cursorLineResult = $0 }
         textView.onTotalIssueHeldChange = { [controller] in controller.totalIssueHeld = $0 }
+        textView.onFind = { [controller] in controller.setFinding(true) }
         coordinator.textView = textView
         controller.textView = textView
         coordinator.observeUndo(of: textView)
@@ -188,6 +189,7 @@ final class EditorTextView: UITextView {
     var formatter: ((String) -> String)?
     var onCursorLineResultChange: ((String?) -> Void)?
     var onTotalIssueHeldChange: ((Bool) -> Void)?
+    var onFind: (() -> Void)?
 
     private static func fonts(
         for traits: UITraitCollection?, baseSize: Int
@@ -258,26 +260,25 @@ final class EditorTextView: UITextView {
         }
     }
 
+    // 顶栏按钮、Cmd+F 和系统菜单都走这两个方法，底栏才能每次都让位给查找栏。
+    override func find(_ sender: Any?) {
+        onFind?()
+        super.find(sender)
+    }
+
+    override func findAndReplace(_ sender: Any?) {
+        onFind?()
+        super.findAndReplace(sender)
+    }
+
+    /// 不按 Shift 的 Cmd+= 也放大字号，其余字号快捷键在 `FontSizeCommands`。
     override var keyCommands: [UIKeyCommand]? {
         let base = super.keyCommands ?? []
-        return base + [
-            UIKeyCommand(input: "+", modifierFlags: .command, action: #selector(increaseFontSize)),
-            UIKeyCommand(input: "=", modifierFlags: .command, action: #selector(increaseFontSize)),
-            UIKeyCommand(input: "-", modifierFlags: .command, action: #selector(decreaseFontSize)),
-            UIKeyCommand(input: "0", modifierFlags: .command, action: #selector(resetFontSize)),
-        ]
+        return base + [UIKeyCommand(input: "=", modifierFlags: .command, action: #selector(increaseFontSize))]
     }
 
     @objc private func increaseFontSize() {
         UserDefaults.standard.set(EditorFontSize.increased(from: baseFontSize), forKey: EditorFontSize.storageKey)
-    }
-
-    @objc private func decreaseFontSize() {
-        UserDefaults.standard.set(EditorFontSize.decreased(from: baseFontSize), forKey: EditorFontSize.storageKey)
-    }
-
-    @objc private func resetFontSize() {
-        UserDefaults.standard.set(EditorFontSize.defaultPoints, forKey: EditorFontSize.storageKey)
     }
 
     private func updateFonts() {

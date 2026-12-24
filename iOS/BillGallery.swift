@@ -13,8 +13,8 @@ struct BillGallery: View {
     var body: some View {
         ScrollView {
             LazyVGrid(
-                // 列数随可用宽度变化，iPhone 竖屏是两列。
-                columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)],
+                // 列数随可用宽度变化。iPhone 竖屏和约 320pt 的分栏列表都是两列。
+                columns: [GridItem(.adaptive(minimum: 130), spacing: 16, alignment: .top)],
                 alignment: .leading, spacing: 20
             ) {
                 ForEach(sections) { section in

@@ -104,31 +104,6 @@ private struct EditorCommands: Commands {
     }
 }
 
-private struct FontSizeCommands: Commands {
-    @AppStorage(EditorFontSize.storageKey) private var fontSize = EditorFontSize.defaultPoints
-
-    var body: some Commands {
-        CommandGroup(before: .toolbar) {
-            Button(String(appLocalized: "Increase Font Size")) {
-                fontSize = EditorFontSize.increased(from: fontSize)
-            }
-            .keyboardShortcut("+", modifiers: .command)
-            .disabled(fontSize >= EditorFontSize.range.upperBound)
-            Button(String(appLocalized: "Decrease Font Size")) {
-                fontSize = EditorFontSize.decreased(from: fontSize)
-            }
-            .keyboardShortcut("-", modifiers: .command)
-            .disabled(fontSize <= EditorFontSize.range.lowerBound)
-            Button(String(appLocalized: "Reset Font Size")) {
-                fontSize = EditorFontSize.defaultPoints
-            }
-            .keyboardShortcut("0", modifiers: .command)
-            .disabled(fontSize == EditorFontSize.defaultPoints)
-            Divider()
-        }
-    }
-}
-
 /// 新建、导入和选择资料库前先打开主窗口，用户才能看到结果和错误。
 private struct LibraryCommands: Commands {
     let library: LibraryModel
