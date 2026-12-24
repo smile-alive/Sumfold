@@ -28,7 +28,8 @@ struct BillListContent: View {
                 if model.isSearching {
                     ContentUnavailableView.search(text: model.searchText)
                 } else {
-                    EmptyBillState(folderName: emptyFolderName, viewMode: viewMode, showsFolder: style.showsFolder)
+                    EmptyBillState(
+                        folderName: model.selectedFolderName, viewMode: viewMode, showsFolder: style.showsFolder)
                 }
             }
         }
@@ -78,11 +79,6 @@ struct BillListContent: View {
         // 没有行的分组列表背景是白色，所以自己铺底色，和画廊一致。
         .scrollContentBackground(.hidden)
         .background(Color(.systemGroupedBackground))
-    }
-
-    /// nil 表示「全部账单」。
-    private var emptyFolderName: String? {
-        model.selectedFolder.map { model.folder(at: $0)?.name ?? $0.lastPathComponent }
     }
 }
 

@@ -38,6 +38,6 @@ struct BillListScreen: View {
 
     private var title: String {
         guard case .folder(let url) = location else { return String(appLocalized: "All Bills") }
-        return model.folder(at: url)?.name ?? url.lastPathComponent
+        return model.folderName(url)
     }
 }
