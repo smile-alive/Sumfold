@@ -212,6 +212,7 @@ private struct BuiltInRatesBanner: View {
             .padding(.horizontal, isSplit ? 20 : 16)
             .padding(.vertical, 8)
             .frame(minHeight: 44)
+            .wholePointHeight()
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

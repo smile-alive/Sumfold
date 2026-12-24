@@ -54,6 +54,7 @@ private struct UndoTrashBar: ViewModifier {
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, verticalEdge == nil ? 4 : 2)
+                .wholePointHeight()
                 .glassEffect(in: .rect(cornerRadius: 26))
                 .horizontalPadding(beside: verticalEdge, otherwise: isSplit ? 20 : 16)
                 .padding(.bottom, edge == .top ? 8 : bottomPadding)
