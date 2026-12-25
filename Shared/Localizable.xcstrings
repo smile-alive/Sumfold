@@ -812,6 +812,18 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "資料庫位置" } }
       }
     },
+    "Not Downloaded" : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未下载" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未下載" } }
+      }
+    },
+    "This bill hasn't been downloaded yet. Check your internet connection and try again." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这份账单还没有下载到本机。请检查网络连接，然后再试一次。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這份帳單尚未下載到本機。請檢查網路連線，然後再試一次。" } }
+      }
+    },
     "Not Chosen" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未选择" } },
