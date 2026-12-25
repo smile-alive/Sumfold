@@ -170,6 +170,7 @@ final class LibraryModel {
     #endif
 
     private var watchTask: Task<Void, Never>?
+    @ObservationIgnored private var downloadTask: Task<Void, Never>?
     private var scanGeneration = 0
 
     init(defaults: UserDefaults = .standard) {
@@ -226,7 +227,7 @@ final class LibraryModel {
     /// 先监听再扫描，避免漏掉扫描期间的变化。监听失败时提示用户，扫描照常进行。
     func startWatching() {
         guard let root else { return }
-        watchTask?.cancel()
+        stopWatching()
         let changes: AsyncStream<URL>
         do {
             changes = try rootStore.changes(of: root)
@@ -253,6 +254,23 @@ final class LibraryModel {
     func stopWatching() {
         watchTask?.cancel()
         watchTask = nil
+        downloadTask?.cancel()
+        downloadTask = nil
+    }
+
+    /// 下载完不一定有目录变化通知，所以每轮下载后主动扫描。
+    private func downloadMissingItems() {
+        guard downloadTask == nil, scannedTree?.notDownloaded.isEmpty == false else { return }
+        downloadTask = Task { [weak self] in
+            while let missing = self?.scannedTree?.notDownloaded, !missing.isEmpty {
+                await Library.download(missing)
+                guard !Task.isCancelled else { return }
+                await self?.rescan()
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { return }
+            }
+            self?.downloadTask = nil
+        }
     }
 
     /// 根目录被外部移动或改名时，沿用新路径，打开的账单和未保存的修改都保留。
@@ -282,6 +300,7 @@ final class LibraryModel {
             scannedRates = rates
             scanError = nil
             pruneSelection()
+            downloadMissingItems()
         case .failure(let error):
             scanError = error.localizedDescription
             // 根目录不可用时清空旧列表，避免继续编辑无法保存的账单。
@@ -791,6 +810,8 @@ final class LibraryModel {
             String(appLocalized: "\"\(name)\" contains the destination folder.")
         case LibraryError.exportIntoLibrary:
             String(appLocalized: "Choose a folder outside the library to export to.")
+        case LibraryError.notDownloaded:
+            String(appLocalized: "This bill hasn't been downloaded yet. Check your internet connection and try again.")
         case DirectoryWatcherError.unavailable:
             String(appLocalized: "Can't watch the library folder. External changes won't update automatically.")
         default:

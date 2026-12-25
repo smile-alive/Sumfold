@@ -10,6 +10,7 @@ public enum LibraryError: Error, Hashable {
     case alreadyInLibrary(String)
     case copyIntoItself(String)
     case exportIntoLibrary
+    case notDownloaded
 }
 
 extension Library {

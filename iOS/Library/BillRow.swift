@@ -13,7 +13,11 @@ struct BillRow: View {
         BillRowLayout(
             title: title, amount: bill.total?.formatted(precision: model.precision), date: style.date(of: bill)
         ) {
-            BillRowDetail(showsFolder: style.showsFolder, folder: folder, preview: bill.preview)
+            if bill.isDownloaded {
+                BillRowDetail(showsFolder: style.showsFolder, folder: folder, preview: bill.preview)
+            } else {
+                NotDownloadedLabel()
+            }
         }
         .accessibilityElement(children: .combine)
     }

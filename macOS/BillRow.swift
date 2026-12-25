@@ -13,7 +13,9 @@ struct BillRow: View {
         BillRowLayout(
             title: title, amount: bill.total?.formatted(precision: model.precision), date: style.date(of: bill)
         ) {
-            if style.showsFolder {
+            if !bill.isDownloaded {
+                NotDownloadedLabel()
+            } else if style.showsFolder {
                 Label(folder, systemImage: "folder")
             } else {
                 Text(bill.preview)

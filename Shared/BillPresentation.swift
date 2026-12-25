@@ -72,6 +72,16 @@ struct RowStyle {
     }
 }
 
+struct NotDownloadedLabel: View {
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "icloud.and.arrow.down")
+                .accessibilityHidden(true)
+            Text("Not Downloaded")
+        }
+    }
+}
+
 extension DateGroup {
     var title: String {
         switch self {

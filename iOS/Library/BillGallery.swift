@@ -70,9 +70,11 @@ struct BillGallery: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(style.date(of: bill))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Group {
+                    if bill.isDownloaded { Text(style.date(of: bill)) } else { NotDownloadedLabel() }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
         }
         .buttonStyle(.plain)

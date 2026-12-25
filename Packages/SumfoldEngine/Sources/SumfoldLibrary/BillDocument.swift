@@ -141,7 +141,9 @@ public final class BillDocument {
 
     @concurrent
     private nonisolated static func read(_ url: URL) async throws -> String {
-        try Library.read(url)
+        // `Library.read` 不会超时。切换账单要排队，断网时一份打不开会让后面的也打不开。
+        if Library.isDataless(url) { try await Library.download(url) }
+        return try Library.read(url)
     }
 
     /// 文件已删除或移走时返回 nil。内容已保存后改名失败只影响文件名，返回原路径。

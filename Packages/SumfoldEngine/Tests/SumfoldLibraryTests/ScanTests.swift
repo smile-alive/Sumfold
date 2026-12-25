@@ -165,6 +165,30 @@ struct ScanTests {
         }
     }
 
+    @Test func itemsThatAreNotDownloadedAreListedWithoutBeingRead() async throws {
+        try await withTemporaryDirectory { root in
+            for path in ["Cloud", "Local", "Sub/Cloud", "Cloud folder/a"] {
+                try write("$10", to: root.appending(path: "\(path).sumfold"))
+            }
+            let cloud = ["Cloud.sumfold", "Cloud folder"]
+
+            let first = try Library.scan(root, rates: .builtIn) { cloud.contains($0.lastPathComponent) }
+
+            #expect(first.bills.map(\.title) == ["Cloud", "$10"])
+            #expect(first.bills.map(\.isDownloaded) == [false, true])
+            #expect(first.bills.map(\.total?.value) == [nil, 10])
+            #expect(first.folders.map(\.isDownloaded) == [false, true])
+            #expect(first.folders.first?.bills.isEmpty == true)
+            let missing = ["Cloud.sumfold", "Cloud folder", "Sub/Cloud.sumfold"].map { root.appending(path: $0).path }
+            #expect(first.notDownloaded.map(\.path).sorted() == missing.sorted())
+
+            let second = try Library.scan(root, rates: .builtIn, reusing: first)
+
+            #expect(second.notDownloaded.isEmpty)
+            #expect(try second == Library.scan(root, rates: .builtIn))
+        }
+    }
+
     @Test func duplicateTitlesInAListShowFileNamesAcrossGroups() async throws {
         try await withTemporaryDirectory { root in
             try write("# 房租\n¥4800", to: root.appending(path: "房租.sumfold"))

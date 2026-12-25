@@ -66,8 +66,10 @@ struct BillGallery: View {
             Text(titles[bill.url, default: bill.displayTitle])
                 .font(.title3)
                 .lineLimit(1)
-            Text(style.date(of: bill))
-                .foregroundStyle(.secondary)
+            Group {
+                if bill.isDownloaded { Text(style.date(of: bill)) } else { NotDownloadedLabel() }
+            }
+            .foregroundStyle(.secondary)
         }
         .contentShape(.rect)
         // 同时识别两种手势，单击选中无需等待双击判定。
