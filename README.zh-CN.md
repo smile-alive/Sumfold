@@ -158,6 +158,5 @@ Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 Sumfold 的代码使用 [MIT 许可证](LICENSE)，以下内容除外：
 
 - 内置汇率（`Packages/SumfoldEngine/Sources/SumfoldLibrary/BuiltInRates.json`）和 `Packages/SumfoldEngine/Tests/SumfoldEngineTests/Fixtures` 中的两个汇率文件：[Open Exchange Rates](https://openexchangerates.org) 的数据快照，适用其[条款](https://openexchangerates.org/terms)。
-- `.agents/skills/swiftui-pro`：来自 [SwiftUI-Agent-Skill](https://github.com/twostraws/SwiftUI-Agent-Skill)，MIT 许可证，Copyright (c) 2026 Paul Hudson。
 
 截图使用示例账单和内置汇率。

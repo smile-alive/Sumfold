@@ -158,6 +158,5 @@ Xcode does not read the variables above. Signed builds go through `make`.
 Sumfold's code is under the [MIT License](LICENSE), except:
 
 - The built-in rates (`Packages/SumfoldEngine/Sources/SumfoldLibrary/BuiltInRates.json`) and the two rate files in `Packages/SumfoldEngine/Tests/SumfoldEngineTests/Fixtures`: data snapshots from [Open Exchange Rates](https://openexchangerates.org), under its [terms](https://openexchangerates.org/terms).
-- `.agents/skills/swiftui-pro`: from [SwiftUI-Agent-Skill](https://github.com/twostraws/SwiftUI-Agent-Skill), MIT License, Copyright (c) 2026 Paul Hudson.
 
 Screenshots use sample bills and the built-in rates.
