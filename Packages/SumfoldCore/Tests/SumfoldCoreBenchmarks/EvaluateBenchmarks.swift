@@ -2,7 +2,7 @@ import Foundation
 import SumfoldCore
 import Testing
 
-/// 性能预算见 docs/prd.md 第 5.12 节。
+/// 性能预算见 docs/prd.md 第 4.9 节。
 @Suite(.serialized)
 struct EvaluateBenchmarks {
     static let rates = ExchangeRates(
