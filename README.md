@@ -148,7 +148,7 @@ Xcode does not read the variables above. Signed builds go through `make`.
 | `iOSTests` | Library model unit tests |
 | `iOSUITests` | iPhone UI smoke tests |
 | `iOSScreenshots` | README screenshot script (XCUITest) |
-| `Samples` | Sample bills for screenshots |
+| `Samples` | Sample bills. `en` and `zh` are used for screenshots |
 | `docs/guide.md` | User guide (Chinese) |
 | `docs/rules.md` | Calculation rules (Chinese). The tests check the examples in section 13 |
 | `docs/prd.md` | Product requirements (Chinese) |

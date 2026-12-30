@@ -148,7 +148,7 @@ Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 | `iOSTests` | 资料库模型的单元测试 |
 | `iOSUITests` | iPhone 界面冒烟测试 |
 | `iOSScreenshots` | README 截图脚本（XCUITest） |
-| `Samples` | 截图用的示例账单 |
+| `Samples` | 示例账单，其中 `en` 和 `zh` 用于截图 |
 | `docs/guide.md` | 使用说明 |
 | `docs/rules.md` | 计算规则，第 13 节的用例由测试校验 |
 | `docs/prd.md` | 产品需求 |
