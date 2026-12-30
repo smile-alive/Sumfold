@@ -40,19 +40,18 @@ struct BillList: View {
                                     if bill.url == section.bills.first?.url, section.id != sections.first?.id,
                                         selection != bill.url
                                     {
-                                        Divider()
+                                        // 系统的行上边距是 4pt，线要画在行的上沿，不贴着标题。
+                                        Divider().offset(y: -4)
                                     }
                                 }
                             }
                         } header: {
                             if let group = section.group {
                                 Text(group.title)
-                                    .font(.title3.bold())
-                                    .foregroundStyle(.primary)
-                                    .padding(.bottom, 6)
                                     .listRowSeparator(.hidden)
                             }
                         }
+                        .headerProminence(.increased)
                     }
                 }
                 .listStyle(.inset)
@@ -80,7 +79,7 @@ struct BillList: View {
         }
         .navigationTitle(locationName)
         .navigationSubtitle(String(appLocalized: "\(bills.count) bills"))
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             // 扫描失败时列表仍显示上一次的快照。
             if let error = model.scanError {
                 Label("This list may be out of date: \(error)", systemImage: "exclamationmark.triangle")
@@ -88,7 +87,6 @@ struct BillList: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(.bar)
             }
         }
         .onAppear { selection = model.selectedBill }

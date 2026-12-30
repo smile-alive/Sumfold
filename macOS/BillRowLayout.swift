@@ -35,8 +35,5 @@ struct BillRowLayout<Detail: View>: View {
         }
         // 默认分隔线会跟着文件夹标签的文字缩进。
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        .padding(.vertical, 7)
-        .padding(.leading, 14)
-        .padding(.trailing, 4)
     }
 }
