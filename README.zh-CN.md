@@ -141,7 +141,7 @@ Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 
 | 路径 | 内容 |
 | --- | --- |
-| `Packages/SumfoldEngine` | `SumfoldEngine`：解析和计算。`SumfoldLibrary`：账单文件、资料库、汇率 |
+| `Packages/SumfoldCore` | `SumfoldCore`：解析和计算。`SumfoldLibrary`：账单文件、资料库、汇率 |
 | `Shared` | 两个 app 共用的模型、设置、本地化和图标 |
 | `macOS` | Mac app |
 | `iOS` | iPhone 和 iPad app |
@@ -157,6 +157,6 @@ Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 
 Sumfold 的代码使用 [MIT 许可证](LICENSE)，以下内容除外：
 
-- 内置汇率（`Packages/SumfoldEngine/Sources/SumfoldLibrary/BuiltInRates.json`）和 `Packages/SumfoldEngine/Tests/SumfoldEngineTests/Fixtures` 中的两个汇率文件：[Open Exchange Rates](https://openexchangerates.org) 的数据快照，适用其[条款](https://openexchangerates.org/terms)。
+- 内置汇率（`Packages/SumfoldCore/Sources/SumfoldLibrary/BuiltInRates.json`）和 `Packages/SumfoldCore/Tests/SumfoldCoreTests/Fixtures` 中的两个汇率文件：[Open Exchange Rates](https://openexchangerates.org) 的数据快照，适用其[条款](https://openexchangerates.org/terms)。
 
 截图使用示例账单和内置汇率。

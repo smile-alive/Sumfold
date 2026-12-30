@@ -141,7 +141,7 @@ Xcode does not read the variables above. Signed builds go through `make`.
 
 | Path | Contents |
 | --- | --- |
-| `Packages/SumfoldEngine` | `SumfoldEngine`: parsing and calculation. `SumfoldLibrary`: bill files, library, exchange rates |
+| `Packages/SumfoldCore` | `SumfoldCore`: parsing and calculation. `SumfoldLibrary`: bill files, library, exchange rates |
 | `Shared` | Models, settings, localization and icon shared by both apps |
 | `macOS` | Mac app |
 | `iOS` | iPhone and iPad app |
@@ -157,6 +157,6 @@ Xcode does not read the variables above. Signed builds go through `make`.
 
 Sumfold's code is under the [MIT License](LICENSE), except:
 
-- The built-in rates (`Packages/SumfoldEngine/Sources/SumfoldLibrary/BuiltInRates.json`) and the two rate files in `Packages/SumfoldEngine/Tests/SumfoldEngineTests/Fixtures`: data snapshots from [Open Exchange Rates](https://openexchangerates.org), under its [terms](https://openexchangerates.org/terms).
+- The built-in rates (`Packages/SumfoldCore/Sources/SumfoldLibrary/BuiltInRates.json`) and the two rate files in `Packages/SumfoldCore/Tests/SumfoldCoreTests/Fixtures`: data snapshots from [Open Exchange Rates](https://openexchangerates.org), under its [terms](https://openexchangerates.org/terms).
 
 Screenshots use sample bills and the built-in rates.

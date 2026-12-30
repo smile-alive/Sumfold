@@ -348,7 +348,7 @@ flowchart LR
 
 ### 5.12 引擎实现与性能
 
-引擎是独立的 Swift Package（`SumfoldEngine`，不依赖界面，可以单独测试），磁盘上的资料库逻辑在同一个包的另一个库 `SumfoldLibrary` 里。
+引擎是独立的 Swift Package（`SumfoldCore`，不依赖界面，可以单独测试），磁盘上的资料库逻辑在同一个包的另一个库 `SumfoldLibrary` 里。
 
 ```mermaid
 flowchart LR

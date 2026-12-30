@@ -1,6 +1,6 @@
 import AppKit
 import KeyboardShortcuts
-import SumfoldEngine
+import SumfoldCore
 import SumfoldLibrary
 import SwiftUI
 import UniformTypeIdentifiers

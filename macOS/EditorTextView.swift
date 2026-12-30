@@ -1,5 +1,5 @@
 import AppKit
-import SumfoldEngine
+import SumfoldCore
 import SumfoldLibrary
 
 final class EditorTextView: NSTextView {

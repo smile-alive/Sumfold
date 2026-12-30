@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import SumfoldEngine
+import SumfoldCore
 import SumfoldLibrary
 
 @Observable

@@ -1,4 +1,4 @@
-import SumfoldEngine
+import SumfoldCore
 import SwiftUI
 
 enum KeyboardCurrencies {

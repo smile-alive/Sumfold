@@ -1,6 +1,6 @@
 # 让 Spotlight 跳过构建目录，避免搜到两份同名的 app。
 DERIVED := build/DerivedData.noindex
-CORE := Packages/SumfoldEngine
+CORE := Packages/SumfoldCore
 # 本机的签名信息只从环境变量读，不写进仓库。
 APP_BUNDLE_PREFIX ?= app
 BUNDLE_ID := $(APP_BUNDLE_PREFIX).sumfold.Sumfold
@@ -39,11 +39,11 @@ generate: ## create Sumfold.xcodeproj from project.yml
 	xcodegen generate --quiet
 
 test: ## run the engine and library unit tests
-	swift test --package-path $(CORE) --skip SumfoldEngineBenchmarks
+	swift test --package-path $(CORE) --skip SumfoldCoreBenchmarks
 
 # -enable-testing 会关闭性能测试依赖的优化。
 bench: ## run the timing budgets in a release build
-	swift test --package-path $(CORE) -c release --disable-testable-imports --filter SumfoldEngineBenchmarks
+	swift test --package-path $(CORE) -c release --disable-testable-imports --filter SumfoldCoreBenchmarks
 
 # 单独检查 git ls-files 的退出状态，避免获取文件列表失败时 lint 误报通过。
 SWIFT_FILES = git ls-files -z -co --exclude-standard '*.swift' > build/swift-files || exit 1

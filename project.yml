@@ -9,8 +9,8 @@ options:
   developmentLanguage: en
 
 packages:
-  SumfoldEngine:
-    path: Packages/SumfoldEngine
+  SumfoldCore:
+    path: Packages/SumfoldCore
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: 3.1.0
@@ -66,9 +66,9 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension: [sumfold]
     dependencies:
-      - package: SumfoldEngine
-        product: SumfoldEngine
-      - package: SumfoldEngine
+      - package: SumfoldCore
+        product: SumfoldCore
+      - package: SumfoldCore
         product: SumfoldLibrary
       - package: KeyboardShortcuts
     settings:
@@ -106,9 +106,9 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     dependencies:
-      - package: SumfoldEngine
-        product: SumfoldEngine
-      - package: SumfoldEngine
+      - package: SumfoldCore
+        product: SumfoldCore
+      - package: SumfoldCore
         product: SumfoldLibrary
     settings:
       base:

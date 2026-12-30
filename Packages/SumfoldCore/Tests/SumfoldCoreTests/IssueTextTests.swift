@@ -1,0 +1,61 @@
+import Foundation
+import SumfoldCore
+import Testing
+
+/// 核对 docs/rules.md 第 10.1 节与 Shared/Localizable.xcstrings 中的错误文案。
+struct IssueTextTests {
+    private struct Catalog: Decodable {
+        struct Entry: Decodable {
+            struct Localization: Decodable {
+                struct Unit: Decodable { let value: String }
+                let stringUnit: Unit?
+            }
+            let extractionState: String?
+            let localizations: [String: Localization]?
+        }
+        let strings: [String: Entry]
+    }
+
+    private static let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private static func caseName(_ issue: LineIssue) -> String {
+        switch issue {
+        case .unknownWord: "unknownWord(String)"
+        case .cannotCalculate: "cannotCalculate"
+        case .nameIsReserved: "nameIsReserved(String)"
+        case .nameStartsWithDigit: "nameStartsWithDigit(String)"
+        case .sumMixesNumbers: "sumMixesNumbers(line: Int)"
+        }
+    }
+
+    private static let samples: [LineIssue] = [
+        .unknownWord("x"), .cannotCalculate, .nameIsReserved("x"), .nameStartsWithDigit("x"), .sumMixesNumbers(line: 1),
+    ]
+
+    private static func format(_ text: String) -> String {
+        text.replacing("xxx", with: "%@").replacing("「sum」", with: "「%@」").replacing("\"sum\"", with: "\"%@\"")
+            .replacing(" N ", with: " %lld ")
+    }
+
+    @Test func rulesTableMatchesTheStringCatalog() throws {
+        let rules = try String(contentsOf: Self.root.appending(path: "docs/rules.md"), encoding: .utf8)
+        let catalog = try JSONDecoder().decode(
+            Catalog.self, from: Data(contentsOf: Self.root.appending(path: "Shared/Localizable.xcstrings")))
+        var rows: [String: [String]] = [:]
+        for line in rules.split(separator: "\n") where line.hasPrefix("| `") {
+            let cells = line.dropFirst(2).dropLast(2).components(separatedBy: " | ")
+                .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "`")) }
+            if cells.count == 5 { rows[cells[0]] = cells }
+        }
+        for issue in Self.samples {
+            let name = Self.caseName(issue)
+            let row = try #require(rows[name], "docs/rules.md 10.1 缺少 \(name)")
+            let key = Self.format(row[3])
+            let entry = try #require(catalog.strings[key], "Localizable.xcstrings 缺少 \(key)")
+            #expect(entry.extractionState != "stale", "\(key)")
+            #expect(entry.localizations?["zh-Hans"]?.stringUnit?.value == Self.format(row[2]), "\(name)")
+            #expect(entry.localizations?["zh-Hant"]?.stringUnit?.value == Self.format(row[4]), "\(name)")
+        }
+    }
+}
