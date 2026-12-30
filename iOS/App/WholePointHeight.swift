@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// 高度由文字决定的内容放进 safeAreaInset 前先取整。
+    /// 高度由文字决定的内容放进 safeAreaInset 或 safeAreaBar 前先取整。
     /// 高度带小数时，系统反复计算的位置会差出 1e-14，每次都当成有变化而重新布局，app 卡死。
     func wholePointHeight() -> some View {
         WholePointHeight { self }

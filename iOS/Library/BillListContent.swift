@@ -38,7 +38,7 @@ struct BillListContent: View {
             }
         }
         .undoTrashBar()
-        .safeAreaInset(edge: .top) {
+        .safeAreaBar(edge: .top) {
             // 扫描失败时列表仍显示上一次的快照。
             if let error = model.scanError {
                 Label("This list may be out of date: \(error)", systemImage: "exclamationmark.triangle")
@@ -48,7 +48,6 @@ struct BillListContent: View {
                     .padding(.horizontal)
                     .padding(.vertical, 8)
                     .wholePointHeight()
-                    .background(.bar)
             }
         }
     }
@@ -56,7 +55,7 @@ struct BillListContent: View {
     private func list(
         _ sections: [BillSection], titles: [URL: String], style: RowStyle, delete: @escaping (Bill) -> Void
     ) -> some View {
-        List {
+        List(selection: openBill) {
             ForEach(sections) { section in
                 Section {
                     ForEach(section.bills) { bill in
@@ -68,9 +67,9 @@ struct BillListContent: View {
                                 folder: model.displayPath(of: bill.url.deletingLastPathComponent()))
                         }
                         .foregroundStyle(.primary)
-                        .listRowBackground(Color(isOpen(bill) ? .systemGray4 : .secondarySystemGroupedBackground))
+                        .tag(bill.url)
                         // 打开的账单只靠底色区分，VoiceOver 要读出「已选中」。
-                        .accessibilityAddTraits(isOpen(bill) ? .isSelected : [])
+                        .accessibilityAddTraits(openBill.wrappedValue == bill.url ? .isSelected : [])
                         .contextMenu { BillMenu(bill: bill) { delete(bill) } }
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(bill) }
@@ -78,30 +77,19 @@ struct BillListContent: View {
                     }
                 } header: {
                     if let group = section.group {
-                        BillSectionHeader(title: group.title)
+                        Text(group.title)
                     }
                 }
+                .headerProminence(.increased)
             }
         }
         .listStyle(.insetGrouped)
-        // 没有行的分组列表背景是白色，所以自己铺底色，和画廊一致。
-        .scrollContentBackground(.hidden)
-        .background(Color(.systemGroupedBackground))
     }
 
-    private func isOpen(_ bill: Bill) -> Bool {
-        isSplit && model.selectedBill?.path == bill.url.path
-    }
-}
-
-struct BillSectionHeader: View {
-    let title: String
-
-    var body: some View {
-        Text(title)
-            .font(.title3.bold())
-            // iPad 的分组标题把 .primary 画成灰色。
-            .foregroundStyle(Color.primary)
-            .textCase(nil)
+    /// 一层层推入时列表和账单不同时显示，不标选中。
+    private var openBill: Binding<URL?> {
+        Binding(
+            get: { isSplit ? model.selectedBill : nil },
+            set: { if let url = $0, url != model.selectedBill { model.selectedBill = url } })
     }
 }

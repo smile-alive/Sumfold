@@ -42,6 +42,5 @@ struct BillRowLayout<Detail: View>: View {
             }
             .font(.subheadline)
         }
-        .padding(.vertical, 2)
     }
 }

@@ -53,11 +53,6 @@ struct FolderList: View {
         }
     }
 
-    /// 边栏用系统的行背景，才有选中高亮。
-    private var rowBackground: Color? {
-        selection == nil ? Color(.secondarySystemGroupedBackground) : nil
-    }
-
     private var folders: some View {
         List(selection: selection) {
             if let warning = model.rootWarning {
@@ -67,7 +62,6 @@ struct FolderList: View {
                         .font(.footnote)
                     Button("Choose Folder in Settings") { model.isShowingSettings = true }
                 }
-                .listRowBackground(rowBackground)
             }
             Section {
                 NavigationLink(value: SidebarItem.allBills) {
@@ -75,7 +69,6 @@ struct FolderList: View {
                         .badge(model.allBills.count)
                 }
             }
-            .listRowBackground(rowBackground)
             if let folders = model.tree?.folders, !folders.isEmpty {
                 Section("Folders") {
                     OutlineGroup(folders, children: \.subfolders) { folder in
@@ -91,7 +84,6 @@ struct FolderList: View {
                         }
                     }
                 }
-                .listRowBackground(rowBackground)
             }
         }
         // confirmationDialog 在 iPhone 上会画成盖住列表的气泡，这里用居中弹窗。

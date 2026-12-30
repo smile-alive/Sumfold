@@ -31,7 +31,6 @@ struct RootView: View {
                         .navigationSplitViewColumnWidth(min: 260, ideal: 260)
                 } content: {
                     BillListScreen(location: model.sidebarSelection ?? .allBills)
-                        .libraryPage()
                         .navigationSplitViewColumnWidth(min: 300, ideal: 320)
                 } detail: {
                     bill
@@ -123,7 +122,7 @@ struct RootView: View {
     }
 
     private var defaultColumns: NavigationSplitViewVisibility {
-        UIDevice.isPad && fitsThreeColumns && !isFolderColumnHidden ? .all : .doubleColumn
+        fitsThreeColumns && !isFolderColumnHidden ? .all : .doubleColumn
     }
 
     /// 只有收放边栏时系统才会写入，所以在这里记住用户的选择。
@@ -152,10 +151,9 @@ struct RootView: View {
     private var library: some View {
         NavigationStack(path: listPath) {
             FolderList()
-                .libraryPage()
                 .navigationDestination(for: SidebarItem.self) {
                     // 搜索时展开 iPhone Duo，系统会在环境传到之前就读这一页，缺了模型会崩溃。
-                    BillListScreen(location: $0).libraryPage().environment(model)
+                    BillListScreen(location: $0).environment(model)
                 }
         }
     }
@@ -187,16 +185,6 @@ struct RootView: View {
         model.sidebarSelection = location
         // 每一页的搜索框相互独立，换位置时清空搜索词。
         model.searchText = ""
-    }
-}
-
-extension View {
-    fileprivate func libraryPage() -> some View {
-        self
-            // 系统把分栏左栏画成白底灰卡片，和右边的编辑区连成一片。统一成分组列表的灰底白卡片，
-            // 窄屏时本来就是这样。卡片颜色由各行的 listRowBackground 定。
-            .scrollContentBackground(.hidden)
-            .containerBackground(Color(.systemGroupedBackground), for: .navigation)
     }
 }
 

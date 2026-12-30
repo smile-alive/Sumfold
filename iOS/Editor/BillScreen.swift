@@ -49,7 +49,7 @@ struct BillScreen: View {
             takesFocus: model.newBillDocument == ObjectIdentifier(document),
             sideInsets: editorInsets, onError: model.reportSaveError
         )
-        .safeAreaInset(edge: .top, spacing: 0) {
+        .safeAreaBar(edge: .top, spacing: 0) {
             if needsRatesBanner, !isBannerInTopBar {
                 BuiltInRatesBanner(verticalEdge: verticalEdge)
                     // 展开左栏时等顶栏的展开按钮淡出再出现，否则两者叠在一起。
@@ -177,7 +177,7 @@ private struct BuiltInRatesBanner: View {
                 .opacity(isShown ? 1 : 0)
                 .onAppear { withAnimation(.smooth.delay(0.2)) { isShown = true } }
         } else if verticalEdge == nil {
-            button.background(.bar)
+            button
         } else {
             // 竖栏时顶部没有导航栏，通栏灰条像一条空导航栏，改成浮在内容上的卡片。
             // 顶部安全区落在竖栏首个按钮的上沿，卡片和按钮同高，就和它在同一行。
