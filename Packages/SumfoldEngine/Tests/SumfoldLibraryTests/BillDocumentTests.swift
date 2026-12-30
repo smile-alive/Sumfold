@@ -80,8 +80,8 @@ struct BillDocumentTests {
             document.edit("a\n2") { _ in }
             #expect(try String(contentsOf: url, encoding: .utf8) == "a\n1")
 
-            try await waitUntil { try String(contentsOf: url, encoding: .utf8) == "a\n2" }
-            #expect(!document.hasUnsavedEdits)
+            try await waitUntil { !document.hasUnsavedEdits }
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n2")
         }
     }
 
@@ -216,8 +216,7 @@ struct BillDocumentTests {
             document.edit("水电\n¥236") { _ in }
 
             let renamed = root.appending(path: "水电.sumfold")
-            try await waitUntil { fileManager.fileExists(atPath: renamed.path) }
-            #expect(document.url == renamed)
+            try await waitUntil { document.url == renamed }
             #expect(try fileManager.contentsOfDirectory(atPath: root.path) == ["水电.sumfold"])
         }
     }
