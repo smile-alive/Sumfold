@@ -4,12 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 simulators=("$1" "$2")
-# 用单独的 bundle ID 安装，不碰模拟器里已有的 Sumfold 和账单。
-bundle=app.sumfold.SumfoldShots
+# 用另一个前缀构建，Bundle ID 就和已装的 Sumfold 不同，不碰它的账单。
+prefix=shots
+bundle=$prefix.sumfold.Sumfold
 derived=build/DerivedData-screenshots.noindex
 output=$PWD/build/screenshots
 build_args=(-project Sumfold.xcodeproj -scheme Sumfold-iOSScreenshots -derivedDataPath "$derived" -quiet
-	"SUMFOLD_BUNDLE_ID=$bundle")
+	"APP_BUNDLE_PREFIX=$prefix")
 
 xcodebuild build-for-testing "${build_args[@]}" -destination 'generic/platform=iOS Simulator'
 
@@ -17,7 +18,7 @@ appearances=()
 restore() {
 	for i in "${!appearances[@]}"; do
 		xcrun simctl uninstall "${simulators[$i]}" "$bundle"
-		xcrun simctl uninstall "${simulators[$i]}" app.sumfold.SumfoldScreenshots.xctrunner
+		xcrun simctl uninstall "${simulators[$i]}" "$bundle.screenshots.xctrunner"
 		xcrun simctl status_bar "${simulators[$i]}" clear
 		xcrun simctl ui "${simulators[$i]}" appearance "${appearances[$i]}"
 	done

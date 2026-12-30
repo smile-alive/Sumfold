@@ -1,7 +1,0 @@
-// 固定签名，避免重新构建后再次请求钥匙串授权。
-// Team ID 见 Config/Local.xcconfig.example。
-CODE_SIGN_STYLE = Manual
-CODE_SIGN_IDENTITY = Apple Development
-DEVELOPMENT_TEAM =
-
-#include? "Local.xcconfig"

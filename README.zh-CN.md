@@ -9,7 +9,7 @@
 一行一笔，多币种混算，自动合计。
 
 ![macOS 27+](https://img.shields.io/badge/macOS-27%2B-black?logo=apple)
-![iOS 27.1+](https://img.shields.io/badge/iOS-27.1%2B-black?logo=apple)
+![iOS 27.2+](https://img.shields.io/badge/iOS-27.2%2B-black?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -89,57 +89,55 @@ Sumfold 未上架 App Store，需要自行构建安装。
 
 环境要求：
 
-- Xcode 27
+- Xcode 27.2
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 - Apple Development 证书，支持免费 Apple ID
 
-```sh
-git clone https://github.com/smile-alive/Sumfold.git
-cd Sumfold
-cp Config/Local.xcconfig.example Config/Local.xcconfig
-```
-
-在 `Config/Local.xcconfig` 中填入 Team ID，即下面命令输出的 OU 字段：
+在 shell 配置里设置：
 
 ```sh
-security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+export APP_TEAM_ID=<team id>
+export APP_DEVICE_ID=<iPhone udid>
+export APP_BUNDLE_PREFIX=<prefix>
 ```
+
+- `APP_TEAM_ID`：`security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject` 输出里的 OU 字段。
+- `APP_DEVICE_ID`：设备的 UDID，用 `xcrun devicectl list devices` 查。
+- `APP_BUNDLE_PREFIX`：Bundle ID 的第一段，默认 `app`。一个 Bundle ID 只能属于一个 Apple 账号，要换成自己的，例如 `com.example`。
 
 ### Mac
 
 ```sh
-make run    # 构建并运行，会退出正在运行的 Sumfold
-make dmg    # 打包到 build/Sumfold-<version>.dmg，需要 Python 3.11+
+make install    # 构建并复制到 /Applications
+make dmg        # 打包成 build/Sumfold-<version>.dmg，需要 Python 3.11+
 ```
 
-- 长期使用时，把 `build/DerivedData.noindex/Build/Products/Debug/Sumfold.app` 拷到「应用程序」
-- DMG 使用开发签名，未经公证，在其他 Mac 上会被 Gatekeeper 拦截
+DMG 用开发证书签名，没有公证，在别的 Mac 上会被 Gatekeeper 拦下。
 
 ### iPhone 和 iPad
 
 ```sh
-make device DEVICE=<udid>
+make device    # 构建并装到 iPhone
 ```
 
-- `DEVICE`：设备 UDID，通过 `xcrun devicectl list devices` 查看
-- 首次打开前，在「设置」>「通用」>「VPN 与设备管理」中信任开发者证书
-- 免费 Apple ID 的签名有效期为 7 天，到期后重新运行 `make device`
+- 第一次打开前，在「设置 > 通用 > VPN 与设备管理」里信任开发者证书。
+- 免费 Apple ID 签名的 App 7 天后失效，重新运行 `make device` 即可续期。
 
-在模拟器中运行不需要 Team ID：`make run-ios IOS_SIM="<模拟器名称>"`。
+模拟器不需要 Team ID：`make run-ios IOS_SIM="<模拟器名称>"`。
 
 ## 开发
 
 `Sumfold.xcodeproj` 由 `project.yml` 生成，不纳入版本控制。
 
 ```sh
+make hooks       # 每次提交前自动跑 make lint
 make generate    # 生成工程
-make test        # 运行计算引擎和资料库的单元测试
-make test-ios    # 在模拟器上运行 iOS 测试
-make lint        # 检查代码格式和 lint 规则
-make check       # lint、测试、性能预算和两个 app 的构建
-make screenshots # 用 Samples 重拍 README 里的 iPhone 和 iPad 截图
+make check       # 格式检查、测试、性能预算和两端构建
+make test-ui     # 在模拟器上运行 iOS 测试
 make help        # 列出全部命令
 ```
+
+Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 
 | 路径 | 内容 |
 | --- | --- |

@@ -3,9 +3,10 @@ name: Sumfold
 options:
   deploymentTarget:
     macOS: "27.0"
-    # iPhone Duo 的竖栏和折痕接口从 27.1 开始提供。
-    iOS: "27.1"
+    iOS: "27.2"
   createIntermediateGroups: true
+  # 系统语言没有对应翻译时用它。
+  developmentLanguage: en
 
 packages:
   SumfoldEngine:
@@ -14,37 +15,32 @@ packages:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: 3.1.0
 
-configFiles:
-  Debug: Config/Signing.xcconfig
-  Release: Config/Signing.xcconfig
-
 settings:
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    ENABLE_HARDENED_RUNTIME: YES
     # XcodeGen 不会自动沿用 Xcode 27 模板的并发设置。
     SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    # 两端同一个 Bundle ID，上架时可以通用购买。
-    # 单独成一个变量，命令行只改 app 的 ID，不影响测试 target。
-    SUMFOLD_BUNDLE_ID: app.sumfold.Sumfold
-    PRODUCT_BUNDLE_IDENTIFIER: $(SUMFOLD_BUNDLE_ID)
+    # 由 Makefile 按同名环境变量传入。在 Xcode 里打开工程时读不到环境变量，用的是这里的默认值。
+    APP_TEAM_ID: ""
+    APP_BUNDLE_PREFIX: app
+    DEVELOPMENT_TEAM: $(APP_TEAM_ID)
+    # 测试 target 的 ID 写成 $(APP_BUNDLE_ID).<后缀>。
+    APP_BUNDLE_ID: $(APP_BUNDLE_PREFIX).sumfold.Sumfold
+    PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
     PRODUCT_NAME: Sumfold
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: Sumfold
-    INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_EMIT_LOC_STRINGS: YES
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     STRING_CATALOG_GENERATE_SYMBOLS: YES
-  configs:
-    Release:
-      # 避免开发签名给 Release 构建加上 get-task-allow。
-      CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+    # 没有用 App Intents，不跳过提取的话每次构建都报一条警告。以后加快捷指令时要删掉这行，否则系统找不到。
+    LM_SKIP_METADATA_EXTRACTION: YES
 
 targets:
   Sumfold:
@@ -62,6 +58,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # 只声明文件类型，不接管双击打开。扩展名须与 Library.billExtension 一致。
         UTExportedTypeDeclarations: &billType
+          # 写死，不跟 APP_BUNDLE_PREFIX 变，否则换前缀后就不是同一种文件了。
           - UTTypeIdentifier: app.sumfold.Sumfold.bill
             # Shared/InfoPlist.xcstrings 用这段英文作键。
             UTTypeDescription: Sumfold Bill
@@ -76,8 +73,17 @@ targets:
       - package: KeyboardShortcuts
     settings:
       base:
+        # 固定签名，避免重新构建后再次请求钥匙串授权。
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: Apple Development
+        ENABLE_HARDENED_RUNTIME: YES
         # 若上架 Mac App Store，需启用沙盒并用 security-scoped bookmark 保留目录访问权限。
         ENABLE_APP_SANDBOX: NO
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+      configs:
+        Release:
+          # 避免开发签名给 Release 构建加上 get-task-allow。
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
     # 有一个 target 声明了 scheme 后，Xcode 不再自动生成其余 scheme。
     scheme: {}
 
@@ -128,7 +134,7 @@ targets:
       - target: Sumfold-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.SumfoldTests
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
         CODE_SIGN_STYLE: Automatic
         PRODUCT_NAME: SumfoldTests
         TARGETED_DEVICE_FAMILY: "1"
@@ -146,7 +152,7 @@ targets:
       - target: Sumfold-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.SumfoldUITests
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
         CODE_SIGN_STYLE: Automatic
         PRODUCT_NAME: SumfoldUITests
         TARGETED_DEVICE_FAMILY: "1"
@@ -154,7 +160,7 @@ targets:
         # XCTestCase 的初始化方法不隔离，测试类不能默认放在主 actor 上。
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 
-  # 只由 make screenshots 运行，单独一个 scheme，不混进 make test-ios。
+  # 只由 make screenshots 运行，单独一个 scheme，不混进 make test-ui。
   Sumfold-iOSScreenshots:
     type: bundle.ui-testing
     platform: iOS
@@ -165,7 +171,7 @@ targets:
       - target: Sumfold-iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.sumfold.SumfoldScreenshots
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).screenshots
         CODE_SIGN_STYLE: Automatic
         PRODUCT_NAME: SumfoldScreenshots
         TARGETED_DEVICE_FAMILY: "1,2"

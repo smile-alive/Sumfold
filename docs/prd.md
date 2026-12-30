@@ -62,7 +62,7 @@ flowchart LR
   F -. 打开 .-> ED[编辑区：算式 + 结果 + 合计栏]
 ```
 
-最低支持 macOS 27 和 iOS 27.1，直接用系统的 Liquid Glass 材质和新版 SwiftUI API。3 到 3.6 节写 Mac 界面，iPhone 界面见 3.8，iPad 界面见 3.9。选 27 是因为编辑区右侧结果栏要和每行对齐，要用到 NSTextView 的 viewport 布局钩子，这些钩子 macOS 27 才有。三栏布局，操作逻辑和界面布局照 macOS 自带的备忘录：
+最低支持 macOS 27 和 iOS 27.2，直接用系统的 Liquid Glass 材质和新版 SwiftUI API。3 到 3.6 节写 Mac 界面，iPhone 界面见 3.8，iPad 界面见 3.9。选 27 是因为编辑区右侧结果栏要和每行对齐，要用到 NSTextView 的 viewport 布局钩子，这些钩子 macOS 27 才有。三栏布局，操作逻辑和界面布局照 macOS 自带的备忘录：
 
 | 区域 | 内容 | 规则 |
 | --- | --- | --- |

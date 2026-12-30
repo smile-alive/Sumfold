@@ -9,7 +9,7 @@
 One amount per line, mixed currencies, automatic totals.
 
 ![macOS 27+](https://img.shields.io/badge/macOS-27%2B-black?logo=apple)
-![iOS 27.1+](https://img.shields.io/badge/iOS-27.1%2B-black?logo=apple)
+![iOS 27.2+](https://img.shields.io/badge/iOS-27.2%2B-black?logo=apple)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 ![SwiftUI](https://img.shields.io/badge/UI-SwiftUI-0A84FF)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -89,39 +89,37 @@ Sumfold is not on the App Store and must be built from source.
 
 Requirements:
 
-- Xcode 27
+- Xcode 27.2
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 - An Apple Development certificate. A free Apple ID works.
 
-```sh
-git clone https://github.com/smile-alive/Sumfold.git
-cd Sumfold
-cp Config/Local.xcconfig.example Config/Local.xcconfig
-```
-
-Set your Team ID in `Config/Local.xcconfig`. It is the OU field printed by:
+Set these in your shell profile:
 
 ```sh
-security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject
+export APP_TEAM_ID=<team id>
+export APP_DEVICE_ID=<iPhone udid>
+export APP_BUNDLE_PREFIX=<prefix>
 ```
+
+- `APP_TEAM_ID`: the OU field printed by `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject`.
+- `APP_DEVICE_ID`: device UDID, listed by `xcrun devicectl list devices`.
+- `APP_BUNDLE_PREFIX`: first part of the bundle ID, `app` by default. A bundle ID can belong to only one Apple account, so use your own, such as `com.example`.
 
 ### Mac
 
 ```sh
-make run    # build and run, quitting any running Sumfold
-make dmg    # package build/Sumfold-<version>.dmg; needs Python 3.11+
+make install    # build and copy to /Applications
+make dmg        # package build/Sumfold-<version>.dmg; needs Python 3.11+
 ```
 
-- To keep the app, copy `build/DerivedData.noindex/Build/Products/Debug/Sumfold.app` to `/Applications`.
-- The DMG is signed for development and not notarized, so Gatekeeper blocks it on other Macs.
+The DMG is signed for development and not notarized, so Gatekeeper blocks it on other Macs.
 
 ### iPhone and iPad
 
 ```sh
-make device DEVICE=<udid>
+make device    # build and install on the iPhone
 ```
 
-- `DEVICE`: device UDID, listed by `xcrun devicectl list devices`.
 - Before the first launch, trust the developer certificate in Settings > General > VPN & Device Management.
 - Apps signed with a free Apple ID expire after 7 days. Run `make device` again to renew.
 
@@ -132,14 +130,14 @@ The simulator needs no Team ID: `make run-ios IOS_SIM="<simulator name>"`.
 `Sumfold.xcodeproj` is generated from `project.yml` and is not checked in.
 
 ```sh
+make hooks       # run make lint before every commit
 make generate    # generate the project
-make test        # run the engine and library unit tests
-make test-ios    # run the iOS tests in the simulator
-make lint        # check formatting and lint rules
-make check       # lint, tests, timing budgets, and both app builds
-make screenshots # retake the iPhone and iPad README screenshots with Samples
+make check       # lint, tests, timing budgets and both app builds
+make test-ui     # run the iOS tests in the simulator
 make help        # list all commands
 ```
+
+Xcode does not read the variables above. Signed builds go through `make`.
 
 | Path | Contents |
 | --- | --- |
