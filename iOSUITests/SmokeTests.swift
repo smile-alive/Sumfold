@@ -1,4 +1,5 @@
 import XCTest
+import notify
 
 /// 在模拟器里走一遍主要流程，每一步留截图供人工检查。
 /// 每次测试用一个临时账单库，不碰 app 自己的 Documents 和用户选过的文件夹。
@@ -142,24 +143,6 @@ final class SmokeTests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "deleting a bill should not ask for confirmation")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5), "undo should bring the bill back")
-
-        row.swipeLeft()
-        app.buttons["Delete"].tap()
-        // 已知限制：trashItem 只在 app 容器里有废纸篓，测试库在容器外，移到废纸篓会失败。只放过这一种失败。
-        let noTrash = XCTExpectedFailure.Options()
-        noTrash.isStrict = false
-        noTrash.issueMatcher = { $0.compactDescription.contains("doesn’t have one") }
-        XCTExpectFailure("no trash outside the app container", options: noTrash) {
-            // 撤销提示条收起后才真正移到废纸篓。
-            if app.alerts.firstMatch.waitForExistence(timeout: 8) {
-                snapshot("8-delete-error")
-                XCTFail(
-                    "deleting failed: \(app.alerts.firstMatch.label) \(app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label))"
-                )
-            }
-        }
-        if app.alerts.firstMatch.exists { app.alerts.firstMatch.buttons["OK"].tap() }
-        snapshot("8-after-delete")
     }
 
     /// 返回时保存失败，要留在账单页并提示，不能丢掉修改。
@@ -256,6 +239,71 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(app.buttons["All Bills"].waitForExistence(timeout: 10), "a removed folder should close its page")
         XCTAssertFalse(app.navigationBars["Locked 2"].exists)
         snapshot("13-after-removal")
+    }
+
+    @MainActor
+    func testUndoBarFollowsBackToTheFolderPage() throws {
+        let (file, row) = try openFolderWithBill()
+        delete(row)
+        goBackToFolders()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 1), "the folder page should still offer undo")
+        snapshot("14-undo-on-folders")
+        undo.tap()
+        // 资料库在容器外，撤销没生效的话，到时删除会失败并弹窗。
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 6), "the undone bill should not be trashed")
+        app.buttons["Trips"].firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "undo should bring the bill back")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    /// 列表页平时没有第一响应者，摇一摇撤销靠撤销条里的隐形视图。
+    @MainActor
+    func testShakeUndoesDeletionOnTheList() throws {
+        let (_, row) = try openFolderWithBill()
+        delete(row)
+        shakeAndUndo()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "shake to undo should bring the bill back")
+    }
+
+    /// 只读的 Locked 删不掉账单，另建一个可写的文件夹并进入。
+    @MainActor
+    private func openFolderWithBill() throws -> (file: URL, row: XCUIElement) {
+        let folder = library.appending(path: "Trips")
+        let file = folder.appending(path: "Trip.sumfold")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("# Trip\n1".utf8).write(to: file)
+        let link = app.buttons["Trips"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "a new folder should be listed")
+        link.tap()
+        let row = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Trip")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        return (file, row)
+    }
+
+    @MainActor
+    private func delete(_ row: XCUIElement) {
+        row.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 2), "a deleted bill should leave the list")
+    }
+
+    @MainActor
+    private func goBackToFolders() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Trips"].waitForNonExistence(timeout: 2))
+    }
+
+    /// 模拟器没有摇动接口，用它内部的 Darwin 通知触发。
+    @MainActor
+    private func shakeAndUndo() {
+        notify_post("com.apple.UIKit.SimulatorShake")
+        // 按标题找：到时后删除失败的弹窗也是 alert。
+        let alert = app.alerts["Undo Delete"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 2), "shaking should offer to undo")
+        snapshot("15-shake")
+        alert.buttons["Undo"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 2))
     }
 
     /// 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。

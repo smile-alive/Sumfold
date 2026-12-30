@@ -72,6 +72,189 @@ struct LibraryModelTests {
         }
     }
 
+    @Test func aFailedSaveKeepsTheBillUntilItsChangesAreDiscarded() async throws {
+        try await withModel(bills: ["Notes", "Paris"]) { model, root in
+            let notes = try await openBill("Notes", in: model)
+            let paris = try #require(model.allBills.first { $0.title == "Paris" }).url
+            notes.edit("# Notes\n2") { _ in }
+            try FileManager.default.removeItem(at: notes.url)
+
+            model.selectedBill = paris
+            await model.documentSwitchSettled()
+
+            #expect(model.selectedBill?.path == notes.url.path)
+            #expect(model.document === notes)
+            #expect(notes.text == "# Notes\n2")
+            #expect(model.unsavedSwitch?.message == LibraryModel.message(for: LibraryError.fileMissing))
+
+            model.discardUnsavedChanges(andOpen: model.unsavedSwitch?.target)
+            await model.documentSwitchSettled()
+
+            #expect(model.document?.url.path == paris.path)
+        }
+    }
+
+    @Test func aDeletedFileKeepsTheOpenBillWithUnsavedEdits() async throws {
+        try await withModel(bills: ["Notes"]) { model, root in
+            let notes = try await openBill("Notes", in: model)
+            notes.edit("# Notes\n2") { _ in }
+            try FileManager.default.removeItem(at: notes.url)
+
+            await rescan(model) { model.allBills.isEmpty }
+            await model.documentSwitchSettled()
+
+            #expect(model.selectedBill?.path == notes.url.path)
+            #expect(model.document === notes)
+            #expect(notes.text == "# Notes\n2")
+            #expect(model.unsavedSwitch == nil)
+        }
+    }
+
+    @Test func deletingTheFolderDuringUndoDeletesTheBillFirst() async throws {
+        try await withModel(bills: ["Travel/Paris", "Notes"]) { model, root in
+            let travel = root.appending(path: "Travel")
+            await model.trashBill(travel.appending(path: "Paris.sumfold"), title: "Paris").value
+
+            let folder = try #require(model.folder(at: travel)).url
+            await model.trash(folder).value
+
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+            #expect(model.pendingTrash == nil)
+            #expect(!FileManager.default.fileExists(atPath: travel.path))
+            #expect(model.allBills.map(\.title) == ["Notes"])
+        }
+    }
+
+    /// 撤销掉的账单过了自己的时限仍在。另一份账单到时真正删除，顺带等过了前一份的时限。
+    @Test func deletionHappensAfterTheUndoPeriodUnlessUndone() async throws {
+        try await withModel(bills: ["Gone", "Kept"]) { model, root in
+            let gone = root.appending(path: "Gone.sumfold")
+            let kept = root.appending(path: "Kept.sumfold")
+            await model.trashBill(kept, title: "Kept").value
+            model.trashUndoManager.undo()
+            #expect(model.allBills.map(\.title) == ["Gone", "Kept"])
+
+            await model.trashBill(gone, title: "Gone").value
+            for _ in 0..<100 where FileManager.default.fileExists(atPath: gone.path) {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+
+            #expect(!FileManager.default.fileExists(atPath: gone.path))
+            #expect(FileManager.default.fileExists(atPath: kept.path))
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+        }
+    }
+
+    @Test func aBillThatFailedToOpenOpensWhenSelectedAgain() async throws {
+        try await withModel(bills: ["Notes"]) { model, root in
+            let url = try #require(model.allBills.first).url
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+            model.selectedBill = url
+            await model.documentSwitchSettled()
+            #expect(model.document == nil)
+            #expect(model.failure != nil)
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+            model.selectedBill = url
+            await model.documentSwitchSettled()
+
+            #expect(model.document?.text == "# Notes\n1")
+        }
+    }
+
+    @Test func typingWhileTheOldBillIsBeingSavedIsNotLost() async throws {
+        try await withModel(bills: ["Notes", "Paris"]) { model, _ in
+            let notes = try await openBill("Notes", in: model)
+            let notesURL = notes.url
+            let paris = try #require(model.allBills.first { $0.title == "Paris" }).url
+            let gate = WriteGate(url: notesURL)
+            NSFileCoordinator.addFilePresenter(gate)
+            defer {
+                gate.release()
+                NSFileCoordinator.removeFilePresenter(gate)
+            }
+            notes.edit("# Notes\n2") { Issue.record($0) }
+
+            model.selectedBill = paris
+            try await waitUntil { gate.isBlocking }
+            notes.edit("# Notes\n3") { Issue.record($0) }
+            gate.release()
+            await model.documentSwitchSettled()
+
+            #expect(try String(contentsOf: notesURL, encoding: .utf8) == "# Notes\n3")
+            #expect(!notes.hasUnsavedEdits)
+            #expect(model.document?.url.path == paris.path)
+        }
+    }
+
+    enum RootChange: CaseIterable {
+        case chooseRoot, useAppFolder
+    }
+
+    /// `useAppFolder` 打开的是宿主 app 的 Documents，这里只让模型扫描它。
+    @Test(arguments: RootChange.allCases) func changingTheRootDeletesTheBillFirst(_ change: RootChange) async throws {
+        try await withModel(bills: ["Notes", "Other/Kept"]) { model, root in
+            let notes = root.appending(path: "Notes.sumfold")
+            await model.trashBill(notes, title: "Notes").value
+            #expect(FileManager.default.fileExists(atPath: notes.path))
+
+            let expected: URL
+            switch change {
+            case .chooseRoot:
+                expected = root.appending(path: "Other")
+                try await model.chooseRoot(expected)
+            case .useAppFolder:
+                expected = .documentsDirectory
+                model.useAppFolder()
+                try await waitUntil { model.root == expected }
+            }
+
+            #expect(!FileManager.default.fileExists(atPath: notes.path))
+            #expect(model.root?.path == expected.path)
+            #expect(model.pendingTrash == nil)
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+        }
+    }
+
+    /// 文件协调移动根目录后，没存的字要写到新位置。
+    @Test func unsavedEditsFollowACoordinatedRootMove() async throws {
+        try await withModel(bills: ["Notes"]) { model, root in
+            let notes = try await openBill("Notes", in: model)
+            let moved = root.deletingLastPathComponent().appending(path: root.lastPathComponent + "-moved")
+            defer { try? FileManager.default.removeItem(at: moved) }
+            notes.edit("# Notes\n2") { Issue.record($0) }
+
+            var coordinationError: NSError?
+            let coordinator = NSFileCoordinator()
+            coordinator.coordinate(
+                writingItemAt: root, options: .forMoving, writingItemAt: moved, options: .forReplacing,
+                error: &coordinationError
+            ) { from, to in
+                do {
+                    try FileManager.default.moveItem(at: from, to: to)
+                    coordinator.item(at: from, didMoveTo: to)
+                } catch {
+                    Issue.record(error)
+                }
+            }
+            #expect(coordinationError == nil)
+
+            try await waitUntil { !notes.hasUnsavedEdits }
+
+            #expect(model.document === notes)
+            let saved = try String(contentsOf: moved.appending(path: "Notes.sumfold"), encoding: .utf8)
+            #expect(saved == "# Notes\n2")
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+        }
+    }
+
+    private func openBill(_ title: String, in model: LibraryModel) async throws -> BillDocument {
+        model.selectedBill = try #require(model.allBills.first { $0.title == title }).url
+        await model.documentSwitchSettled()
+        return try #require(model.document)
+    }
+
     /// 模型自己发起的扫描会取代这里的扫描，`rescan()` 可能在列表更新前返回，所以重试。
     private func rescan(_ model: LibraryModel, until isUpdated: () -> Bool) async {
         for _ in 0..<20 where !isUpdated() { await model.rescan() }

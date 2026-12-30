@@ -40,7 +40,7 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 | `Shared/` | 两端共用的 `LibraryModel`、`RatesModel`、设置分组、语法高亮、图标和界面文字 |
 | `macOS/` | Mac 的窗口、菜单、快捷键和 AppKit 编辑区 |
 | `iOS/` | iPhone 和 iPad 的界面，按 `App`、`Library`、`Editor`、`Settings` 分文件夹 |
-| `iOSTests/`、`iOSUITests/` | `LibraryModel` 的单元测试，iPhone 主要流程的界面测试 |
+| `iOSTests/`、`iOSUITests/` | `LibraryModel` 和编辑区的单元测试，iPhone 主要流程的界面测试 |
 | `iOSScreenshots/` | 重拍 README 截图的脚本 |
 | `Samples/` | 示例账单。`en`、`zh` 用于截图，`phase1-library` 是用户要保留的样例，不删 |
 
@@ -91,8 +91,7 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 | 动了扫描、解析或计算 | 看 `make bench` 的中位数，超出预算会失败。预算写在 `docs/prd.md` 第 4.9 节，改预算要同步测试 |
 | 要重拍 README 截图 | `make screenshots` |
 
-- `make test-ui` 里有 1 项预期内的失败：测试资料库在 app 容器外，移不进废纸篓。
-- 手动测 iOS 的删除时，资料库要放在 app 的 Documents 下面。
+- iOS 只有 app 容器里的文件能移进废纸篓。真正删除账单由 `iOSTests` 验证，界面测试只测到撤销。手动测删除时，资料库要放在 app 的 Documents 下面。
 - 改了查找栏或键盘按键栏，软键盘和硬件键盘都要看。跳动只在接硬件键盘时出现。
 - 改了顶部或底部的提示条，逐档调系统字号，看 CPU 能不能回到 0。
 - 系统的文件选择器不在 app 进程里，界面测试点不到，换资料库只能手动验证。
