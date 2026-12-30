@@ -25,6 +25,8 @@ struct BillEditor: View {
             HStack {
                 Text("Total")
                     .foregroundStyle(.secondary)
+                    // 金额很长时只缩金额。
+                    .layoutPriority(1)
                 Spacer()
                 switch evaluation.total {
                 case .value(let total):
@@ -32,8 +34,8 @@ struct BillEditor: View {
                     Text(formatted)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .truncationMode(.middle)
-                        .minimumScaleFactor(0.8)
+                        // 金额少一位就成了另一个数，只能整体缩小。
+                        .minimumScaleFactor(0.1)
                         .textSelection(.enabled)
                         .help(formatted)
                 case .cannotCalculate where !totalIssueHeld:

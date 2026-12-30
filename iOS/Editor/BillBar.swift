@@ -251,12 +251,15 @@ private struct TotalLabel: View {
         layout {
             Text("Total")
                 .foregroundStyle(.secondary)
+                // 金额很长时只缩金额。
+                .layoutPriority(1)
             switch total {
             case .value(let total):
                 Text(total.formatted(precision: model.precision))
                     .monospacedDigit()
                     .fontWeight(.semibold)
-                    .truncationMode(.middle)
+                    // 金额少一位就成了另一个数，只能整体缩小。
+                    .minimumScaleFactor(0.1)
             case .cannotCalculate where !isIssueHeld:
                 Text(LineIssue.cannotCalculate.hint)
                     .foregroundStyle(.secondary)

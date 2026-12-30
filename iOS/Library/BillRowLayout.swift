@@ -7,30 +7,25 @@ struct BillRowLayout<Detail: View>: View {
     let date: String
     @ViewBuilder let detail: Detail
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// 约 6 个汉字，标题和金额并排时至少留这么宽。
+    @ScaledMetric(relativeTo: .headline) private var minTitleWidth: CGFloat = 96
 
     var body: some View {
-        // 辅助功能字号下并排放不下，金额会被截成另一个数，所以每项各占一行。
+        // 辅助功能字号下并排放不下，金额会缩得看不清，所以每项各占一行。
         let isStacked = dynamicTypeSize.isAccessibilitySize
-        let titleLine =
-            isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
         let detailLine =
             isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3)) : AnyLayout(HStackLayout(spacing: 6))
         VStack(alignment: .leading, spacing: 3) {
-            titleLine {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(isStacked ? 3 : 1)
-                if !isStacked { Spacer() }
-                if let amount {
-                    Text(amount)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .minimumScaleFactor(isStacked ? 0.35 : 0.8)
+            if isStacked {
+                stackedTitle
+            } else {
+                // ViewThatFits 按理想宽度挑：第一个是都放得下的常规行；第二个调小标题的理想宽度，
+                // 长标题照常截断，不会因此换行；金额长到连最小标题宽度都留不出时才上下排。
+                ViewThatFits(in: .horizontal) {
+                    sideBySideTitle()
+                    sideBySideTitle(idealWidth: minTitleWidth)
+                    stackedTitle
                 }
             }
             detailLine {
@@ -41,6 +36,38 @@ struct BillRowLayout<Detail: View>: View {
                     .lineLimit(1)
             }
             .font(.subheadline)
+        }
+    }
+
+    private func sideBySideTitle(idealWidth: CGFloat? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.headline)
+                .lineLimit(1)
+                .frame(idealWidth: idealWidth, alignment: .leading)
+            Spacer()
+            amountText
+        }
+    }
+
+    private var stackedTitle: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.headline)
+                .lineLimit(3)
+            amountText
+        }
+    }
+
+    @ViewBuilder private var amountText: some View {
+        if let amount {
+            Text(amount)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                // 金额少一位就成了另一个数，所以放不下时整体缩小。
+                .minimumScaleFactor(0.1)
+                .layoutPriority(1)
         }
     }
 }

@@ -79,6 +79,11 @@ struct EditorView: NSViewRepresentable {
             sync()
         }
 
+        func textDidEndEditing(_ notification: Notification) {
+            // 组字可能不发文本变化通知就结束了。只在这种情况补同步，免得盖掉刚从磁盘重载的文本。
+            if document.isComposing, textView?.hasMarkedText() == false { sync() }
+        }
+
         @objc private func undoManagerDidChange(_ notification: Notification) {
             sync()
         }
@@ -87,10 +92,13 @@ struct EditorView: NSViewRepresentable {
             guard let textView else { return }
             // 修改文本属性会打断输入法组字，等提交后再同步。
             guard !textView.hasMarkedText() else {
+                document.isComposing = true
                 textView.compositionDidChange()
                 return
             }
             document.edit(textView.string, onError: onError)
+            // 放在 edit 之后：先解除的话，外部改动会在文字进文档前重载。
+            document.isComposing = false
             textView.show(document.evaluation, afterEdit: true)
             shown = document.evaluation
         }

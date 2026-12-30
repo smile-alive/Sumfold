@@ -27,10 +27,12 @@ public enum BillFormatter {
     }
 
     /// 把 `#老六` 整理成 `# 老六`。记号后已有空白、到了行尾，或紧跟同一字符（`##`、`///`）时不动。
+    /// `#//餐饮` 也不动：补空格后 `//` 前面是空白，标题文字会变成注释。
     private static func spacing(_ line: [UInt16], after start: Int?, mark: Int) -> [UInt16] {
         guard let start, start + mark < line.count else { return line }
         let next = line[start + mark]
-        guard !Byte.isSpace(utf16: next), next != line[start] else { return line }
+        guard !Byte.isSpace(utf16: next), next != line[start], !line[(start + mark)...].starts(with: "//".utf16)
+        else { return line }
         var line = line
         line.insert(0x20, at: start + mark)
         return line

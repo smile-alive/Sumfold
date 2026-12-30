@@ -44,6 +44,13 @@ struct BillFormatterTests {
         #expect(BillFormatter.format("#a\n#b", line: 1) == "#a\n# b")
     }
 
+    @Test(arguments: [("#//餐饮", "#//餐饮"), ("#/餐饮", "# /餐饮")])
+    func keepsHeaderTextOutOfComments(input: String, expected: String) {
+        let formatted = BillFormatter.format(input)
+        #expect(formatted == expected)
+        #expect(BillFormatter.format(formatted) == formatted)
+    }
+
     @Test func formatsOnlyTheRequestedLine() {
         #expect(BillFormatter.format("1+2\n3+4", line: 1) == "1+2\n3 + 4")
     }

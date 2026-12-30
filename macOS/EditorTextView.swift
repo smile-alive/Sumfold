@@ -139,6 +139,8 @@ final class EditorTextView: NSTextView {
         let spokenBefore = cursorLineSpokenResult
         lineResults.show(evaluation, text: string, cursor: selectedRange().location, afterEdit: afterEdit)
         scheduleHintRelease()
+        // 补上组字期间推迟的字号变化。
+        applyFontSize()
         boldHeaders()
         // 下方的 `sum` 即使没有重新布局，也可能需要更新结果。
         decorateViewport()
@@ -248,7 +250,8 @@ final class EditorTextView: NSTextView {
     /// 直接修改字体，保留选区和撤销历史。
     private func applyFontSize() {
         let size = CGFloat(EditorFontSize.clamped(fontSize))
-        guard size != regularFont.pointSize else { return }
+        // 组字期间改属性会打断输入法，等 `show` 时补上。
+        guard !hasMarkedText(), size != regularFont.pointSize else { return }
         regularFont = Self.editorFont(size: size)
         boldFont = Self.bold(regularFont)
         defaultParagraphStyle = Self.paragraph(for: regularFont)

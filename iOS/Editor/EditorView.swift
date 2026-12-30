@@ -115,6 +115,8 @@ struct EditorView: UIViewRepresentable {
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
+            // 组字可能不回调 textViewDidChange 就结束了。只在这种情况补同步，免得盖掉刚从磁盘重载的文本。
+            if document.isComposing, textView.markedTextRange == nil { sync() }
             setEditing(false)
         }
 
@@ -141,10 +143,13 @@ struct EditorView: UIViewRepresentable {
             guard let textView else { return }
             // 修改文本属性会打断输入法组字，等提交后再同步。
             guard textView.markedTextRange == nil else {
+                document.isComposing = true
                 textView.compositionDidChange()
                 return
             }
             document.edit(textView.textStorage.string, onError: onError)
+            // 放在 edit 之后：先解除的话，外部改动会在文字进文档前重载。
+            document.isComposing = false
             textView.show(document.evaluation, afterEdit: true)
             shown = document.evaluation
         }
@@ -179,6 +184,7 @@ final class EditorTextView: UITextView {
     }
     var takesFocusWhenShown = false
     private var hasJustLostFocus = false
+    private var needsFontUpdate = false
     /// 正文左侧和结果列右侧的边距，只用 left 和 right。
     var sideInsets = UIEdgeInsets.zero {
         didSet {
@@ -282,6 +288,9 @@ final class EditorTextView: UITextView {
     }
 
     private func updateFonts() {
+        // 组字期间改属性会打断输入法，等 `show` 时补上。
+        needsFontUpdate = markedTextRange != nil
+        guard !needsFontUpdate else { return }
         (regularFont, boldFont, plainAttributes) = Self.fonts(for: traitCollection, baseSize: baseFontSize)
         resultsView.setFonts(regular: regularFont, bold: boldFont)
         typingAttributes = plainAttributes
@@ -308,6 +317,7 @@ final class EditorTextView: UITextView {
         }
         lineResults.show(evaluation, text: textStorage.string, cursor: selectedRange.location, afterEdit: afterEdit)
         scheduleHintRelease()
+        if needsFontUpdate { updateFonts() }
         boldHeaders()
         decorateViewport()
         updateCursorLineResult(announce: afterEdit)
@@ -364,8 +374,16 @@ final class EditorTextView: UITextView {
 
     // MARK: Keyboard bar
 
+    private func commitComposition() {
+        guard markedTextRange != nil else { return }
+        unmarkText()
+        // 之后可能只移动光标或什么都不插入，这里要自己同步文档。
+        delegate?.textViewDidChange?(self)
+    }
+
     /// 运算符前后补空格，行首或已有空白时不重复。
     func insert(_ token: String, spaced: Bool) {
+        commitComposition()
         let string = textStorage.string as NSString
         let location = selectedRange.location
         let previous = location > 0 ? string.character(at: location - 1) : nil
@@ -374,6 +392,7 @@ final class EditorTextView: UITextView {
     }
 
     func insertHeader() {
+        commitComposition()
         let string = textStorage.string as NSString
         let selection = selectedRange
         let lineStart = string.lineRange(for: NSRange(location: selection.location, length: 0)).location
@@ -387,6 +406,7 @@ final class EditorTextView: UITextView {
 
     /// 光标在非空括号的 `)` 前时跳出括号，否则插入 `()` 或括起选中文字。
     func insertParentheses() {
+        commitComposition()
         let string = textStorage.string as NSString
         let range = selectedRange
         if range.length == 0, range.location > 0, range.location < string.length,

@@ -34,10 +34,13 @@ struct FolderList: View {
                     Button("Settings") { model.isShowingSettings = true }
                         .buttonStyle(.borderedProminent)
                 }
-            } else if model.isSearching, selection == nil {
+            } else if selection != nil {
+                folders
+            } else if model.isSearching {
+                // 它自带撤销条。
                 BillListContent()
             } else {
-                folders
+                folders.undoTrashBar()
             }
         }
         .navigationTitle("Folders")
