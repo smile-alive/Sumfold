@@ -175,7 +175,7 @@
     "expected": [null, null, null, null, null],
     "issues": ["unknownWord:XYZ", "unknownWord:XYZ", "unknownWord:USA", "unknownWord:cash", "unknownWord:元宝"],
     "rates": "rates-builtin",
-    "note": "in 永远是关键字，右边不是币种时报不认识右边那个词；币种名后面还连着字时整个是一个词。"
+    "note": "in 永远是关键字，右边不是币种时报 无法识别，引号里是右边那个词；币种名后面还连着字时整个是一个词。"
   },
   {
     "name": "english-currency-needs-word-boundary",

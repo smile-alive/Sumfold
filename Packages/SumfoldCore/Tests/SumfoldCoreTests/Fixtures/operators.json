@@ -109,7 +109,7 @@
       "cannotCalculate",
       "cannotCalculate"
     ],
-    "note": "多余的 ) 和空括号都报 无法计算；行里有认不出的词时先报不认识。"
+    "note": "多余的 ) 和空括号都报 无法计算；行里有认不出的词时先报 无法识别。"
   },
   {
     "name": "growth-rate",

@@ -360,13 +360,13 @@
     "Couldn't Import" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法导入" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法匯入" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法輸入" } }
       }
     },
     "Couldn't Export" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法导出" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法匯出" } }
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法輸出" } }
       }
     },
     "Discard Changes" : {
