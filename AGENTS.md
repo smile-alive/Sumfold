@@ -41,7 +41,8 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 | `macOS/` | Mac 的窗口、菜单、快捷键和 AppKit 编辑区 |
 | `iOS/` | iPhone 和 iPad 的界面，按 `App`、`Library`、`Editor`、`Settings` 分文件夹 |
 | `iOSTests/`、`iOSUITests/` | `LibraryModel` 的单元测试，iPhone 主要流程的界面测试 |
-| `iOSScreenshots/`、`Samples/` | 重拍 README 截图的脚本和示例账单 |
+| `iOSScreenshots/` | 重拍 README 截图的脚本 |
+| `Samples/` | 示例账单。`en`、`zh` 用于截图，`phase1-library` 是用户要保留的样例，不删 |
 
 - 不打开界面就能测的判断和计算，写进 `Packages/SumfoldCore` 并补测试。
 - 引擎只给出错误类型和参数，文字由 app 本地化。
@@ -76,7 +77,7 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 
 ### 布局和文字
 
-- 高度由文字决定的内容，放进 `safeAreaInset` 前加 `.wholePointHeight()`。高度带小数时系统会反复重排，app 会卡死。
+- 高度由文字决定的内容，放进 `safeAreaInset` 或 `safeAreaBar` 前加 `.wholePointHeight()`。高度带小数时系统会反复重排，app 会卡死。
 - Mac 侧栏不能比 `macOS/Sidebar.swift` 里的最小宽度更窄，否则工具栏会反复重排。
 - 界面文字英文写在代码里，简体和繁体补进 `Shared/Localizable.xcstrings`。模型、AppKit 和 UIKit 里的字符串用 `String(appLocalized:)`，否则不跟随 app 内的语言设置。
 
