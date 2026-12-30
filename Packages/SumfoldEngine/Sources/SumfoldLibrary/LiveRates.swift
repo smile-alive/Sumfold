@@ -69,6 +69,8 @@ public enum RatesProvider: Sendable {
         }
     }
 
+    /// 解码不能占用主 actor，`RatesFeed` 是从那里调用的。
+    @concurrent
     public func latest(
         apiKey: String, session: URLSession, now: Date = .now
     ) async throws(RatesError)
