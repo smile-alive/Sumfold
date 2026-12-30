@@ -93,10 +93,92 @@ struct BillDocumentTests {
             try fileManager.removeItem(at: url)
 
             document.edit("a\n2") { _ in }
-            try await document.save()
+            await #expect(throws: LibraryError.fileMissing) { try await document.save() }
 
             #expect(!fileManager.fileExists(atPath: url.path))
             #expect(document.text == "a\n2")
+            #expect(document.hasUnsavedEdits)
+        }
+    }
+
+    @Test func savingWithoutEditsIgnoresAMissingFile() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            try fileManager.removeItem(at: url)
+
+            try await document.save()
+
+            #expect(!fileManager.fileExists(atPath: url.path))
+        }
+    }
+
+    /// 写盘停住时移走所在文件夹，旧路径写不进去，要改写新路径。
+    @Test(.timeLimit(.minutes(1)))
+    func aMoveDuringASaveWritesToTheNewPath() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "Old").appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            let gate = WriteGate(url: url)
+            NSFileCoordinator.addFilePresenter(gate)
+            defer { NSFileCoordinator.removeFilePresenter(gate) }
+
+            document.edit("a\n2") { _ in }
+            let saving = Task { try await document.save() }
+            await gate.waitUntilBlocked()
+            // 不经过协调，否则会排在被拦住的写入后面。
+            try fileManager.moveItem(at: root.appending(path: "Old"), to: root.appending(path: "New"))
+            let moved = root.appending(path: "New").appending(path: "a.sumfold")
+            document.url = moved
+            gate.release()
+            try await saving.value
+
+            #expect(try String(contentsOf: moved, encoding: .utf8) == "a\n2")
+            #expect(!fileManager.fileExists(atPath: url.path))
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    // MARK: 输入法组字期间
+
+    @Test func outsideChangesAreLoadedAfterACancelledComposition() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            document.isComposing = true
+
+            try write("a\n3", to: url)
+            try await document.reloadFromDisk()
+            #expect(document.text == "a\n1")
+            #expect(document.reloadCount == 0)
+
+            document.isComposing = false
+
+            try await waitUntil { document.text == "a\n3" }
+            #expect(document.reloadCount == 1)
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
+    @Test func aCommittedCompositionWinsOverOutsideChanges() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            document.isComposing = true
+            try write("a\n3", to: url)
+            try await document.reloadFromDisk()
+
+            document.edit("a\n2") { _ in }
+            document.isComposing = false
+
+            try await waitUntil { !document.hasUnsavedEdits }
+            #expect(document.text == "a\n2")
+            #expect(document.reloadCount == 0)
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n2")
         }
     }
 

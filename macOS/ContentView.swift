@@ -26,7 +26,7 @@ struct ContentView: View {
                 } actions: {
                     chooseFolderButton
                 }
-            } else if model.tree == nil, let error = model.scanError {
+            } else if model.tree == nil, model.document == nil, let error = model.scanError {
                 ContentUnavailableView {
                     Label("Can't Open the Library", systemImage: "exclamationmark.triangle")
                 } description: {
@@ -64,7 +64,12 @@ struct ContentView: View {
                 do {
                     try await model.chooseRoot(try result.get())
                 } catch {
-                    model.fail(String(appLocalized: "Couldn't Open the Folder"), error)
+                    // 有没存的修改说明卡在保存上，让用户可以放弃修改后再选一次。
+                    if model.document?.hasUnsavedEdits == true {
+                        model.unsavedSwitch = UnsavedSwitch(target: nil, message: LibraryModel.message(for: error))
+                    } else {
+                        model.fail(String(appLocalized: "Couldn't Open the Folder"), error)
+                    }
                 }
             }
         }

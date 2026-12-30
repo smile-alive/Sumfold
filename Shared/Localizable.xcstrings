@@ -824,6 +824,12 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這份帳單尚未下載到本機。請檢查網路連線，然後再試一次。" } }
       }
     },
+    "This bill's file was moved or deleted. Copy the text you want to keep." : {
+      "localizations" : {
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "这份账单的文件已被移走或删除。请先拷贝要保留的文字。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "這份帳單的檔案已被移走或刪除。請先拷貝要保留的文字。" } }
+      }
+    },
     "Not Chosen" : {
       "localizations" : {
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未选择" } },

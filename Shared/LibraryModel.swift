@@ -207,6 +207,10 @@ final class LibraryModel {
     func chooseRoot(_ url: URL) async throws {
         // saveDocument 会让主窗口再次弹出同一错误。
         try await document?.save()
+        #if os(iOS)
+            // 换库后旧资料库的访问权限就释放了，等待删除的账单要先删掉。
+            await commitPendingTrash()?.value
+        #endif
         try rootStore.select(url)
         open(url)
     }
@@ -329,7 +333,10 @@ final class LibraryModel {
     private func pruneSelection() {
         if let selected = selectedBill {
             let match = allBills.first { $0.url.path == selected.path }?.url
-            if match != selected { selectedBill = match }
+            // 打开的账单文件没了但还有没存的字时保留选中项，清掉会丢掉这些字。
+            let holdsUnsavedEdits =
+                match == nil && document?.hasUnsavedEdits == true && document?.currentURL(of: selected) != nil
+            if match != selected, !holdsUnsavedEdits { selectedBill = match }
         }
         if case .folder(let url) = sidebarSelection {
             let match = folder(at: url).map { sidebarItem(for: $0.url) } ?? .allBills
@@ -611,8 +618,16 @@ final class LibraryModel {
         }
     }
 
-    func trash(_ url: URL) {
-        perform(String(appLocalized: "Couldn't Delete"), on: url) { _ = try Library.trash($0) }
+    @discardableResult
+    func trash(_ url: URL) -> Task<Void, Never> {
+        perform(String(appLocalized: "Couldn't Delete"), on: url) { [self] _ in
+            #if os(iOS)
+                // 撤销期内的账单可能就在要删的文件夹里，先删掉它。
+                await commitPendingTrash()?.value
+            #endif
+            // 等待期间账单可能改名，这时再取路径。
+            _ = try Library.trash(document?.currentURL(of: url) ?? url)
+        }
     }
 
     #if os(iOS)
@@ -633,6 +648,8 @@ final class LibraryModel {
         /// 还能撤销的那份，最多一份。
         var pendingTrash: PendingTrash? { trashQueue.first { !$0.isCommitted } }
         private var pendingTrashTask: Task<Void, Never>?
+        /// 最近一次提交的删除，提示条到时后可能还没做完。
+        @ObservationIgnored private var lastDeletion: Task<Void, Never>?
         @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
         /// 摇一摇撤销删除用，由 `TrashUndoResponder` 交给系统。
         @ObservationIgnored let trashUndoManager = UndoManager()
@@ -675,11 +692,12 @@ final class LibraryModel {
         }
 
         /// 把等待中的账单移到废纸篓。提示条到时、又删除一份或 app 进入后台时调用。
-        /// 返回的任务完成时账单已移到废纸篓，进入后台时要等它。
+        /// 返回的任务完成时账单已移到废纸篓，进入后台、删除和换库前要等它。
+        /// 没有等待中的账单时返回上一次的任务。
         @discardableResult
         func commitPendingTrash() -> Task<Void, Never>? {
             pendingTrashTask?.cancel()
-            guard let index = trashQueue.firstIndex(where: { !$0.isCommitted }) else { return nil }
+            guard let index = trashQueue.firstIndex(where: { !$0.isCommitted }) else { return lastDeletion }
             // 开始删除后，撤销菜单不能再指向这份账单。
             trashUndoManager.removeAllActions()
             trashQueue[index].isCommitted = true
@@ -691,10 +709,11 @@ final class LibraryModel {
                 // 随后的扫描可能被更新的扫描取代，出队时列表仍是旧的，所以先移除这份账单。
                 scannedTree = scannedTree.map { Self.removing(pending.urls, from: $0) }
             }
-            return Task {
+            lastDeletion = Task {
                 await deletion.value
                 trashQueue.removeAll { $0.id == id }
             }
+            return lastDeletion
         }
 
         /// 进入后台时系统随时可能挂起 app，申请后台时间把保存和删除做完。
@@ -760,12 +779,12 @@ final class LibraryModel {
 
     /// 菜单或面板打开期间，自动保存可能触发改名。操作时要用保存后的路径。
     @discardableResult
-    func perform(_ title: String, on url: URL, _ operation: @escaping (URL) throws -> Void) -> Task<Void, Never> {
+    func perform(_ title: String, on url: URL, _ operation: @escaping (URL) async throws -> Void) -> Task<Void, Never> {
         guard !isRoot(url) else {
             assertionFailure("operating on the library root")
             return Task {}
         }
-        return perform(title) { [self] in try operation(document?.currentURL(of: url) ?? url) }
+        return perform(title) { [self] in try await operation(document?.currentURL(of: url) ?? url) }
     }
 
     private func relocate(_ old: URL, to new: URL) {
@@ -812,6 +831,8 @@ final class LibraryModel {
             String(appLocalized: "Choose a folder outside the library to export to.")
         case LibraryError.notDownloaded:
             String(appLocalized: "This bill hasn't been downloaded yet. Check your internet connection and try again.")
+        case LibraryError.fileMissing:
+            String(appLocalized: "This bill's file was moved or deleted. Copy the text you want to keep.")
         case DirectoryWatcherError.unavailable:
             String(appLocalized: "Can't watch the library folder. External changes won't update automatically.")
         default:

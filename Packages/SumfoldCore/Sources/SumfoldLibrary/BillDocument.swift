@@ -25,6 +25,18 @@ public final class BillDocument {
     /// 改名后通知资料库更新选中项，避免下次扫描时关闭文档。
     @ObservationIgnored public var onRename: ((_ old: URL, _ new: URL) -> Void)?
 
+    /// 输入法组字期间由编辑区设为 true。这时换掉文本会打断输入，重载推迟到组字结束。
+    /// 编辑区要先调用 `edit` 提交组字结果，再设回 false。
+    @ObservationIgnored public var isComposing = false {
+        didSet {
+            guard !isComposing, needsReload else { return }
+            needsReload = false
+            // 有没存的修改时交给自动保存去写。这里只换文本，不写盘，所以没有要报告的错误。
+            Task { try? await reload(savingEdits: false) }
+        }
+    }
+
+    private var needsReload = false
     private var savedText: String
     private var autosaveTask: Task<Void, Never>?
     /// 保存、改名和重载按顺序执行。文件协调只让同一文件的单次读写排队。
@@ -80,8 +92,8 @@ public final class BillDocument {
     }
 
     /// 返回时，此前排队的保存、改名和重载都已完成。
-    /// 文件已删除或移走时不重建，最后一次保存后的修改可能丢失。
-    /// 无法确认文件是否存在或写入失败时抛错，调用方须保留未保存的文本。
+    /// 有没存的修改而文件已删除或移走时抛 `LibraryError.fileMissing`，不重建文件。
+    /// 下载超时、无法确认文件是否存在或写入失败时也抛错。抛错时调用方须保留未保存的文本。
     public func save() async throws {
         autosaveTask?.cancel()
         try await enqueue { [self] in try await write() }
@@ -96,6 +108,10 @@ public final class BillDocument {
 
     /// 磁盘和编辑器都有修改时，优先保存编辑器中的文本。
     public func reloadFromDisk() async throws {
+        try await reload(savingEdits: true)
+    }
+
+    private func reload(savingEdits: Bool) async throws {
         try await enqueue { [self] in
             let url = self.url
             // 读取失败时保留当前文本，等重新扫描后再处理选中项。读盘期间文档被移走时，等下次扫描再读。
@@ -103,7 +119,9 @@ public final class BillDocument {
             else { return }
             // 读盘期间用户可能又输入了，所以在读完之后判断。
             if hasUnsavedEdits {
-                try await write()
+                if savingEdits { try await write() }
+            } else if isComposing {
+                needsReload = true
             } else {
                 text = disk
                 savedText = disk
@@ -128,8 +146,16 @@ public final class BillDocument {
     private func write() async throws {
         guard hasUnsavedEdits else { return }
         let snapshot = text
-        let old = url
-        guard let saved = try await Self.write(snapshot, to: old, title: BillText.title(of: snapshot)) else { return }
+        let title = BillText.title(of: snapshot)
+        var old = url
+        let saved: URL
+        do {
+            saved = try await Self.write(snapshot, to: old, title: title)
+        } catch _ where url != old {
+            // 资料库移动账单时写盘可能正好撞上，按它给的新路径再写一次。
+            old = url
+            saved = try await Self.write(snapshot, to: old, title: title)
+        }
         savedText = snapshot
         isFailingToSave = false
         // 写盘期间资料库可能已把文档移到别处。这时保留资料库给的路径，忽略本次改名结果，等下次扫描纠正。
@@ -146,10 +172,12 @@ public final class BillDocument {
         return try Library.read(url)
     }
 
-    /// 文件已删除或移走时返回 nil。内容已保存后改名失败只影响文件名，返回原路径。
+    /// 文件已删除或移走时抛 `fileMissing`。内容已保存后改名失败只影响文件名，返回原路径。
     @concurrent
-    private nonisolated static func write(_ text: String, to url: URL, title: String) async throws -> URL? {
-        guard try exists(url) else { return nil }
+    private nonisolated static func write(_ text: String, to url: URL, title: String) async throws -> URL {
+        // 和 `read` 一样，协调读写不会超时，未下载的账单要先限时下载。
+        if Library.isDataless(url) { try await Library.download(url) }
+        guard try exists(url) else { throw LibraryError.fileMissing }
         try Library.save(text, to: url)
         return (try? Library.renameToTitle(url, title: title)) ?? url
     }

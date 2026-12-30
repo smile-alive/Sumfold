@@ -11,6 +11,7 @@ public enum LibraryError: Error, Hashable {
     case copyIntoItself(String)
     case exportIntoLibrary
     case notDownloaded
+    case fileMissing
 }
 
 extension Library {

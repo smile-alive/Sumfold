@@ -84,6 +84,8 @@ extension LibraryModel {
     func useAppFolder() {
         Task {
             guard await saveDocument() else { return }
+            // 换库后旧资料库的访问权限就释放了，等待删除的账单要先删掉。
+            await commitPendingTrash()?.value
             rootStore.useAppFolder()
             open(.documentsDirectory)
         }
