@@ -90,8 +90,10 @@ private struct TrashUndoResponder: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // 已有第一响应者（例如正在输入的搜索框）时不获取焦点，否则键盘会收起。
-            if window != nil, UIResponder.current == nil { becomeFirstResponder() }
+            // 别的第一响应者（例如正在输入的搜索框）不抢，否则键盘会收起。
+            // 另一页撤销条的隐形视图要接管：返回上一页时它还是第一响应者，但已经不在屏幕上。
+            let current = UIResponder.current
+            if window != nil, current == nil || current is ResponderView { becomeFirstResponder() }
         }
     }
 }

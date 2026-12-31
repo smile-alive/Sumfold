@@ -266,6 +266,18 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "shake to undo should bring the bill back")
     }
 
+    @MainActor
+    func testShakeUndoesDeletionOnTheFolderPage() throws {
+        let (_, row) = try openFolderWithBill()
+        delete(row)
+        goBackToFolders()
+        shakeAndUndo()
+        // 资料库在容器外，撤销没生效的话，到时删除会失败并弹窗。
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 6), "the undone bill should not be trashed")
+        app.buttons["Trips"].firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "shake to undo should bring the bill back")
+    }
+
     /// 只读的 Locked 删不掉账单，另建一个可写的文件夹并进入。
     @MainActor
     private func openFolderWithBill() throws -> (file: URL, row: XCUIElement) {
