@@ -271,7 +271,7 @@ final class SmokeTests: XCTestCase {
         let (_, row) = try openFolderWithBill()
         delete(row)
         goBackToFolders()
-        shakeAndUndo()
+        shakeAndUndo(waiting: 6)
         // 资料库在容器外，撤销没生效的话，到时删除会失败并弹窗。
         XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 6), "the undone bill should not be trashed")
         app.buttons["Trips"].firstMatch.tap()
@@ -308,14 +308,23 @@ final class SmokeTests: XCTestCase {
 
     /// 模拟器没有摇动接口，用它内部的 Darwin 通知触发。
     @MainActor
-    private func shakeAndUndo() {
+    private func shakeAndUndo(waiting seconds: TimeInterval = 0) {
         notify_post("com.apple.UIKit.SimulatorShake")
         // 按标题找：到时后删除失败的弹窗也是 alert。
         let alert = app.alerts["Undo Delete"]
         XCTAssertTrue(alert.waitForExistence(timeout: 2), "shaking should offer to undo")
         snapshot("15-shake")
+        // 超过 5 秒的撤销时限再点，仍要能恢复。
+        Thread.sleep(forTimeInterval: seconds)
         alert.buttons["Undo"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 2))
+        // 全新的模拟器第一次撤销时，系统会先弹教学页，关掉后才执行撤销。
+        let tutorial = app.staticTexts["Double-tap with three fingers."]
+        if tutorial.waitForExistence(timeout: 1) {
+            snapshot("16-undo-tutorial")
+            Thread.sleep(forTimeInterval: seconds)
+            app.buttons["OK"].tap()
+        }
     }
 
     /// 点击把光标放在行首，输入会改掉标题，文件随之改名，所以按内容找。

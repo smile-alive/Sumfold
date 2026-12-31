@@ -668,6 +668,8 @@ final class LibraryModel {
         @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
         /// 摇一摇撤销删除用，由 `TrashUndoResponder` 交给系统。
         @ObservationIgnored let trashUndoManager = UndoManager()
+        /// 摇一摇后，系统的撤销提醒或教学页是否还在屏幕上。
+        @ObservationIgnored private var isAskingToUndo: () -> Bool = { false }
 
         @discardableResult
         func trashBill(_ url: URL, title: String) -> Task<Void, Never> {
@@ -692,9 +694,24 @@ final class LibraryModel {
             trashUndoManager.setActionName(String(appLocalized: "Delete"))
             // 提示条 5 秒后收起。不播报的话，VoiceOver 用户不知道还能撤销。
             AccessibilityNotification.Announcement(String(appLocalized: "Deleted \"\(title)\"")).post()
+            isAskingToUndo = { false }
+            startUndoPeriod()
+        }
+
+        /// 摇一摇时调用。撤销要等提醒和教学页都关掉才执行，这期间删掉账单，点「撤销」就没有东西可恢复。
+        func waitForUndoPrompt(isShown: @escaping () -> Bool) {
+            guard pendingTrash != nil else { return }
+            isAskingToUndo = isShown
+            startUndoPeriod()
+        }
+
+        private func startUndoPeriod() {
+            pendingTrashTask?.cancel()
             pendingTrashTask = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled else { return }
+                repeat {
+                    try? await Task.sleep(for: .seconds(5))
+                    guard !Task.isCancelled else { return }
+                } while self?.isAskingToUndo() == true
                 self?.commitPendingTrash()
             }
         }
@@ -739,7 +756,7 @@ final class LibraryModel {
                 self?.endBackgroundTask()
             }
             backgroundTask = task
-            let pendingTrash = commitPendingTrash()
+            let pendingTrash = isAskingToUndo() ? lastDeletion : commitPendingTrash()
             Task {
                 await saveDocument()
                 await pendingTrash?.value

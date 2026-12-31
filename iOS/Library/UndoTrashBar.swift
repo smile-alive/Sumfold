@@ -62,7 +62,7 @@ private struct UndoTrashBar: ViewModifier {
                 .horizontalPadding(beside: verticalEdge, otherwise: isSplit ? 20 : 16)
                 .padding(.bottom, edge == .top ? 8 : bottomPadding)
                 .transition(reduceMotion ? .opacity : .move(edge: edge).combined(with: .opacity))
-                .background(TrashUndoResponder(undoManager: model.trashUndoManager))
+                .background(TrashUndoResponder(model: model))
             }
         }
         .animation(.default, value: model.pendingTrash?.id)
@@ -73,20 +73,30 @@ private struct UndoTrashBar: ViewModifier {
 /// 系统只向第一响应者要摇一摇撤销用的 UndoManager。列表页平时没有第一响应者，
 /// 所以提示条显示期间放一个隐形视图来当第一响应者。
 private struct TrashUndoResponder: UIViewRepresentable {
-    let undoManager: UndoManager
+    let model: LibraryModel
 
     func makeUIView(context: Context) -> ResponderView {
         let view = ResponderView()
-        view.trashUndoManager = undoManager
+        view.model = model
         return view
     }
 
     func updateUIView(_ view: ResponderView, context: Context) {}
 
     final class ResponderView: UIView {
-        var trashUndoManager: UndoManager?
+        var model: LibraryModel?
         override var canBecomeFirstResponder: Bool { true }
-        override var undoManager: UndoManager? { trashUndoManager }
+        override var undoManager: UndoManager? { model?.trashUndoManager }
+
+        override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+            // 系统不通知撤销提醒何时关闭，只能看窗口上还有没有弹出的页面。
+            if motion == .motionShake {
+                model?.waitForUndoPrompt { [weak root = window?.rootViewController] in
+                    root?.presentedViewController != nil
+                }
+            }
+            super.motionEnded(motion, with: event)
+        }
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

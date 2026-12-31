@@ -145,6 +145,30 @@ struct LibraryModelTests {
         }
     }
 
+    /// 系统的撤销提醒挂过时限或切到后台都不删，点「撤销」仍能恢复；取消后照常删除。
+    @Test func deletionWaitsForTheUndoPrompt() async throws {
+        try await withModel(bills: ["Gone", "Kept"]) { model, root in
+            let gone = root.appending(path: "Gone.sumfold")
+            await model.trashBill(root.appending(path: "Kept.sumfold"), title: "Kept").value
+            model.waitForUndoPrompt { true }
+            try await Task.sleep(for: .seconds(6))
+            model.finishBeforeSuspending()
+            #expect(model.pendingTrash != nil)
+            model.trashUndoManager.undo()
+            #expect(model.allBills.map(\.title) == ["Gone", "Kept"])
+
+            await model.trashBill(gone, title: "Gone").value
+            var isShown = true
+            model.waitForUndoPrompt { isShown }
+            isShown = false
+            for _ in 0..<100 where FileManager.default.fileExists(atPath: gone.path) {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(!FileManager.default.fileExists(atPath: gone.path))
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+        }
+    }
+
     @Test func aBillThatFailedToOpenOpensWhenSelectedAgain() async throws {
         try await withModel(bills: ["Notes"]) { model, root in
             let url = try #require(model.allBills.first).url
