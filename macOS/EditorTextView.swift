@@ -213,6 +213,38 @@ final class EditorTextView: NSTextView {
         decorateViewport()
     }
 
+    var onCompositionChange: (() -> Void)?
+    private var inputDepth = 0
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        trackingComposition {
+            super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        }
+    }
+
+    override func unmarkText() {
+        trackingComposition { super.unmarkText() }
+    }
+
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        trackingComposition { super.insertText(string, replacementRange: replacementRange) }
+    }
+
+    /// 这几个方法在 AppKit 内部可能互相调用，只在最外层返回后通知，免得把中间状态的文本写进文档。
+    private func trackingComposition(_ input: () -> Void) {
+        inputDepth += 1
+        input()
+        inputDepth -= 1
+        if inputDepth == 0 { onCompositionChange?() }
+    }
+
+    func commitComposition() {
+        guard hasMarkedText() else { return }
+        unmarkText()
+        // 输入法另外记着组字状态，要让它一起放弃。
+        inputContext?.discardMarkedText()
+    }
+
     // MARK: Width
 
     private var resultsWidth: CGFloat {

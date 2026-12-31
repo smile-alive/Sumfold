@@ -163,6 +163,28 @@ struct BillDocumentTests {
         }
     }
 
+    /// 换账单、退出和关窗都先保存，组字中的字母要一起写进文件。
+    @Test func savingCommitsTheComposition() async throws {
+        try await withTemporaryDirectory { root in
+            let url = root.appending(path: "a.sumfold")
+            try write("a\n1", to: url)
+            let document = try await BillDocument.open(url, precision: 2, rates: .builtIn)
+            document.commitComposition = { [unowned document] in
+                document.edit("a\n1 ni") { _ in }
+                document.isComposing = false
+            }
+
+            try await document.save()
+            #expect(document.text == "a\n1")
+
+            document.isComposing = true
+            try await document.save()
+
+            #expect(try String(contentsOf: url, encoding: .utf8) == "a\n1 ni")
+            #expect(!document.hasUnsavedEdits)
+        }
+    }
+
     @Test func aCommittedCompositionWinsOverOutsideChanges() async throws {
         try await withTemporaryDirectory { root in
             let url = root.appending(path: "a.sumfold")

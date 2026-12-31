@@ -39,16 +39,17 @@ struct SumfoldApp: App {
                     Button(String(appLocalized: "Quit Sumfold")) { NSApp.terminate(nil) }
                 }
             }
-            // Cmd+F 留给编辑器内的查找。
+            TextEditingCommands()
+            // Cmd+F 和 Option+Cmd+F 是编辑区的「查找」和「查找与替换」。
+            // 要声明在 TextEditingCommands 之后，否则整项会被它盖掉。
             CommandGroup(after: .textEditing) {
                 Button(String(appLocalized: "Search")) {
                     appDelegate.showMainWindow()
                     library.isSearchFocusRequested = true
                 }
-                .keyboardShortcut("f", modifiers: [.command, .option])
+                .keyboardShortcut("f", modifiers: [.command, .shift])
                 .disabled(library.tree == nil)
             }
-            TextEditingCommands()
             SidebarCommands()
         }
 

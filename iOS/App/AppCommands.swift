@@ -2,7 +2,7 @@ import SumfoldCore
 import SumfoldLibrary
 import SwiftUI
 
-/// iPad 菜单栏和外接键盘的命令，除了搜索，快捷键和 Mac 的默认值一致。
+/// iPad 菜单栏和外接键盘的命令，快捷键和 Mac 的默认值一致。
 struct AppCommands: Commands {
     let library: LibraryModel
     @FocusedValue(EditorController.self) private var editor
@@ -65,7 +65,7 @@ struct AppCommands: Commands {
         }
         // iPhone 没有菜单栏，每一页又各有一个搜索框，所以不提供。
         if UIDevice.isPad {
-            // Mac 用的 Option+Cmd+F 在 iPadOS 上是系统的「查找与替换」，重复的命令会被系统丢掉。
+            // 不用 Option+Cmd+F：它是系统的「查找与替换」，重复的命令会被系统丢掉。
             CommandGroup(after: .textEditing) {
                 Button(String(appLocalized: "Search"), systemImage: "magnifyingglass") {
                     library.isSearchFocusRequested = true

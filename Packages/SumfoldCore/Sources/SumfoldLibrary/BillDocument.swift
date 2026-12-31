@@ -36,6 +36,9 @@ public final class BillDocument {
         }
     }
 
+    /// 保存前调用，让编辑区把组字中的字母提交给文档。没提交的字母只在编辑区里，换账单或退出时会丢。
+    @ObservationIgnored public var commitComposition: (() -> Void)?
+
     private var needsReload = false
     private var savedText: String
     private var autosaveTask: Task<Void, Never>?
@@ -95,6 +98,7 @@ public final class BillDocument {
     /// 有没存的修改而文件已删除或移走时抛 `LibraryError.fileMissing`，不重建文件。
     /// 下载超时、无法确认文件是否存在或写入失败时也抛错。抛错时调用方须保留未保存的文本。
     public func save() async throws {
+        if isComposing { commitComposition?() }
         autosaveTask?.cancel()
         try await enqueue { [self] in try await write() }
     }

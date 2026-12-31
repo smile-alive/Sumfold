@@ -23,12 +23,16 @@ struct EditorView: NSViewRepresentable {
         textView.onTotalIssueHeldChange = onTotalIssueHeldChange
         textView.onFocusChange = onFocusChange
         textView.delegate = context.coordinator
+        textView.onCompositionChange = { [weak coordinator = context.coordinator] in
+            coordinator?.compositionDidChange()
+        }
         textView.formatter = { [document] text, line in
             // 编辑后文档已同步重算；组字等情况下文本可能尚未同步，此时让整理自己计算。
             let evaluation = text.utf16.elementsEqual(document.text.utf16) ? document.evaluation : nil
             return BillFormatter.format(
                 text, line: line, precision: document.precision, rates: document.rates, evaluation: evaluation)
         }
+        document.commitComposition = { [weak textView] in textView?.commitComposition() }
         context.coordinator.textView = textView
         textView.load(document.text, evaluation: document.evaluation)
         context.coordinator.reloadCount = document.reloadCount
@@ -82,6 +86,12 @@ struct EditorView: NSViewRepresentable {
         func textDidEndEditing(_ notification: Notification) {
             // 组字可能不发文本变化通知就结束了。只在这种情况补同步，免得盖掉刚从磁盘重载的文本。
             if document.isComposing, textView?.hasMarkedText() == false { sync() }
+        }
+
+        /// NSTextView 组字期间不发 `textDidChange`，由编辑区另行通知。
+        func compositionDidChange() {
+            // 没在组字时的普通输入已经走 `textDidChange`。
+            if textView?.hasMarkedText() == true || document.isComposing { sync() }
         }
 
         @objc private func undoManagerDidChange(_ notification: Notification) {

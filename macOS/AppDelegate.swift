@@ -40,8 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     func mainWindowDidClose() {
         guard WindowClosing.quitsApp(closingMainWindow: true, showsStatusItem: statusItem != nil) else { return }
-        // 等主窗口关闭后再退出。
-        Task { NSApp.terminate(nil) }
+        // 等主窗口关闭后再退出。不能放进 Task：terminate 会占着主队列等保存，保存却要排在它后面，app 会卡死。
+        NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
     }
 
     // 只处理应用内的快捷键。系统关机、注销和显式退出仍走正常的终止流程。
