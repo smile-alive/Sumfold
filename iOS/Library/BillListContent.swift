@@ -59,17 +59,17 @@ struct BillListContent: View {
             ForEach(sections) { section in
                 Section {
                     ForEach(section.bills) { bill in
-                        Button {
-                            model.selectedBill = bill.url
-                        } label: {
-                            BillRow(
-                                bill: bill, title: titles[bill.url, default: bill.displayTitle], style: style,
-                                folder: model.displayPath(of: bill.url.deletingLastPathComponent()))
-                        }
-                        .foregroundStyle(.primary)
+                        let isSelected = openBill.wrappedValue == bill.url
+                        // 不包 Button：Button 会自己定文字颜色，选中行变蓝底时文字不会跟着变白。
+                        BillRow(
+                            bill: bill, title: titles[bill.url, default: bill.displayTitle], style: style,
+                            folder: model.displayPath(of: bill.url.deletingLastPathComponent()),
+                            isSelected: isSelected
+                        )
                         .tag(bill.url)
+                        .accessibilityAddTraits(.isButton)
                         // 打开的账单只靠底色区分，VoiceOver 要读出「已选中」。
-                        .accessibilityAddTraits(openBill.wrappedValue == bill.url ? .isSelected : [])
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                         .contextMenu { BillMenu(bill: bill) { delete(bill) } }
                         .swipeActions {
                             Button("Delete", systemImage: "trash", role: .destructive) { delete(bill) }

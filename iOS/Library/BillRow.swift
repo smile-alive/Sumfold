@@ -8,9 +8,13 @@ struct BillRow: View {
     let title: String
     let style: RowStyle
     let folder: String
+    let isSelected: Bool
 
     var body: some View {
-        BillRowLayout(title: title, amount: bill.total.map { model.formatted($0) }, date: style.date(of: bill)) {
+        BillRowLayout(
+            title: title, amount: bill.total.map { model.formatted($0) }, date: style.date(of: bill),
+            isSelected: isSelected
+        ) {
             if bill.isDownloaded {
                 BillRowDetail(showsFolder: style.showsFolder, folder: folder, preview: bill.preview)
             } else {

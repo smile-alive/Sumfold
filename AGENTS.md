@@ -80,6 +80,7 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 - 高度由文字决定的内容，放进 `safeAreaInset` 或 `safeAreaBar` 前加 `.wholePointHeight()`。高度带小数时系统会反复重排，app 会卡死。
 - Mac 侧栏不能比 `macOS/Sidebar.swift` 里的最小宽度更窄，否则工具栏会反复重排。
 - 界面文字英文写在代码里，简体和繁体补进 `Shared/Localizable.xcstrings`。模型、AppKit 和 UIKit 里的字符串用 `String(appLocalized:)`，否则不跟随 app 内的语言设置。
+- iOS 账单列表的行不能包 `Button`，否则选中变蓝底时文字不会变白。`.secondary` 在蓝底上也看不清，选中时次要文字用 `.primary`。`backgroundProminence` 在这个列表里不生效。
 
 ## 命令和验证
 

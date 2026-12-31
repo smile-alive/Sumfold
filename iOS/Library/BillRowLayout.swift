@@ -5,6 +5,7 @@ struct BillRowLayout<Detail: View>: View {
     let title: String
     let amount: String?
     let date: String
+    var isSelected = false
     @ViewBuilder let detail: Detail
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// 约 6 个汉字，标题和金额并排时至少留这么宽。
@@ -32,11 +33,16 @@ struct BillRowLayout<Detail: View>: View {
                 Text(date)
                     .layoutPriority(1)
                 detail
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(secondaryStyle)
                     .lineLimit(1)
             }
             .font(.subheadline)
         }
+    }
+
+    /// 选中行是蓝底，系统的次要文字只有半透明的白色，金额看不清。
+    private var secondaryStyle: HierarchicalShapeStyle {
+        isSelected ? .primary : .secondary
     }
 
     private func sideBySideTitle(idealWidth: CGFloat? = nil) -> some View {
@@ -63,7 +69,7 @@ struct BillRowLayout<Detail: View>: View {
         if let amount {
             Text(amount)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(secondaryStyle)
                 .lineLimit(1)
                 // 金额少一位就成了另一个数，所以放不下时整体缩小。
                 .minimumScaleFactor(0.1)
