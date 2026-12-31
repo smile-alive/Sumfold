@@ -42,7 +42,7 @@ Mac、iPhone 和 iPad 上的纯文本金额计算器。一份账单是一个 `.s
 | `iOS/` | iPhone 和 iPad 的界面，按 `App`、`Library`、`Editor`、`Settings` 分文件夹 |
 | `iOSTests/`、`iOSUITests/` | `LibraryModel` 和编辑区的单元测试，iPhone 主要流程的界面测试 |
 | `iOSScreenshots/` | 重拍 README 截图的脚本 |
-| `Samples/` | 示例账单。`en`、`zh` 用于截图，`phase1-library` 是用户要保留的样例，不删 |
+| `Samples/` | 示例账单，`en` 和 `zh` 用于重拍截图 |
 
 - 不打开界面就能测的判断和计算，写进 `Packages/SumfoldCore` 并补测试。
 - 引擎只给出错误类型和参数，文字由 app 本地化。
