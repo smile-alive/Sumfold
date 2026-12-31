@@ -163,6 +163,50 @@ struct LibraryModelTests {
         }
     }
 
+    @Test func aBillThatFailedToOpenOpensByItselfOnceReadable() async throws {
+        try await withModel(bills: ["Notes"]) { model, root in
+            let url = try #require(model.allBills.first).url
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+            model.selectedBill = url
+            await model.documentSwitchSettled()
+            #expect(model.failure != nil)
+
+            model.failure = nil
+            await model.rescan()
+            await model.documentSwitchSettled()
+            #expect(model.document == nil)
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+            // 目录监听也会发起扫描，一次扫描可能被更新的那次取代。
+            for _ in 0..<20 where model.document == nil {
+                await model.rescan()
+                await model.documentSwitchSettled()
+            }
+
+            #expect(model.document?.text == "# Notes\n1")
+            #expect(model.failure == nil, "\(model.failure?.message ?? "")")
+        }
+    }
+
+    @Test func aForgottenFailedBillStaysClosed() async throws {
+        try await withModel(bills: ["Notes"]) { model, root in
+            let url = try #require(model.allBills.first).url
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path) }
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+            model.selectedBill = url
+            await model.documentSwitchSettled()
+
+            model.failedBill = nil
+            try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
+            await model.rescan()
+            await model.documentSwitchSettled()
+
+            #expect(model.document == nil)
+        }
+    }
+
     @Test func typingWhileTheOldBillIsBeingSavedIsNotLost() async throws {
         try await withModel(bills: ["Notes", "Paris"]) { model, _ in
             let notes = try await openBill("Notes", in: model)

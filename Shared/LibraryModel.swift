@@ -132,6 +132,8 @@ final class LibraryModel {
     private(set) var document: BillDocument?
     /// 切换账单要读新文档、保存旧文档，两步都在主 actor 之外。各次切换按顺序排队，每次处理当时的选中项。
     @ObservationIgnored private var documentSwitch: Task<Void, Never>?
+    /// 打开失败的账单，扫描发现它可读后自动再打开一次。界面清掉它表示用户已经去了别处，不用再打开。
+    @ObservationIgnored var failedBill: URL?
     private(set) var newBillDocument: ObjectIdentifier?
     /// 编辑器创建时就决定是否获取焦点，所以新建的账单一打开就要标记，不能等切换完成。
     @ObservationIgnored private var newBillToOpen: URL?
@@ -303,7 +305,14 @@ final class LibraryModel {
             scannedTree = scanned
             scannedRates = rates
             scanError = nil
+            let selected = selectedBill
             pruneSelection()
+            // 选中项被上面改过时，didSet 已经排了一次打开。
+            if let failedBill, selected == selectedBill, failedBill.path == selectedBill?.path,
+                allBills.contains(where: { $0.url.path == failedBill.path && $0.isReadable })
+            {
+                openSelectedBill(isRetry: true)
+            }
             downloadMissingItems()
         case .failure(let error):
             scanError = error.localizedDescription
@@ -347,12 +356,12 @@ final class LibraryModel {
     // MARK: The open bill
 
     /// 选中项仍指向当前文档（包括移动或改名后的路径）时，复用这份文档，只更新路径。这样保留光标和撤销历史。
-    private func openSelectedBill() {
+    private func openSelectedBill(isRetry: Bool = false) {
         guard !selectionMatchesDocument() else { return }
         let previous = documentSwitch
         documentSwitch = Task {
             await previous?.value
-            await switchDocument()
+            await switchDocument(isRetry: isRetry)
         }
     }
 
@@ -372,10 +381,12 @@ final class LibraryModel {
     }
 
     /// 先读新文档，再保存旧文档，最后同步替换。切换中途 `document` 不会变成 nil，所以分栏和编辑区不会重建。
-    private func switchDocument() async {
+    private func switchDocument(isRetry: Bool) async {
         guard !selectionMatchesDocument() else { return }
         let previous = document
         let target = selectedBill
+        // 读盘前就记下：读盘期间被界面清掉的话，失败后不再重试。
+        if !isRetry { failedBill = target }
         var opened: Result<BillDocument, any Error>?
         if let target {
             do {
@@ -384,7 +395,7 @@ final class LibraryModel {
                 opened = .failure(error)
             }
             // 读盘期间选中项可能变了。这时放弃本次切换，由排在后面的切换处理新选中项。
-            guard selectedBill == target, document === previous else { return }
+            guard selectedBill == target, document === previous, !isRetry || failedBill != nil else { return }
         }
         if let previous {
             do {
@@ -398,6 +409,7 @@ final class LibraryModel {
                 guard document === previous else { return }
                 // 保存失败时保留原账单，直到用户明确放弃修改。
                 unsavedSwitch = UnsavedSwitch(target: selectedBill, message: Self.message(for: error))
+                failedBill = nil
                 selectedBill = previous.url
                 return
             }
@@ -415,11 +427,14 @@ final class LibraryModel {
             opened.onRename = { [weak self] old, new in self?.billDidRename(from: old, to: new) }
             if target == newBillToOpen { newBillDocument = ObjectIdentifier(opened) }
             document = opened
+            failedBill = nil
         case .failure(let error):
             document = nil
-            fail(String(appLocalized: "Couldn't Open the Bill"), error)
+            // 自动重试失败不弹窗，否则每次扫描都弹一次。
+            if !isRetry { fail(String(appLocalized: "Couldn't Open the Bill"), error) }
         case nil:
             document = nil
+            failedBill = nil
         }
     }
 

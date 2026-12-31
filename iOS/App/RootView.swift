@@ -81,6 +81,11 @@ struct RootView: View {
         .onChange(of: compactColumn) { _, column in
             if isCollapsed, column != .detail, isBillOpen { model.selectedBill = nil }
         }
+        // 窄屏上用户去了别处后，打开失败的账单不能在恢复可读时突然推入。
+        // 只清它，不动选中项：新建账单会同时清空搜索词和设置选中项。
+        .onChange(of: model.searchText) {
+            if isCollapsed { model.failedBill = nil }
+        }
         // 换了账单库，旧库的文件夹页已无意义。
         .onChange(of: model.openCount) { isShowingFolders = true }
         // 正在看的文件夹被删掉后退回根页。
@@ -176,6 +181,7 @@ struct RootView: View {
         Binding(
             get: { isShowingFolders ? [] : [model.sidebarSelection ?? .allBills] },
             set: { path in
+                if isCollapsed { model.failedBill = nil }
                 isShowingFolders = path.isEmpty
                 // 回到文件夹页时清掉位置，新建账单才会落在根目录。
                 select(path.last ?? .allBills)
