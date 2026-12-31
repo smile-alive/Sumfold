@@ -145,7 +145,7 @@ Xcode 读不到上面的环境变量，需要签名的构建都用 `make`。
 | `Shared` | 两个 app 共用的模型、设置、本地化和图标 |
 | `macOS` | Mac app |
 | `iOS` | iPhone 和 iPad app |
-| `iOSTests` | 资料库模型的单元测试 |
+| `iOSTests` | 资料库模型和编辑区的单元测试 |
 | `iOSUITests` | iPhone 界面冒烟测试 |
 | `iOSScreenshots` | README 截图脚本（XCUITest） |
 | `Samples` | 示例账单，其中 `en` 和 `zh` 用于截图 |

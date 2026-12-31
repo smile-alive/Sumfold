@@ -535,4 +535,4 @@ Mac 是标准设置窗口，快捷键是 Cmd+,，分五个标签页：通用、�
 
 | 事项 | 影响 | 怎么解决 |
 | --- | --- | --- |
-| 内置汇率快照是否符合 Open Exchange Rates 的许可 | 只自己用不受影响；开源或分发前要确认 | 查 Open Exchange Rates 的服务条款，或改成首次启动时拉取 |
+| 内置汇率快照能不能随代码或 app 一起分发 | 只自己用不受影响。Open Exchange Rates 的[条款](https://openexchangerates.org/terms)（2022-06-14 版）只给不可转让的有限使用权，没有写可以再分发；[常见问题](https://openexchangerates.org/faq)说开源项目可以免费用它的服务，没提打包数据 | 开源或分发前写信给 support@openexchangerates.org 取得同意，或改成首次启动时拉取 |

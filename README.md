@@ -145,7 +145,7 @@ Xcode does not read the variables above. Signed builds go through `make`.
 | `Shared` | Models, settings, localization and icon shared by both apps |
 | `macOS` | Mac app |
 | `iOS` | iPhone and iPad app |
-| `iOSTests` | Library model unit tests |
+| `iOSTests` | Library model and editor unit tests |
 | `iOSUITests` | iPhone UI smoke tests |
 | `iOSScreenshots` | README screenshot script (XCUITest) |
 | `Samples` | Sample bills. `en` and `zh` are used for screenshots |
