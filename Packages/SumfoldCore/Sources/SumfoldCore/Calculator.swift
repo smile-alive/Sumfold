@@ -155,8 +155,8 @@ private struct DocumentEvaluator {
         let lineNumber = lines.count + 1
         // 跳过汇总行，避免重复计入小计。
         if let value = outcome.value, !outcome.isAggregate {
-            block.add(value, line: lineNumber, arithmetic)
-            bill.add(value, line: lineNumber, arithmetic)
+            block.add(value, name: outcome.name, line: lineNumber, arithmetic)
+            bill.add(value, name: outcome.name, line: lineNumber, arithmetic)
         }
         if outcome.issue != nil {
             block.markError()
@@ -170,7 +170,7 @@ private struct DocumentEvaluator {
     }
 
     mutating func finish() -> Evaluation {
-        switch bill.billValue {
+        switch bill.billValue(arithmetic) {
         case .empty:
             return Evaluation(lines: lines, total: .empty)
         case .issue:
@@ -190,6 +190,8 @@ private struct DocumentEvaluator {
         var value: Quantity?
         var issue: LineIssue?
         var isAggregate = false
+        /// 定义行的变量名。
+        var name: String?
     }
 
     private mutating func evaluate(_ line: UnsafeBufferPointer<UInt8>) -> Outcome {
@@ -244,8 +246,8 @@ private struct DocumentEvaluator {
         }
 
         let facts = Lexer.scan(
-            bytes, from: start, variables: variables, sum: block.sum, tokens: &tokens, spans: &spans,
-            symbols: &symbols)
+            bytes, from: start, variables: variables, sum: { [block, arithmetic] in block.sum(arithmetic) },
+            tokens: &tokens, spans: &spans, symbols: &symbols)
         outcome.isAggregate = facts.usesSum
         if let word = facts.unknown {
             outcome.issue = .unknownWord(word)
@@ -267,6 +269,7 @@ private struct DocumentEvaluator {
         }
         // 合法定义的右侧即使计算失败，也要覆盖同名变量的旧值。
         if let name { variables.set(name, to: outcome.value) }
+        outcome.name = name
         return outcome
     }
 
@@ -383,8 +386,53 @@ private struct DocumentEvaluator {
     }
 }
 
-/// 逐行累加，避免每次遇到 `sum` 都重扫整段。首个金额决定合计币种。
+/// 一段或整份账单里计入合计的行。同名变量只算最后一次定义。
 private struct Block {
+    private struct Entry {
+        var value: Quantity
+        var line: Int
+    }
+
+    /// 被同名定义取代的行是 nil。
+    private var entries: [Entry?] = []
+    private var definitions: [String: Int] = [:]
+    /// 逐行累加，避免每次遇到 `sum` 都重扫整段。有行被取代后是 nil，取值时再重加。
+    /// 已知限制：被取代之后，同一段里每个 `sum` 都要重加一遍。常用账单因此超出性能预算时再缓存。
+    private var tally: Tally? = Tally()
+    /// 任一行报错都会使整段汇总失败，避免漏算。被取代的行报错也算。
+    private var hasError = false
+
+    mutating func add(_ value: Quantity, name: String?, line: Int, _ arithmetic: Arithmetic) {
+        if let name, let replaced = definitions.updateValue(entries.count, forKey: name) {
+            entries[replaced] = nil
+            tally = nil
+        }
+        entries.append(Entry(value: value, line: line))
+        tally?.add(value, line: line, arithmetic)
+    }
+
+    mutating func markError() {
+        hasError = true
+    }
+
+    func sum(_ arithmetic: Arithmetic) -> SumValue {
+        hasError ? .issue(.cannotCalculate) : currentTally(arithmetic).sum
+    }
+
+    func billValue(_ arithmetic: Arithmetic) -> SumValue {
+        hasError ? .issue(.cannotCalculate) : currentTally(arithmetic).total
+    }
+
+    private func currentTally(_ arithmetic: Arithmetic) -> Tally {
+        if let tally { return tally }
+        var tally = Tally()
+        for case let entry? in entries { tally.add(entry.value, line: entry.line, arithmetic) }
+        return tally
+    }
+}
+
+/// 首个金额决定合计币种。
+private struct Tally {
     private var amounts: Quantity?
     private var numbers: Quantity?
     private var firstNumberLine: Int?
@@ -392,8 +440,6 @@ private struct Block {
     /// 分开记录两种累加错误。有金额时，纯数字溢出不影响账单合计。
     private var amountsFailed = false
     private var numbersFailed = false
-    /// 任一行报错都会使整段汇总失败，避免漏算。
-    private var hasError = false
 
     mutating func add(_ value: Quantity, line: Int, _ arithmetic: Arithmetic) {
         switch value.unit {
@@ -418,22 +464,13 @@ private struct Block {
         }
     }
 
-    mutating func markError() {
-        hasError = true
-    }
-
+    /// 账单允许混合金额和纯数字，`sum` 不允许。
     var sum: SumValue {
-        if hasError { return .issue(.cannotCalculate) }
         if hasAmounts, let firstNumberLine { return .issue(.sumMixesNumbers(line: firstNumberLine)) }
         return total
     }
 
-    /// 账单允许混合金额和纯数字，`sum` 不允许。
-    var billValue: SumValue {
-        hasError ? .issue(.cannotCalculate) : total
-    }
-
-    private var total: SumValue {
+    var total: SumValue {
         let (value, failed) = hasAmounts ? (amounts, amountsFailed) : (numbers, numbersFailed)
         if failed { return .issue(.cannotCalculate) }
         return value.map(SumValue.value) ?? .empty

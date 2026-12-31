@@ -197,7 +197,7 @@ struct Variables {
 enum Lexer {
     /// 只报告第一个未知词，继续扫描以保留后续高亮。
     static func scan(
-        _ bytes: UnsafeBufferPointer<UInt8>, from start: Int, variables: Variables, sum: SumValue,
+        _ bytes: UnsafeBufferPointer<UInt8>, from start: Int, variables: Variables, sum: () -> SumValue,
         tokens: inout [Token], spans: inout [RawSpan], symbols: inout [RawSymbol]
     ) -> LineFacts {
         tokens.removeAll(keepingCapacity: true)
@@ -247,7 +247,7 @@ enum Lexer {
             if equalsIgnoringCase(bytes, wordStart..<end, "sum") {
                 facts.usesSum = true
                 spans.append(RawSpan(range: wordStart..<end, category: .variable))
-                switch sum {
+                switch sum() {
                 case .empty:
                     // 用占位值判断 `sum` 是否单独成行。
                     facts.emptySum = true

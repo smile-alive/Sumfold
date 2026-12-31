@@ -326,6 +326,21 @@
     "expected": ["5.00 USD", null],
     "issues": [null, "cannotCalculate"]
   },
+  {
+    "name": "sum-counts-last-definition",
+    "input": "a = $5\n$3\na = $7\nsum",
+    "expected": ["5.00 USD", "3.00 USD", "7.00 USD", "10.00 USD"]
+  },
+  {
+    "name": "sum-ignores-later-definition",
+    "input": "a = $5\nsum\na = $7\nsum",
+    "expected": ["5.00 USD", "5.00 USD", "7.00 USD", "7.00 USD"]
+  },
+  {
+    "name": "sum-ignores-replaced-number",
+    "input": "人数 = 4\n人数 = $4\nsum",
+    "expected": ["4", "4.00 USD", "4.00 USD"]
+  },
 
   {
     "name": "bill-value-skips-subtotal",
@@ -362,6 +377,46 @@
     "expectedTotal": "15.00 USD"
   },
   { "name": "bill-without-value", "input": "8%", "expected": ["8%"], "expectedTotal": null },
+  {
+    "name": "bill-value-counts-last-definition",
+    "input": "币安 = $800\nEther = $274.39\nsum\n\nEther = Ether - $200",
+    "expected": ["800.00 USD", "274.39 USD", "1,074.39 USD", null, "74.39 USD"],
+    "expectedTotal": "874.39 USD"
+  },
+  {
+    "name": "bill-value-counts-expression-with-variable",
+    "input": "Ether = $274.39\nEther - $200",
+    "expected": ["274.39 USD", "74.39 USD"],
+    "expectedTotal": "348.78 USD"
+  },
+  {
+    "name": "bill-value-names-are-case-sensitive",
+    "input": "Rent = $5\nrent = $7",
+    "expected": ["5.00 USD", "7.00 USD"],
+    "expectedTotal": "12.00 USD"
+  },
+  {
+    "name": "bill-value-currency-skips-replaced-definition",
+    "input": "a = $5\n¥10\na = ¥20",
+    "expected": ["5.00 USD", "10.00 CNY", "20.00 CNY"],
+    "expectedTotal": "30.00 CNY",
+    "note": "没有汇率也能算：被取代的行不参与换算。"
+  },
+  { "name": "bill-value-amount-replaced-by-number", "input": "a = $5\na = 3", "expected": ["5.00 USD", "3"], "expectedTotal": "3" },
+  {
+    "name": "bill-value-subtotal-does-not-replace",
+    "input": "a = $5\n$3\na = sum",
+    "expected": ["5.00 USD", "3.00 USD", "8.00 USD"],
+    "expectedTotal": "8.00 USD"
+  },
+  {
+    "name": "bill-value-replaced-definition-with-issue",
+    "input": "a = $5 +\na = $7",
+    "expected": [null, "7.00 USD"],
+    "issues": ["cannotCalculate", null],
+    "expectedTotal": null,
+    "totalCannotCalculate": true
+  },
 
   { "name": "display-dollar", "input": "$8", "expected": ["8.00 USD"] },
   { "name": "display-negative-yuan", "input": "-¥50", "expected": ["-50.00 CNY"] },
