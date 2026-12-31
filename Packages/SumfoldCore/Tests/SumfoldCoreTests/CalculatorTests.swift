@@ -7,7 +7,7 @@ struct CalculatorTests {
         let evaluation = Calculator.evaluate("# 月\n房租 = ¥4800 // 备注\n2k + 房租")
 
         #expect(evaluation.lines.map(\.result) == [nil, "4,800.00 CNY", "6,800.00 CNY"])
-        #expect(evaluation.total.fileTotal?.result(precision: 2) == "11,600.00 CNY")
+        #expect(evaluation.total.fileTotal?.formatted(precision: 2) == "11,600.00 CNY")
         let spans = evaluation.lines.map(\.spans)
         #expect(
             spans.map { $0.map(\.range) } == [
@@ -71,7 +71,7 @@ struct CalculatorTests {
 
         #expect(
             lines.map(\.result) == [
-                "1.00 \(code)", "1.00 \(code)", "1.00 \(code)", nil, nil, "0.12345679 \(code)", "1.23 \(code)",
+                "1.00 \(code)", "1.00 \(code)", "1.00 \(code)", nil, nil, "0.12 \(code)", "1.23 \(code)",
             ])
         #expect(lines.map(\.issue) == [nil, nil, nil, .unknownWord(lower), .nameIsReserved(mixed), nil, nil])
     }
@@ -83,7 +83,7 @@ struct CalculatorTests {
 
         #expect(rent.kind == .currency("CNY"))
         #expect(trip.kind == .currency("AUD"))
-        #expect(trip.result(precision: 2) == "3.33 AUD")
+        #expect(trip.formatted(precision: 2) == "3.33 AUD")
         var sum = Decimal(0)
         for total in [rent, trip] {
             guard case .currency(let code) = total.kind else { continue }
@@ -110,7 +110,7 @@ struct CalculatorTests {
         ("402.10 GBP in CNY", "3,478.13 CNY"),  // 402.10 × 6.678 / 0.772032 = 3478.125
         ("884.62 GBP in CNY", "7,651.88 CNY"),  // = 7651.875
         ("643.36 GBP in HKD", "6,527.41 HKD"),  // = 6527.405
-        ("222.6 CNY in BHD", "12.561 BHD"),  // 222.6 × 0.376815 / 6.678 = 12.5605
+        ("2226 CNY in BHD", "125.61 BHD"),  // 2226 × 0.376815 / 6.678 = 125.605
     ])
     func conversionRoundsTheExactValue(line: String, expected: String) {
         // 用字符串构造 Decimal，避免浮点字面量引入误差。
@@ -136,7 +136,7 @@ struct CalculatorTests {
     @Test func overflowingNumbersDoNotBreakTheAmountTotal() {
         let huge = "2 * 10^165"
 
-        #expect(Calculator.evaluate("$5\n\(huge)\n\(huge)\n$7").total.fileTotal?.result(precision: 2) == "12.00 USD")
+        #expect(Calculator.evaluate("$5\n\(huge)\n\(huge)\n$7").total.fileTotal?.formatted(precision: 2) == "12.00 USD")
         #expect(Calculator.evaluate("\(huge)\n\(huge)").total == .cannotCalculate)
     }
 
@@ -146,39 +146,27 @@ struct CalculatorTests {
         #expect(kinds == [.number, nil, .currency("USD")])
     }
 
-    @Test func formatUsesCurrencyDigits() {
-        #expect(Calculator.format(2.5, currency: nil, precision: 1) == "2.5")
-        #expect(Calculator.format(8, currency: "USD", precision: 0) == "8.00 USD")
-        #expect(Calculator.format(1234.5, currency: "KWD", precision: 6) == "1,234.500 KWD")
-        #expect(Calculator.format(1234.5, currency: "JPY", precision: 6) == "1,235 JPY")
-        #expect(Calculator.format(1, currency: "BTC", precision: 6) == "1.00 BTC")
-        #expect(Calculator.format(Decimal(string: "0.002083902")!, currency: "BTC") == "0.0020839 BTC")
-        #expect(Calculator.format(1.5, currency: "BTC") == "1.50 BTC")
-        #expect(Calculator.format(1, currency: "CLF", precision: 0) == "1.0000 CLF")
-        #expect(Calculator.format(1, currency: "UYW", precision: 0) == "1.0000 UYW")
-        #expect(Calculator.format(1, currency: "UYI", precision: 6) == "1 UYI")
+    @Test(arguments: ["USD", "JPY", "KWD", "CLF", "BTC", "USDT"])
+    func amountsUseThePrecisionForEveryCurrency(code: String) {
+        for (precision, expected) in [(0, "1,235"), (2, "1,234.57"), (4, "1,234.5678"), (6, "1,234.567800")] {
+            let evaluation = Calculator.evaluate("1234.5678 \(code)", precision: precision)
+            #expect(evaluation.lines[0].result == "\(expected) \(code)")
+            #expect(evaluation.total.fileTotal?.formatted(precision: precision) == "\(expected) \(code)")
+        }
     }
 
-    @Test func fileTotalFormattedCapsCurrencyDigitsAtTwo() {
-        #expect(Calculator.evaluate("1000 JPY").total.fileTotal?.formatted(precision: 2) == "1,000 JPY")
-        #expect(Calculator.evaluate("$12.5").total.fileTotal?.formatted(precision: 0) == "12.50 USD")
-        #expect(Calculator.evaluate("100.12345678 USDT").total.fileTotal?.formatted(precision: 4) == "100.12 USDT")
-        #expect(Calculator.evaluate("0.006 BTC").total.fileTotal?.formatted(precision: 4) == "0.01 BTC")
-        #expect(Calculator.evaluate("12.345 KWD").total.fileTotal?.formatted(precision: 4) == "12.35 KWD")
-        #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 2) == "12.35")
-        #expect(Calculator.evaluate("12.3456").total.fileTotal?.formatted(precision: 4) == "12.3456")
-    }
+    /// 显示舍入成 0 的金额，接着算时仍是原来的值。
+    @Test func precisionDoesNotChangeTheValue() {
+        let evaluation = Calculator.evaluate("a = 0.4 USD\na * 10", precision: 0)
 
-    /// 拷贝的合计和编辑区的结果写法一致，不受列表的两位小数限制。
-    @Test func fileTotalResultKeepsAllCurrencyDigits() {
-        #expect(Calculator.evaluate("0.002083902 BTC").total.fileTotal?.result(precision: 2) == "0.0020839 BTC")
-        #expect(Calculator.evaluate("12.3456").total.fileTotal?.result(precision: 4) == "12.3456")
+        #expect(evaluation.lines.map(\.result) == ["0 USD", "4 USD"])
+        #expect(evaluation.total.fileTotal?.value == Decimal(string: "4.4"))
     }
 
     @Test(
         arguments: [
             ("USD", "8.00 USD", 8), ("USD", "-8.00 USD", -8), ("CNY", "4,800.00 CNY", 4800),
-            ("KRW", "1,000 KRW", 1000), ("HKD", "100.00 HKD", 100), ("JPY", "1,000 JPY", 1000),
+            ("KRW", "1,000.00 KRW", 1000), ("HKD", "100.00 HKD", 100), ("JPY", "1,000.00 JPY", 1000),
             ("AED", "1,234.50 AED", 1234.5),
         ] as [(String, String, Decimal)])
     func currencyShowsCode(code: String, expected: String, value: Decimal) {

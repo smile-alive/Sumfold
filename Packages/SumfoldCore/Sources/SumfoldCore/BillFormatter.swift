@@ -9,17 +9,14 @@ public enum BillFormatter {
     /// 整理后重算，任何一行的结果、提示或合计有变化就整篇保留原文。
     /// 规则本身不改变含义，测试覆盖了这一点。因此 Debug 构建下出现变化时触发断言。
     public static func format(
-        _ text: String, line: Int? = nil, precision: Int = 2, rates: ExchangeRates? = nil,
-        evaluation: Evaluation? = nil
-    )
-        -> String
-    {
-        let original = evaluation ?? Calculator.evaluate(text, precision: precision, rates: rates)
+        _ text: String, line: Int? = nil, rates: ExchangeRates? = nil, evaluation: Evaluation? = nil
+    ) -> String {
+        let original = evaluation ?? Calculator.evaluate(text, rates: rates)
         let lines = split(text)
         let candidates = candidateLines(lines, original, only: line)
         guard candidates != lines else { return text }
         let formatted = join(candidates)
-        guard Outcome(Calculator.evaluate(formatted, precision: precision, rates: rates)) == Outcome(original) else {
+        guard Outcome(Calculator.evaluate(formatted, rates: rates)) == Outcome(original) else {
             assertionFailure("Formatting changed the results of: \(text)")
             return text
         }
@@ -39,24 +36,25 @@ public enum BillFormatter {
     }
 
     /// 未经重算校验的整理结果，供测试确认规则本身不改变含义。
-    package static func candidate(_ text: String, precision: Int = 2, rates: ExchangeRates? = nil) -> String {
+    package static func candidate(_ text: String, rates: ExchangeRates? = nil) -> String {
         let lines = split(text)
-        return join(candidateLines(lines, Calculator.evaluate(text, precision: precision, rates: rates), only: nil))
+        return join(candidateLines(lines, Calculator.evaluate(text, rates: rates), only: nil))
     }
 
-    private struct Outcome: Equatable {
+    /// 比较未舍入的值。显示的结果舍入过，看不出小的差别。
+    package struct Outcome: Equatable {
         var lines: [LineOutcome]
         var total: BillTotal
 
         struct LineOutcome: Equatable {
-            var result: String?
+            var value: Quantity?
             var issue: LineIssue?
             var isAggregate: Bool
         }
 
-        init(_ evaluation: Evaluation) {
+        package init(_ evaluation: Evaluation) {
             lines = evaluation.lines.map {
-                LineOutcome(result: $0.result, issue: $0.issue, isAggregate: $0.isAggregate)
+                LineOutcome(value: $0.value, issue: $0.issue, isAggregate: $0.isAggregate)
             }
             total = evaluation.total
         }

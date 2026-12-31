@@ -30,7 +30,7 @@ struct BillEditor: View {
                 Spacer()
                 switch evaluation.total {
                 case .value(let total):
-                    let formatted = total.formatted(precision: model.precision)
+                    let formatted = model.formatted(total)
                     Text(formatted)
                         .monospacedDigit()
                         .lineLimit(1)

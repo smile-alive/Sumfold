@@ -25,8 +25,7 @@ struct EditorView: UIViewRepresentable {
         textView.formatter = { [document] text in
             // 组字等情况下文本可能尚未同步，此时让整理自己计算。
             let evaluation = text.utf16.elementsEqual(document.text.utf16) ? document.evaluation : nil
-            return BillFormatter.format(
-                text, line: nil, precision: document.precision, rates: document.rates, evaluation: evaluation)
+            return BillFormatter.format(text, rates: document.rates, evaluation: evaluation)
         }
         textView.onCursorLineResultChange = { [controller] in controller.cursorLineResult = $0 }
         textView.onTotalIssueHeldChange = { [controller] in controller.totalIssueHeld = $0 }

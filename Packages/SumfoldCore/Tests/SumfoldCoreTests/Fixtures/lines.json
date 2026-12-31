@@ -100,11 +100,11 @@
     "expected": ["30", "60", "40", "80"]
   },
   { "name": "chinese-variable", "input": "房租 = ¥4800\n房租 * 2", "expected": ["4,800.00 CNY", "9,600.00 CNY"] },
-  { "name": "chinese-variable-jpy", "input": "房租 = 4800 JPY\n房租 * 2", "expected": ["4,800 JPY", "9,600 JPY"] },
+  { "name": "chinese-variable-jpy", "input": "房租 = 4800 JPY\n房租 * 2", "expected": ["4,800.00 JPY", "9,600.00 JPY"] },
   {
     "name": "variables-page",
     "input": "房租 = 4800 JPY\n房租 * 2\nmy_rent = 5\nmy_rent * 2\nx_y = 7\nx_y * 2\n小计 = sum",
-    "expected": ["4,800 JPY", "9,600 JPY", "5", "10", "7", "14", null],
+    "expected": ["4,800.00 JPY", "9,600.00 JPY", "5", "10", "7", "14", null],
     "issues": [null, null, null, null, null, null, "sumMixesNumbers:3"]
   },
   {

@@ -31,7 +31,7 @@ struct CalculationSections: View {
                 }
             }
         } footer: {
-            Text("Applies to plain numbers and percentages. Currencies use their standard decimal places.")
+            Text("Only changes how results are shown. Calculations aren't rounded.")
                 .settingsFooterStyle()
         }
         Section {

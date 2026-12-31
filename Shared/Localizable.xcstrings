@@ -764,10 +764,10 @@
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前使用內建法幣匯率（%@）。" } }
       }
     },
-    "Applies to plain numbers and percentages. Currencies use their standard decimal places." : {
+    "Only changes how results are shown. Calculations aren't rounded." : {
       "localizations" : {
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅影响纯数字和百分比，货币按各自标准小数位显示。" } },
-        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "僅影響純數字和百分比，貨幣按各自標準小數位顯示。" } }
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只影响显示，计算时不舍入。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "只影響顯示，計算時不捨入。" } }
       }
     },
     "Line %lld has no currency and can't be added to amounts" : {

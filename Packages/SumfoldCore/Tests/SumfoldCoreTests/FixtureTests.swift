@@ -48,7 +48,7 @@ struct FixtureCase: Decodable, Sendable, CustomTestStringConvertible {
     }
 
     func expectTotal(_ evaluation: Evaluation) {
-        #expect(evaluation.total.fileTotal?.result(precision: precision ?? 2) == expectedTotal)
+        #expect(evaluation.total.fileTotal?.formatted(precision: precision ?? 2) == expectedTotal)
         #expect((evaluation.total == .cannotCalculate) == (totalCannotCalculate ?? false))
     }
 }
@@ -78,8 +78,8 @@ func describe(_ issue: LineIssue?) -> String? {
 struct FixtureTests {
     // 固定用例数，避免加载器返回空集合时参数化测试误通过。
     @Test func allCasesLoad() throws {
-        #expect(try FixtureCase.load(["spec"]).count == 189)
-        #expect(try FixtureCase.load(FixtureCase.lineFiles).count == 322)
+        #expect(try FixtureCase.load(["spec"]).count == 191)
+        #expect(try FixtureCase.load(FixtureCase.lineFiles).count == 324)
         #expect(try FixtureCase.load(["totals"]).count == 23)
         // 测试报告按名称区分用例，名称须跨文件唯一。
         let names = try FixtureCase.load(FixtureCase.lineFiles + ["totals"]).map(\.name)

@@ -129,19 +129,4 @@ package enum Currencies {
         }
         return found
     }
-
-    static func digits(_ code: String) -> (maximum: Int, minimum: Int) {
-        if Cryptocurrency(rawValue: code) != nil { return (8, 2) }
-        if noMinorUnits.contains(code) { return (0, 0) }
-        if threeMinorUnits.contains(code) { return (3, 3) }
-        if fourMinorUnits.contains(code) { return (4, 4) }
-        return (2, 2)
-    }
-
-    private static let noMinorUnits: Set = [
-        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF",
-        "XPF",
-    ]
-    private static let threeMinorUnits: Set = ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"]
-    private static let fourMinorUnits: Set = ["CLF", "UYW"]
 }

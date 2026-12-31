@@ -64,7 +64,9 @@ struct CommentInvariantTests {
 
     static func outcome(_ text: String, keeping kept: [Int]? = nil) -> Outcome {
         let rates = ExchangeRates(timestamp: .now, rates: ["USD": 1, "CNY": 6.678, "EUR": 0.92, "JPY": 161])
-        let evaluation = Calculator.evaluate(text, rates: rates)
+        // 多取几位，免得舍入盖住小的差别。
+        let precision = 10
+        let evaluation = Calculator.evaluate(text, precision: precision, rates: rates)
         let kept = kept ?? Array(evaluation.lines.indices)
         func renumber(_ number: Int) -> String {
             kept.firstIndex(of: number - 1).map { String($0 + 1) } ?? "removed \(number)"
@@ -80,7 +82,7 @@ struct CommentInvariantTests {
                     }
                 return "\(line.result ?? "-") \(issue)"
             },
-            total: evaluation.total.fileTotal?.result(precision: 2)
+            total: evaluation.total.fileTotal?.formatted(precision: precision)
                 ?? (evaluation.total == .cannotCalculate ? "cannotCalculate" : nil))
     }
 

@@ -97,17 +97,15 @@ extension Decimal {
 extension Quantity {
     func formatted(precision: Int) -> String {
         switch unit {
-        case nil: return Self.format(value, digits: precision, minimumDigits: nil)
-        case .percent: return Self.format(value, digits: precision, minimumDigits: nil) + "%"
+        case nil: return Self.format(value, digits: precision, padsIntegers: false)
+        case .percent: return Self.format(value, digits: precision, padsIntegers: false) + "%"
         // 多种货币共用同一符号，结果统一显示代码。
-        case .currency(let code):
-            let digits = Currencies.digits(code)
-            return Self.format(value, digits: digits.maximum, minimumDigits: digits.minimum) + " " + code
+        case .currency(let code): return Self.format(value, digits: precision, padsIntegers: true) + " " + code
         }
     }
 
-    /// `minimumDigits` 为 nil 时，整数省略小数部分，其他值补足到 `digits` 位。
-    static func format(_ value: Decimal, digits: Int, minimumDigits: Int?) -> String {
+    /// 舍入到 `digits` 位并补足。`padsIntegers` 为 false 时，舍入后的整数不带小数部分。
+    private static func format(_ value: Decimal, digits: Int, padsIntegers: Bool) -> String {
         var input = value
         var rounded = Decimal()
         NSDecimalRound(&rounded, &input, digits, .plain)
@@ -119,7 +117,7 @@ extension Quantity {
         while fraction.hasSuffix("0") {
             fraction.removeLast()
         }
-        let padding = minimumDigits ?? (fraction.isEmpty ? 0 : digits)
+        let padding = fraction.isEmpty && !padsIntegers ? 0 : digits
         if fraction.count < padding {
             fraction = fraction.padding(toLength: padding, withPad: "0", startingAt: 0)
         }

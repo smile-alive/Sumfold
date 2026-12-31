@@ -135,9 +135,7 @@ struct BillScreen: View {
     @ViewBuilder private func menu(_ document: BillDocument) -> some View {
         Section {
             if let total = document.evaluation.total.fileTotal {
-                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result(precision: model.precision))
-                }
+                Button("Copy Total \(model.formatted(total))", systemImage: "doc.on.doc") { model.copy(total) }
             }
             if !UIDevice.isPad, let result = editor.cursorLineResult {
                 Button("Copy Line Result \(result)", systemImage: "text.line.first.and.arrowtriangle.forward") {

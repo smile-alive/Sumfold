@@ -55,27 +55,33 @@ struct BillFormatterTests {
         #expect(BillFormatter.format("1+2\n3+4", line: 1) == "1+2\n3 + 4")
     }
 
-    /// 每个用例用自己的汇率和精度，需要汇率的行才会参与整理。
+    /// 每个用例用自己的汇率，需要汇率的行才会参与整理。
     @Test(arguments: (try? FixtureCase.load(FixtureCase.lineFiles + ["totals"])) ?? [])
     func keepsFixtureResults(fixture: FixtureCase) throws {
-        expectSameOutcome(fixture.input, precision: fixture.precision ?? 2, rates: try fixture.ratesSnapshot())
+        expectSameOutcome(fixture.input, rates: try fixture.ratesSnapshot())
     }
 
     @Test(arguments: CommentInvariantTests.corpus)
     func keepsCorpusResults(text: String) {
-        expectSameOutcome(text, precision: 2, rates: Self.rates)
+        expectSameOutcome(text, rates: Self.rates)
     }
 
-    /// 规则本身不能依赖重算回退。整理后每一行的结果、提示和合计都不变，再整理一次不再变化。
-    private func expectSameOutcome(_ text: String, precision: Int, rates: ExchangeRates?) {
-        let candidate = BillFormatter.candidate(text, precision: precision, rates: rates)
-        let before = Calculator.evaluate(text, precision: precision, rates: rates)
-        let after = Calculator.evaluate(candidate, precision: precision, rates: rates)
-        #expect(after.lines.map(\.result) == before.lines.map(\.result))
-        #expect(after.lines.map(\.issue) == before.lines.map(\.issue))
-        #expect(after.lines.map(\.isAggregate) == before.lines.map(\.isAggregate))
-        #expect(after.total == before.total)
-        #expect(BillFormatter.format(candidate, precision: precision, rates: rates) == candidate)
+    /// 显示相同、值不同，也算结果变了。合计不含百分比行，看不出这种差别。
+    @Test func outcomeComparesUnroundedValues() {
+        let original = Calculator.evaluate("1.001%")
+        let changed = Calculator.evaluate("1.002%")
+
+        #expect(original.lines[0].result == changed.lines[0].result)
+        #expect(BillFormatter.Outcome(original) != BillFormatter.Outcome(changed))
+    }
+
+    /// 规则本身不能依赖重算回退。整理后每一行的值、提示和合计都不变，再整理一次不再变化。
+    private func expectSameOutcome(_ text: String, rates: ExchangeRates?) {
+        let candidate = BillFormatter.candidate(text, rates: rates)
+        let before = Calculator.evaluate(text, rates: rates)
+        let after = Calculator.evaluate(candidate, rates: rates)
+        #expect(BillFormatter.Outcome(after) == BillFormatter.Outcome(before))
+        #expect(BillFormatter.format(candidate, rates: rates) == candidate)
     }
 
     static let rates = ExchangeRates(

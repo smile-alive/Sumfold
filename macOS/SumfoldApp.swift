@@ -75,7 +75,7 @@ private struct EditorCommands: Commands {
             .disabled(isEditingBill != true)
             Button(AppShortcut.copyTotal.title) {
                 if let total = library.document?.evaluation.total.fileTotal {
-                    library.copy(total.result(precision: library.precision))
+                    library.copy(total)
                 }
             }
             .keyboardShortcut(shortcuts.swiftUIShortcut(for: .copyTotal))

@@ -199,7 +199,8 @@
   { "name": "convert-then-add", "input": "$5 in CNY + $1", "expected": ["40.07 CNY"], "rates": "rates-builtin" },
   { "name": "convert-plain-number", "input": "100 in USD", "expected": ["100.00 USD"], "rates": "rates-builtin" },
   { "name": "convert-yuan-to-dollar", "input": "¥100 in USD", "expected": ["14.97 USD"], "rates": "rates-builtin" },
-  { "name": "bitcoin-conversion", "input": "100 USD in BTC", "expected": ["0.0020839 BTC"], "rates": "rates-builtin" },
+  { "name": "bitcoin-conversion", "input": "100 USD in BTC", "expected": ["0.00 BTC"], "rates": "rates-builtin" },
+  { "name": "bitcoin-conversion-precision-6", "input": "100 USD in BTC", "expected": ["0.002084 BTC"], "rates": "rates-builtin", "precision": 6 },
   { "name": "crypto-missing-rate", "input": "$5 in ETH", "expected": [null], "issues": ["cannotCalculate"], "rates": "rates-builtin" },
   {
     "name": "convert-to-unknown-code",
@@ -365,10 +366,11 @@
   { "name": "display-dollar", "input": "$8", "expected": ["8.00 USD"] },
   { "name": "display-negative-yuan", "input": "-¥50", "expected": ["-50.00 CNY"] },
   { "name": "display-hong-kong-dollar", "input": "HK$100", "expected": ["100.00 HKD"] },
-  { "name": "display-won", "input": "₩1000", "expected": ["1,000 KRW"] },
-  { "name": "display-yen", "input": "1000 JPY", "expected": ["1,000 JPY"] },
-  { "name": "display-three-minor-digits", "input": "1 KWD", "expected": ["1.000 KWD"] },
+  { "name": "display-won", "input": "₩1000", "expected": ["1,000.00 KRW"] },
+  { "name": "display-yen", "input": "1000 JPY", "expected": ["1,000.00 JPY"] },
+  { "name": "display-dinar", "input": "1 KWD", "expected": ["1.00 KWD"] },
   { "name": "display-bitcoin", "input": "1 BTC", "expected": ["1.00 BTC"] },
-  { "name": "display-ether", "input": "0.123456785 以太坊", "expected": ["0.12345679 ETH"] },
-  { "name": "display-tether", "input": "100 UsDt", "expected": ["100.00 USDT"] }
+  { "name": "display-ether", "input": "0.123456785 以太坊", "expected": ["0.12 ETH"] },
+  { "name": "display-tether", "input": "100 UsDt", "expected": ["100.00 USDT"] },
+  { "name": "display-dollar-precision-0", "input": "$8.5", "expected": ["9 USD"], "precision": 0 }
 ]

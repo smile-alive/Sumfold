@@ -10,9 +10,7 @@ struct BillRow: View {
     let folder: String
 
     var body: some View {
-        BillRowLayout(
-            title: title, amount: bill.total?.formatted(precision: model.precision), date: style.date(of: bill)
-        ) {
+        BillRowLayout(title: title, amount: bill.total.map { model.formatted($0) }, date: style.date(of: bill)) {
             if !bill.isDownloaded {
                 NotDownloadedLabel()
             } else if style.showsFolder {

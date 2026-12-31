@@ -53,7 +53,7 @@ struct AppCommands: Commands {
             .disabled(editor?.editingLineResult == nil)
             Button(String(appLocalized: "Copy Total"), systemImage: "doc.on.doc") {
                 if let total = library.document?.evaluation.total.fileTotal {
-                    library.copy(total.result(precision: library.precision))
+                    library.copy(total)
                 }
             }
             .keyboardShortcut("c", modifiers: [.command, .option])

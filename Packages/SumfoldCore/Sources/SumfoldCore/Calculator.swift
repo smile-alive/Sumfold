@@ -30,6 +30,8 @@ public enum LineIssue: Sendable, Hashable {
 
 public struct LineEvaluation: Sendable, Hashable {
     public var result: String?
+    /// 未舍入的值，供整理格式核对。
+    var value: Quantity?
     /// 有提示时 `result` 为 nil。
     public var issue: LineIssue?
     public var spans: [SyntaxSpan]
@@ -67,23 +69,9 @@ public struct FileTotal: Sendable, Hashable {
     public var value: Decimal
     public var kind: Kind
 
-    /// 和编辑区的结果同样写法，保留币种的全部小数位，用于拷贝。
-    public func result(precision: Int) -> String {
+    public func formatted(precision: Int) -> String {
         let unit: Unit? = if case .currency(let code) = kind { .currency(code) } else { nil }
         return Quantity(value: value, unit: unit).formatted(precision: precision)
-    }
-
-    /// 列表和合计栏的写法，货币最多两位小数。
-    public func formatted(precision: Int) -> String {
-        switch kind {
-        case .number:
-            return Quantity(value: value, unit: nil).formatted(precision: precision)
-        case .currency(let code):
-            let digits = Currencies.digits(code)
-            let maxDigits = min(digits.maximum, 2)
-            return Quantity.format(value, digits: maxDigits, minimumDigits: min(digits.minimum, maxDigits))
-                + " " + code
-        }
     }
 }
 
@@ -106,7 +94,7 @@ public struct Evaluation: Sendable, Hashable {
 
 public enum Calculator {
     /// 同步计算整份账单。调用前用 `BillText.normalizingLineBreaks` 将换行统一为 LF。
-    /// `precision` 只影响纯数字和百分比。跨币种运算需要 `rates`。
+    /// `precision` 只影响显示的小数位，不影响计算。跨币种运算需要 `rates`。
     /// 若常用账单的单次重算超过 1 ms，再按变量和 `sum` 的依赖缓存行结果。
     public static func evaluate(_ text: String, precision: Int = 2, rates: ExchangeRates? = nil) -> Evaluation {
         var text = text
@@ -131,7 +119,7 @@ public enum Calculator {
         return (code, false)
     }
 
-    /// `currency` 为 nil 时按 `precision` 格式化纯数字，金额使用币种的小数位。
+    /// `currency` 为 nil 时按纯数字格式化。
     public static func format(_ value: Decimal, currency: String?, precision: Int = 2) -> String {
         Quantity(value: value, unit: currency.map(Unit.currency)).formatted(precision: precision)
     }
@@ -177,7 +165,7 @@ private struct DocumentEvaluator {
         spans.sort { $0.range.lowerBound < $1.range.lowerBound }
         lines.append(
             LineEvaluation(
-                result: outcome.value?.formatted(precision: precision),
+                result: outcome.value?.formatted(precision: precision), value: outcome.value,
                 issue: outcome.issue, spans: utf16Spans(), symbols: utf16Symbols(), isAggregate: outcome.isAggregate))
     }
 

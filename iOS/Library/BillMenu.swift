@@ -9,9 +9,7 @@ struct BillMenu: View {
 
     var body: some View {
         if let total = bill.total {
-            Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                model.copyTotal(of: bill)
-            }
+            Button("Copy Total \(model.formatted(total))", systemImage: "doc.on.doc") { model.copy(total) }
         }
         MoveToMenu(model: model, item: bill.url)
         ShareLink(item: model.share(of: bill.url), preview: SharePreview(bill.displayTitle))

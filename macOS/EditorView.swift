@@ -29,8 +29,7 @@ struct EditorView: NSViewRepresentable {
         textView.formatter = { [document] text, line in
             // 编辑后文档已同步重算；组字等情况下文本可能尚未同步，此时让整理自己计算。
             let evaluation = text.utf16.elementsEqual(document.text.utf16) ? document.evaluation : nil
-            return BillFormatter.format(
-                text, line: line, precision: document.precision, rates: document.rates, evaluation: evaluation)
+            return BillFormatter.format(text, line: line, rates: document.rates, evaluation: evaluation)
         }
         document.commitComposition = { [weak textView] in textView?.commitComposition() }
         context.coordinator.textView = textView

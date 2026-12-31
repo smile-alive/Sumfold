@@ -4,24 +4,24 @@
   {
     "name": "display-formats",
     "input": "$1234.5\n$8\n€1234.5\n€3\n1234.5 CNY\n4800 CNY\n1000 JPY\n1234.5 AUD\n1234.5 AED\n1234.5 KWD",
-    "expected": ["1,234.50 USD", "8.00 USD", "1,234.50 EUR", "3.00 EUR", "1,234.50 CNY", "4,800.00 CNY", "1,000 JPY", "1,234.50 AUD", "1,234.50 AED", "1,234.500 KWD"],
-    "note": "每种货币都补足到 ISO 4217 的小数位。"
+    "expected": ["1,234.50 USD", "8.00 USD", "1,234.50 EUR", "3.00 EUR", "1,234.50 CNY", "4,800.00 CNY", "1,000.00 JPY", "1,234.50 AUD", "1,234.50 AED", "1,234.50 KWD"],
+    "note": "每种货币都补足到精度位数。"
   },
   {
-    "name": "iso-4217-minor-digits",
-    "input": "1234.5 KRW\n2.5 JPY\n-2.5 JPY\n1.0005 BHD\n1.5 OMR\n0.125 USD\n-0.125 USD",
-    "expected": ["1,235 KRW", "3 JPY", "-3 JPY", "1.001 BHD", "1.500 OMR", "0.13 USD", "-0.13 USD"],
-    "note": "四舍五入中点远离 0，负号在符号前面。"
+    "name": "amounts-round-to-precision",
+    "input": "1234.5 KRW\n2.5 JPY\n-2.5 JPY\n1.0005 BHD\n1.5 OMR\n0.125 USD\n-0.125 USD\n-0.004 USD",
+    "expected": ["1,234.50 KRW", "2.50 JPY", "-2.50 JPY", "1.00 BHD", "1.50 OMR", "0.13 USD", "-0.13 USD", "0.00 USD"],
+    "note": "四舍五入中点远离 0，舍入成 0 时不带负号。"
   },
   {
     "name": "currency-symbols",
     "input": "€5\n£5\n₩1000\n₹5\n₽5\n฿5\nNT$5\nA$5\nC$5\nS$5\n¥ 100\n8 $\n￥5",
-    "expected": ["5.00 EUR", "5.00 GBP", "1,000 KRW", "5.00 INR", "5.00 RUB", "5.00 THB", "5.00 TWD", "5.00 AUD", "5.00 CAD", "5.00 SGD", "100.00 CNY", "8.00 USD", "5.00 CNY"]
+    "expected": ["5.00 EUR", "5.00 GBP", "1,000.00 KRW", "5.00 INR", "5.00 RUB", "5.00 THB", "5.00 TWD", "5.00 AUD", "5.00 CAD", "5.00 SGD", "100.00 CNY", "8.00 USD", "5.00 CNY"]
   },
   {
     "name": "chinese-currency-names",
     "input": "100 美金\n100 欧元\n100 英镑\n100 日元\n100 港元\n100 港币\n100 韩元\n100 台币\n100 新台币\n100 澳元\n100 加元\n100 新加坡元\n100 新币\n100 瑞士法郎\n100 泰铢\n100 卢布\n100 卢比\n1 比特币\n100人民币",
-    "expected": ["100.00 USD", "100.00 EUR", "100.00 GBP", "100 JPY", "100.00 HKD", "100.00 HKD", "100 KRW", "100.00 TWD", "100.00 TWD", "100.00 AUD", "100.00 CAD", "100.00 SGD", "100.00 SGD", "100.00 CHF", "100.00 THB", "100.00 RUB", "100.00 INR", "1.00 BTC", "100.00 CNY"]
+    "expected": ["100.00 USD", "100.00 EUR", "100.00 GBP", "100.00 JPY", "100.00 HKD", "100.00 HKD", "100.00 KRW", "100.00 TWD", "100.00 TWD", "100.00 AUD", "100.00 CAD", "100.00 SGD", "100.00 SGD", "100.00 CHF", "100.00 THB", "100.00 RUB", "100.00 INR", "1.00 BTC", "100.00 CNY"]
   },
   {
     "name": "system-chinese-currency-names",
@@ -78,7 +78,7 @@
   {
     "name": "jpy-and-usd",
     "input": "100 JPY + $5\n$5 + 100 JPY\n100 JPY in USD",
-    "expected": ["905 JPY", "5.62 USD", "0.62 USD"],
+    "expected": ["905.33 JPY", "5.62 USD", "0.62 USD"],
     "rates": "rates-2026-12-10"
   },
   {
@@ -88,7 +88,7 @@
     "rates": "rates-2026-12-10"
   },
   { "name": "symbol-after-number", "input": "100 ¥\n100$", "expected": ["100.00 CNY", "100.00 USD"] },
-  { "name": "jpy-aliases", "input": "100 yen\n100日元\n100円\n10000 円", "expected": ["100 JPY", "100 JPY", "100 JPY", "10,000 JPY"] },
+  { "name": "jpy-aliases", "input": "100 yen\n100日元\n100円\n10000 円", "expected": ["100.00 JPY", "100.00 JPY", "100.00 JPY", "10,000.00 JPY"] },
   { "name": "convert-in", "input": "$10 in CNY", "expected": ["66.72 CNY"], "rates": "rates-2026-12-10" },
   {
     "name": "convert-without-rates",

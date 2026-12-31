@@ -31,8 +31,8 @@ English | [简体中文](README.zh-CN.md)
 | --- | --- | --- |
 | Variable | `travelers = 2` | 2 |
 | Arithmetic | `flights = $640 * travelers` | 1,280.00 USD |
-| Magnitude | `hotel = 18.5k yen * 7` | 129,500 JPY |
-| Percentage | `tax = hotel * 10%` | 12,950 JPY |
+| Magnitude | `hotel = 18.5k yen * 7` | 129,500.00 JPY |
+| Percentage | `tax = hotel * 10%` | 12,950.00 JPY |
 | Mixed currencies | `$60 + 8500 JPY` | 112.58 USD |
 | Conversion | `€19 in USD` | 20.52 USD |
 | Subtotal | `sum in USD` | The section's sum in USD |

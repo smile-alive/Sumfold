@@ -762,9 +762,13 @@ final class LibraryModel {
         }
     #endif
 
-    func copyTotal(of bill: Bill) {
-        guard let total = bill.total else { return }
-        copy(total.result(precision: precision))
+    /// 界面上的合计都从这里取，小数位数只由设置决定，调用处不传精度。
+    func formatted(_ total: FileTotal) -> String {
+        total.formatted(precision: precision)
+    }
+
+    func copy(_ total: FileTotal) {
+        copy(formatted(total))
     }
 
     func copy(_ string: String) {

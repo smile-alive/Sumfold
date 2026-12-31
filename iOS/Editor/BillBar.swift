@@ -224,9 +224,7 @@ struct BillTotalMenu: View {
         let label = TotalLabel(total: total, isIssueHeld: isIssueHeld)
         if let total = total.fileTotal {
             Menu {
-                Button("Copy Total \(total.formatted(precision: model.precision))", systemImage: "doc.on.doc") {
-                    model.copy(total.result(precision: model.precision))
-                }
+                Button("Copy Total \(model.formatted(total))", systemImage: "doc.on.doc") { model.copy(total) }
             } label: {
                 label
             }
@@ -255,7 +253,7 @@ private struct TotalLabel: View {
                 .layoutPriority(1)
             switch total {
             case .value(let total):
-                Text(total.formatted(precision: model.precision))
+                Text(model.formatted(total))
                     .monospacedDigit()
                     .fontWeight(.semibold)
                     // 金额少一位就成了另一个数，只能整体缩小。
