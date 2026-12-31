@@ -33,9 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
     }
 
-    // 最后关闭的可能是设置窗口。只有主窗口关闭时才判断是否退出。
+    // 最后关闭的可能是设置窗口。是否退出由 mainWindowDidClose 判断，这里只在菜单栏图标还在时收起 Dock 图标。
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        if statusItem != nil { Task { await moveToMenuBar(closingWindows: false) } }
+        return false
     }
 
     func mainWindowDidClose() {
@@ -44,20 +45,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         NSApp.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
     }
 
-    // 只处理应用内的快捷键。系统关机、注销和显式退出仍走正常的终止流程。
-    func moveToMenuBar() async {
+    // 只处理应用内的快捷键和关窗。系统关机、注销和显式退出仍走正常的终止流程。
+    func moveToMenuBar(closingWindows: Bool = true) async {
         guard await library.saveDocument() else {
             showMainWindow()
             return
         }
         guard statusItem != nil, NSApp.modalWindow == nil else { return }
-        let windows = NSApp.windows.filter {
-            $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized)
+        if closingWindows {
+            guard openWindows.allSatisfy({ $0.attachedSheet == nil }) else { return }
+            for window in openWindows { window.performClose(nil) }
         }
-        guard windows.allSatisfy({ $0.attachedSheet == nil }) else { return }
-        for window in windows { window.performClose(nil) }
-        guard !windows.contains(where: { $0.isVisible || $0.isMiniaturized }) else { return }
+        // 保存期间用户可能又打开了窗口。
+        guard openWindows.isEmpty else { return }
         NSApp.setActivationPolicy(.accessory)
+    }
+
+    private var openWindows: [NSWindow] {
+        NSApp.windows.filter { $0.styleMask.contains(.closable) && ($0.isVisible || $0.isMiniaturized) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
