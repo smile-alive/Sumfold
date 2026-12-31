@@ -84,6 +84,8 @@ struct BillListContent: View {
             }
         }
         .listStyle(.insetGrouped)
+        // 没有账单时系统的列表画白底，会盖住这一栏的灰底，和右边的编辑区分不开。
+        .scrollContentBackground(isSplit ? .hidden : .automatic)
     }
 
     /// 一层层推入时列表和账单不同时显示，不标选中。

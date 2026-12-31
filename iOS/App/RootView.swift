@@ -31,6 +31,7 @@ struct RootView: View {
                         .navigationSplitViewColumnWidth(min: 260, ideal: 260)
                 } content: {
                     BillListScreen(location: model.sidebarSelection ?? .allBills)
+                        .groupedBackground()
                         .navigationSplitViewColumnWidth(min: 300, ideal: 320)
                 } detail: {
                     bill
@@ -151,9 +152,10 @@ struct RootView: View {
     private var library: some View {
         NavigationStack(path: listPath) {
             FolderList()
+                .groupedBackground()
                 .navigationDestination(for: SidebarItem.self) {
                     // 搜索时展开 iPhone Duo，系统会在环境传到之前就读这一页，缺了模型会崩溃。
-                    BillListScreen(location: $0).environment(model)
+                    BillListScreen(location: $0).groupedBackground().environment(model)
                 }
         }
     }
@@ -189,6 +191,12 @@ struct RootView: View {
 }
 
 extension View {
+    /// 分栏时左栏的列表系统不画底色，账单列表的底色由 `BillListContent` 隐藏，都会露出和编辑区一样的白底。
+    /// 指定这一页的底色后，卡片和选中色也由系统画回分组列表的样子。
+    fileprivate func groupedBackground() -> some View {
+        containerBackground(Color(.systemGroupedBackground), for: .navigation)
+    }
+
     /// 有系统竖栏时，贴着竖栏的一侧不留边距，另一侧留 20pt，和系统的标题、列表卡片对齐。
     func horizontalPadding(beside verticalEdge: HorizontalEdge?, otherwise length: CGFloat = 16) -> some View {
         self
